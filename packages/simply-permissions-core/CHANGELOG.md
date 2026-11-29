@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.12](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.10.11...%40simplysf%2Fsimply-permissions-core%400.10.12) (2026-11-29)
+
+### Bug Fixes
+
+- **deps:** bump fast-xml-parser from 5.12.0 to 5.12.1 ([#309](https://github.com/SimplySF/simply-plugins-core/issues/309)) ([cfe769d](https://github.com/SimplySF/simply-plugins-core/commit/cfe769db9b42a9d9ab49f886d23f8ea3ae3383ef))
+
 ## [0.10.11](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.10.10...%40simplysf%2Fsimply-permissions-core%400.10.11) (2026-11-18)
 
 **Note:** Version bump only for package @simplysf/simply-permissions-core
