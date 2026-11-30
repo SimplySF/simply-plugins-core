@@ -20,6 +20,7 @@ const [simplyDataCore, simplyDataCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyPackageCore, simplyPackageCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplySchemaCore, simplySchemaCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyProjectSetupCore, simplyProjectSetupCoreSidebar] = createStarlightTypeDocPlugin();
+const [simplyProjectInitCore, simplyProjectInitCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyCicdCore, simplyCicdCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplySettingsCore, simplySettingsCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyFlowCore, simplyFlowCoreSidebar] = createStarlightTypeDocPlugin();
@@ -78,6 +79,7 @@ export default defineConfig({
         simplyPackageCore(typeDocOptions('simply-package-core')),
         simplySchemaCore(typeDocOptions('simply-schema-core')),
         simplyProjectSetupCore(typeDocOptions('simply-project-setup-core')),
+        simplyProjectInitCore(typeDocOptions('simply-project-init-core')),
         simplyCicdCore(typeDocOptions('simply-cicd-core')),
         simplySettingsCore(typeDocOptions('simply-settings-core')),
         simplyFlowCore(typeDocOptions('simply-flow-core')),
@@ -100,6 +102,7 @@ export default defineConfig({
             { label: 'simply-package-core', slug: 'guides/simply-package-core' },
             { label: 'simply-schema-core', slug: 'guides/simply-schema-core' },
             { label: 'simply-project-setup-core', slug: 'guides/simply-project-setup-core' },
+            { label: 'simply-project-init-core', slug: 'guides/simply-project-init-core' },
             { label: 'simply-cicd-core', slug: 'guides/simply-cicd-core' },
             { label: 'simply-settings-core', slug: 'guides/simply-settings-core' },
             { label: 'simply-flow-core', slug: 'guides/simply-flow-core' },
@@ -121,6 +124,7 @@ export default defineConfig({
             simplyPackageCoreSidebar,
             simplySchemaCoreSidebar,
             simplyProjectSetupCoreSidebar,
+            simplyProjectInitCoreSidebar,
             simplyCicdCoreSidebar,
             simplySettingsCoreSidebar,
             simplyFlowCoreSidebar,

@@ -398,6 +398,28 @@ importers:
         specifier: ^4.1.10
         version: 4.1.11(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
 
+  packages/simply-project-init-core:
+    dependencies:
+      '@salesforce/core':
+        specifier: ^8.30.0
+        version: 8.32.6
+      '@simplysf/simply-core':
+        specifier: workspace:^1.10.2
+        version: link:../simply-core
+      '@simplysf/simply-gitlab-core':
+        specifier: ^0.14.0
+        version: 0.14.0
+      '@simplysf/simply-package-core':
+        specifier: workspace:^0.6.0
+        version: link:../simply-package-core
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.11)
+      vitest:
+        specifier: ^4.1.10
+        version: 4.1.11(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+
   packages/simply-project-setup-core:
     dependencies:
       glob:
@@ -2570,6 +2592,10 @@ packages:
 
   '@simplysf/simply-gitlab-core@0.13.0':
     resolution: {integrity: sha512-u7Htnduo1SL47MQl2BDHT7ovrFSIaJH6Ca8NH1aZtx8D8205WGbuTWT5bzmMSgH/TOnjiBenZ78kVvN2w16lzQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@simplysf/simply-gitlab-core@0.14.0':
+    resolution: {integrity: sha512-/WIy9BmO38CJ+GDmFJUSOp4YY1XvJhG0PySfAs1RlaFHbdtWLCiq0p6NwEDhJG0ZTmIToo75o3q8cib24p+9bw==}
     engines: {node: '>=22.0.0'}
 
   '@sindresorhus/base62@1.0.0':
@@ -9714,6 +9740,8 @@ snapshots:
   '@simple-libs/stream-utils@2.0.0': {}
 
   '@simplysf/simply-gitlab-core@0.13.0': {}
+
+  '@simplysf/simply-gitlab-core@0.14.0': {}
 
   '@sindresorhus/base62@1.0.0': {}
 

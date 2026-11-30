@@ -1,6 +1,7 @@
 # 0067 — `@simplysf/simply-project-init-core`: creating a new project from a template
 
-**Status:** In progress. P1 shipped (simply-gitlab#65, `simply-gitlab-core` 0.14.0); P2 and P3 are in `simply-package-core`; the package itself is next
+**Status:** Implemented. P1 shipped in `simply-gitlab-core` 0.14.0 (simply-gitlab#65), P2 and P3 in
+`simply-package-core` 0.6.0 (#314). The consumer command in `simply-plugins` is a follow-up
 **Package:** new `packages/simply-project-init-core`; prerequisites in `packages/simply-package-core`
 and in `simply-gitlab`'s `simply-gitlab-core`
 **Date:** 2026-11-30
@@ -54,8 +55,9 @@ defaults, and its prompts and spinners. The `sf` command built from `init.ts` is
 - **In-process Salesforce work.** Package registration uses `@salesforce/packaging`'s
   `Package.create`, and the dependency update reuses `simply-package-core`'s version services, as
   `simply-cicd-core` moved to in-process work in #261. Nothing shells out to `sf`.
-- **Git runs from argument arrays** through `simply-package-core`'s `GitRunner` type, never through
-  a shell string.
+- **Git runs from argument arrays, never through a shell string**, with its own runner rather than
+  `simply-package-core`'s `GitRunner`. That type passes only arguments, and the token must not be
+  an argument (see "Cloning with credentials" below).
 
 ## Behavior
 
@@ -88,6 +90,7 @@ const result = await initProject({
       { path: 'sfdx-project.json', search: 'ref2gp', replace: 'mypf' },
       { path: 'sfdx-project.json', search: 'reference-2gp-app', replace: 'billing-app' },
     ],
+    transforms: [{ path: 'README.md', transform: () => '# billing-app\n' }],
   },
   commitMessage: 'chore: set up billing-app from the template',
   baselineConfigPath: '/work/billing-app/gitlab.json', // optional
@@ -101,27 +104,28 @@ const result = await initProject({
     updateDependencies: 'released', // or 'latest', or omitted to leave them
   },
   membershipGroup: 'platform/salesforce', // optional
-  onProgress: (event) => (spinner.text = describe(event)), // optional
+  onProgress: (event) => console.log(event.step, event.status), // optional
 });
 ```
 
 `initProject` runs the steps in this order, and each one is also exported for a command that wants
 to compose its own flow:
 
-| Step                     | Export                                           | Built on                                                               |
-| ------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| Check group membership   | `assertGroupMembership`                          | `simply-gitlab-core` (prerequisite P1)                                 |
-| Create from the template | `createProjectFromTemplate`                      | `prepareProjectCreate`, `createProject`, then polling `getProject`     |
-| Clone                    | `cloneProject`                                   | `GitRunner`, with the token sent as a header (below)                   |
-| Customize                | `customizeTemplate`                              | the consumer's `renames` and `replacements` (below)                    |
-| Record the project       | `writeSfDevRcVcs`                                | `.sfdevrc.json`'s `vcs` block ([0059](0059-sfdevrc-shared-config.md))  |
-| Commit and push          | `commitAndPush`                                  | `GitRunner`                                                            |
-| Apply the baseline       | `applyProjectBaseline`                           | `loadBaselineConfig`, `effectiveProject`, `planProject`, `applyTarget` |
-| Register the package     | `registerUnlockedPackage`                        | `simply-package-core` (prerequisite P3)                                |
-| Update dependencies      | `updatePackageDependencies` (`mode: 'released'`) | `simply-package-core` (prerequisite P2)                                |
+| Step                     | Export                                                                 | Built on                                                               |
+| ------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Check group membership   | `assertGroupMembership`                                                | `simply-gitlab-core` (prerequisite P1)                                 |
+| Create from the template | `createProjectFromTemplate`                                            | `prepareProjectCreate`, `createProject`, then polling `getProject`     |
+| Clone                    | `cloneProject`                                                         | this package's `GitRunner`, with the token in the environment (below)  |
+| Customize                | `customizeTemplate`                                                    | the consumer's `renames`, `replacements`, and `transforms` (below)     |
+| Record the project       | `writeSfDevRcVcs`                                                      | `.sfdevrc.json`'s `vcs` block ([0059](0059-sfdevrc-shared-config.md))  |
+| Commit and push          | `commitAndPush`                                                        | this package's `GitRunner`                                             |
+| Apply the baseline       | `applyProjectBaseline`                                                 | `loadBaselineConfig`, `effectiveProject`, `planProject`, `applyTarget` |
+| Update dependencies      | `updatePackageDependencies` (`mode` from `package.updateDependencies`) | `simply-package-core` (prerequisite P2)                                |
+| Register the package     | `registerUnlockedPackage`                                              | `simply-package-core` (prerequisite P3)                                |
+| Commit and push again    | `commitAndPush`                                                        | this package's `GitRunner`                                             |
 
-The registration step updates `sfdx-project.json`, then commits and pushes that change as a second
-commit. `Package.create` rewrites that file itself and gets it wrong for a template whose directory
+The dependency update and the registration both change `sfdx-project.json`, and are committed and
+pushed together as a second commit. `Package.create` rewrites that file itself and gets it wrong for a template whose directory
 already names the package: it appends a second entry for the same path rather than updating the one
 there, and re-serializes the whole file. `init.ts` worked around that by restoring the original and
 adding only the alias, which loses the `package`/`versionNumber` fields a template without them
@@ -134,29 +138,35 @@ are refused before anything is created in the Dev Hub.
 
 The consumer derives every value from its own inputs. Core applies them literally:
 
-| Rule                                                         | Effect                                                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `renames: [{ from, to }]`                                    | Moves a file or directory. A `from` that doesn't exist is skipped and reported, not an error. |
-| `replacements: [{ path, search, replace }]`                  | Replaces every literal occurrence (no regex). A missing file is skipped and reported.         |
-| `transform?: (relativePath, content) => string \| undefined` | Optional hook for anything else, e.g. cutting `README.md` down.                               |
+| Rule                                        | Effect                                                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renames: [{ from, to }]`                   | Moves a file or directory. A `from` that doesn't exist is skipped and reported, not an error.                                                |
+| `replacements: [{ path, search, replace }]` | Replaces every literal occurrence (no regex). A missing file is skipped and reported.                                                        |
+| `transforms: [{ path, transform }]`         | `transform(content)` rewrites one named file, e.g. cutting `README.md` down. Named per file, so a hook can't rewrite files it didn't expect. |
 
 - Every path is resolved under `targetDir`, and one that escapes it (`../`) is refused before
   anything is written.
-- Files are written with their original line endings.
+- Renames run first, so replacements and transforms name the renamed paths.
+- A rename never overwrites: a destination that exists is skipped and reported.
+- Files keep their original line endings, since only the searched text is replaced.
 - The result lists what was renamed, replaced, and skipped, so a template that has drifted from the
   rules shows up in the output instead of silently doing nothing.
 
 ### Cloning with credentials, without storing them
 
-`cloneProject` runs:
+`cloneProject` runs `git clone -- <http_url_to_repo> <targetDir>`, and `commitAndPush` runs
+`git push origin HEAD`, both with `Authorization: Basic <base64 of oauth2:token>` set through git's
+`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` environment variables (git 2.31+). A job
+token uses `gitlab-ci-token:<token>` instead, following `GitLabConfig.tokenKind`.
 
-```
-git -c http.extraHeader="Authorization: Basic <base64 of oauth2:token>" clone <http_url_to_repo> <targetDir>
-```
-
-and pushes the same way. The token never appears in the remote URL, so it is not written to
-`.git/config` or shown in `git remote -v`. A job token uses `gitlab-ci-token:<token>` instead,
-following `GitLabConfig.tokenKind`. A consumer can pass its own `GitRunner`, for SSH or for tests.
+The draft of this doc put the header on the command line (`git -c http.extraHeader=...`) through
+`simply-package-core`'s `GitRunner`. Implementing it showed two leaks: arguments are visible to other
+users in a process listing, and that runner's error, when git writes nothing to stderr, is
+`execFile`'s message, which is the whole command line. In the environment, the token reaches no
+argument, no remote URL, no `.git/config`, and no error message. This package's runner reports a
+failure with git's stderr, or `git <subcommand> failed (exit n)`, and errors from a caller-supplied
+runner are redacted of the token before they are rethrown. A test asserts the token is absent from
+every argument.
 
 ### Waiting for the import
 
@@ -173,13 +183,21 @@ No logging, spinners, or prompts. `onProgress` receives `{ step, status: 'starte
 
 ```ts
 {
-  project: { id, pathWithNamespace, webUrl },   // once it exists
+  membership?: GroupMembership,                  // from simply-gitlab-core
+  project: { id, pathWithNamespace, webUrl, httpUrlToRepo },
   targetDir,
-  customization: { renamed, replaced, skipped },
+  customization: { renamed, replaced, transformed, skipped },
+  sfDevRc: { path, created, removedLegacyProjectId },
+  setupCommit: { committed, sha? },
   baseline?: TargetResult,                       // from simply-gitlab-core
-  package?: { id, dependenciesUpdated },
+  dependencies?: PackageDependenciesManageResult[],
+  package?: RegisterUnlockedPackageResult,       // from simply-package-core
+  packageCommit?: { committed, sha? },
 }
 ```
+
+`writeSfDevRcVcs` also removes a template's legacy `gitlabProjectId`. `vcs` already wins over it, and
+leaving it would make every command in the new project print a deprecation warning.
 
 ### Failures
 

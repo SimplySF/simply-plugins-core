@@ -28,6 +28,7 @@ npm install @simplysf/simply-data-core
 npm install @simplysf/simply-package-core
 npm install @simplysf/simply-schema-core
 npm install @simplysf/simply-project-setup-core
+npm install @simplysf/simply-project-init-core
 npm install @simplysf/simply-cicd-core
 npm install @simplysf/simply-settings-core
 npm install @simplysf/simply-flow-core
@@ -48,6 +49,7 @@ npm install @simplysf/simply-project-core
 | `simply-package-core`       | Package/package-version alias resolution, `sfdx-project.json` dependency management, and Dev Hub version lookup                                           |
 | `simply-schema-core`        | sObject schema generation (CSV/Excel parsing, field/object normalization) and interactive schema-report rendering                                         |
 | `simply-project-setup-core` | Salesforce DX project file/dependency standardization engine (template packs, `.gitignore` composition, `package.json` scripts/dependency merging)        |
+| `simply-project-init-core`  | New-project creation from a GitLab template: create, clone, customize, baseline, and register the unlocked package (no template conventions of its own)   |
 | `simply-cicd-core`          | ALM issue linking (Jira, GitLab Issues) and VCS API clients (GitHub, GitLab)                                                                              |
 | `simply-settings-core`      | State and Country/Territory picklist automation: create states through Setup and activate them via AddressSettings                                        |
 | `simply-flow-core`          | Flow deactivation/deletion and obsolete Flow version pruning                                                                                              |
