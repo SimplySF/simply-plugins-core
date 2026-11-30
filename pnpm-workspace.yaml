@@ -8,6 +8,7 @@ onlyBuiltDependencies:
 minimumReleaseAgeExclude:
   - '@simplysf/simply-core@1.1.1 || 1.5.1'
   - eslint@10.9.0
+  - '@simplysf/simply-gitlab-core@0.13.0'
 allowBuilds:
   esbuild: true
   nx: true

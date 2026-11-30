@@ -33,6 +33,7 @@ import type {
   VcsProviderOptions,
   VcsTerminology,
 } from './types.js';
+import { trimTrailingSlashes } from './urls.js';
 
 type GitHubRepoResponse = {
   id: number;
@@ -213,7 +214,7 @@ export class GitHubProvider implements VcsProvider {
     // from /api/v3 on the instance itself.
     const derived =
       resolvedHost === GitHubProvider.defaultHost ? 'https://api.github.com' : `https://${resolvedHost}/api/v3`;
-    this.apiUrl = (apiUrl ?? derived).replace(/\/+$/, '');
+    this.apiUrl = trimTrailingSlashes(apiUrl ?? derived);
     this.host = resolvedHost;
     this.token = token;
   }
@@ -512,7 +513,7 @@ export class GitHubProvider implements VcsProvider {
 
   // eslint-disable-next-line class-methods-use-this -- part of the VcsProvider instance contract; the path scheme needs no instance state
   public buildChangeRequestUrl(projectUrl: string, changeRequestIid: string | number): string {
-    return `${projectUrl.replace(/\/+$/, '')}/pull/${changeRequestIid}`;
+    return `${trimTrailingSlashes(projectUrl)}/pull/${changeRequestIid}`;
   }
 
   public buildAuthenticatedRemoteUrl(token: string, projectPath: string): string {
