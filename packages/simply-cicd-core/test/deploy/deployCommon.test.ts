@@ -20,6 +20,7 @@ import { execa } from 'execa';
 import { z } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloneRepo } from '../../src/git.js';
+import { createVcsProvider } from '../../src/vcs/index.js';
 
 // Deterministic, non-ANSI log output for exact-string assertions below (chalk.bold(...) is used
 // throughout deployCommon.ts for terminal emphasis).
@@ -48,6 +49,11 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 vi.mock('../../src/git.js', () => ({ cloneRepo: vi.fn() }));
+// The real factory, wrapped so a test can see the options a provider was built with.
+vi.mock('../../src/vcs/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/vcs/index.js')>();
+  return { ...actual, createVcsProvider: vi.fn(actual.createVcsProvider) };
+});
 vi.mock('../../src/logger.js', () => ({
   logger: {
     info: vi.fn(),
@@ -275,6 +281,22 @@ describe('deployCommon', () => {
   });
 
   describe('runDeploymentSteps', () => {
+    it('marks the CI job token as a job token when it builds the provider', async () => {
+      mockDeployFiles({
+        deployConfig: { deployments: [{ name: 'step-one', slug: 'repo-slug', unpackagedDeploy: true }] },
+      });
+      vi.mocked(cloneRepo).mockResolvedValue('/path/to/step-one');
+      vi.mocked(execa).mockResolvedValue({ stdout: 'done' } as never);
+
+      await runDeploymentSteps({ ...baseRunConfig, stage: 'deploy-unpackaged' });
+
+      // GitLab accepts a CI_JOB_TOKEN only as JOB-TOKEN, never as PRIVATE-TOKEN.
+      expect(createVcsProvider).toHaveBeenCalledWith(
+        'gitlab',
+        expect.objectContaining({ token: baseRunConfig.ciJobToken, tokenKind: 'job' }),
+      );
+    });
+
     it('should record overall execution time in DEPLOY_PROGRESS.json', async () => {
       const mockDeployConfig: DeployConfig = {
         deployments: [{ name: 'step-one', slug: 'repo-slug', unpackagedDeploy: true }],

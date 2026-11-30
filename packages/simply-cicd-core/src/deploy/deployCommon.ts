@@ -483,7 +483,13 @@ export async function runDeploymentSteps(config: RunDeploymentStepsConfig): Prom
     return { deployProgress: progress };
   }
 
-  const vcsProvider = createVcsProvider(config.vcsProvider, { host: config.vcsHost, token: config.ciJobToken });
+  // Built from the CI job token, so it is marked as one: GitLab accepts that token only as `JOB-TOKEN`.
+  // Today this provider only builds clone URLs, but any API call made through it would otherwise 401.
+  const vcsProvider = createVcsProvider(config.vcsProvider, {
+    host: config.vcsHost,
+    token: config.ciJobToken,
+    tokenKind: 'job',
+  });
 
   for (const deployment of deploymentsToRun) {
     // eslint-disable-next-line no-await-in-loop
