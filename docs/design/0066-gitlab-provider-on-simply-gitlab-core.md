@@ -23,11 +23,13 @@ which also powers the `simply gitlab` CLI and its MCP server. Its 0.12.0 release
 ([simply-gitlab#63](https://github.com/SimplySF/simply-gitlab/pull/63)) added what this provider
 was missing: `JOB-TOKEN` auth, compare, raw file reads, single-branch and single-release lookups,
 merge-status rechecks, full group project listings, and writes that are not resent after an
-ambiguous failure.
+ambiguous failure. Its 0.13.0 release
+([simply-gitlab#64](https://github.com/SimplySF/simply-gitlab/pull/64)) added listing the projects
+other groups share into a group, which `sfdx-dependabot` has always updated.
 
 ## Decision
 
-`simply-core` depends on `@simplysf/simply-gitlab-core` (`^0.12.0`, which has no runtime
+`simply-core` depends on `@simplysf/simply-gitlab-core` (`^0.13.0`, which has no runtime
 dependencies of its own). `GitLabProvider` keeps its `VcsProvider` contract, its response
 normalizers, its URL builders, and its merge-status mapping. Every HTTP call goes through one
 `GitLabClient`. Nothing outside `gitlab.ts` changes, because every caller reaches GitLab through
@@ -51,23 +53,23 @@ every API from that path, so any other value would make every request 404. `prov
 
 ### Method mapping
 
-| `VcsProvider` method                                                | Client call                                                             | Change                                                                                                                                                   |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listProjects`                                                      | `listGroupProjects(group, ∞, { simple: false, includeArchived: true })` | Projects shared into the group from elsewhere are no longer listed; throws if the client's page cap (10,000) is hit rather than returning a partial list |
-| `getFileContent`                                                    | `getRawFile`                                                            | —                                                                                                                                                        |
-| `compareRefs`                                                       | `compare`                                                               | —                                                                                                                                                        |
-| `branchExists`                                                      | `getBranch`; `false` on `HttpError.status === 404`                      | Decided by status, not text                                                                                                                              |
-| `createBranch`                                                      | `createBranch`                                                          | —                                                                                                                                                        |
-| `commitFile`                                                        | `createCommit`                                                          | Not resent after a 5xx, reset, or timeout (see below)                                                                                                    |
-| `findOpenMergeRequest`, `findMergeRequests`                         | `listMergeRequests`                                                     | —                                                                                                                                                        |
-| `createMergeRequest`, `updateMergeRequest`, `markMergeRequestReady` | `createMergeRequest` / `updateMergeRequest`                             | —                                                                                                                                                        |
-| `getMergeRequest`                                                   | `getMergeRequest`                                                       | —                                                                                                                                                        |
-| `getMergeability`                                                   | `getMergeRequest(…, { recheckMergeStatus: true })`                      | —                                                                                                                                                        |
-| `mergeMergeRequest`                                                 | `mergeMergeRequest`                                                     | —                                                                                                                                                        |
-| `getProjectVariables`                                               | `listVariables`                                                         | Reads every page (it read only the first 20 before); still `[]` on any failure                                                                           |
-| `findRelease`                                                       | `getRelease`; `undefined` on status 404                                 | Decided by status, not text                                                                                                                              |
-| `createRelease`                                                     | `createRelease`                                                         | —                                                                                                                                                        |
-| `setDefaultBranch`                                                  | `updateProject`                                                         | Retry decided by status 400 plus GitLab's message, not by our own error text                                                                             |
+| `VcsProvider` method                                                | Client call                                                                                  | Change                                                                               |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `listProjects`                                                      | `listGroupProjects(group, ∞, { simple: false, includeArchived: true, includeShared: true })` | Throws if the client's page cap (10,000) is hit rather than returning a partial list |
+| `getFileContent`                                                    | `getRawFile`                                                                                 | —                                                                                    |
+| `compareRefs`                                                       | `compare`                                                                                    | —                                                                                    |
+| `branchExists`                                                      | `getBranch`; `false` on `HttpError.status === 404`                                           | Decided by status, not text                                                          |
+| `createBranch`                                                      | `createBranch`                                                                               | —                                                                                    |
+| `commitFile`                                                        | `createCommit`                                                                               | Not resent after a 5xx, reset, or timeout (see below)                                |
+| `findOpenMergeRequest`, `findMergeRequests`                         | `listMergeRequests`                                                                          | —                                                                                    |
+| `createMergeRequest`, `updateMergeRequest`, `markMergeRequestReady` | `createMergeRequest` / `updateMergeRequest`                                                  | —                                                                                    |
+| `getMergeRequest`                                                   | `getMergeRequest`                                                                            | —                                                                                    |
+| `getMergeability`                                                   | `getMergeRequest(…, { recheckMergeStatus: true })`                                           | —                                                                                    |
+| `mergeMergeRequest`                                                 | `mergeMergeRequest`                                                                          | —                                                                                    |
+| `getProjectVariables`                                               | `listVariables`                                                                              | Reads every page (it read only the first 20 before); still `[]` on any failure       |
+| `findRelease`                                                       | `getRelease`; `undefined` on status 404                                                      | Decided by status, not text                                                          |
+| `createRelease`                                                     | `createRelease`                                                                              | —                                                                                    |
+| `setDefaultBranch`                                                  | `updateProject`                                                                              | Retry decided by status 400 plus GitLab's message, not by our own error text         |
 
 ### What callers will notice
 

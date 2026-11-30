@@ -137,6 +137,8 @@ describe('GitLabProvider projects, files, and branches', () => {
     // The reduced view leaves out archived, empty_repo, and the fork fields.
     expect(query.get('simple')).toBe('false');
     expect(query.has('archived')).toBe(false);
+    // Projects other groups share in are listed, as they were before this provider used the client.
+    expect(query.get('with_shared')).toBe('true');
     expect(query.get('include_subgroups')).toBe('true');
   });
 

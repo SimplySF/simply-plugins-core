@@ -257,11 +257,16 @@ export class GitLabProvider implements VcsProvider {
   }
 
   /**
-   * Every project in the group and its subgroups, archived ones included, in GitLab's full project
-   * view, which is the one that carries `archived`, `empty_repo`, and the fork fields.
+   * Every project in the group and its subgroups, archived ones and ones other groups have shared in
+   * included, in GitLab's full project view, which is the one that carries `archived`, `empty_repo`,
+   * and the fork fields.
    */
   public async listProjects(groupId: string | number): Promise<VcsProject[]> {
-    const result = await this.client.listGroupProjects(groupId, EVERYTHING, { simple: false, includeArchived: true });
+    const result = await this.client.listGroupProjects(groupId, EVERYTHING, {
+      simple: false,
+      includeArchived: true,
+      includeShared: true,
+    });
     if (!result.complete) {
       // A partial list here would be acted on as if it were the whole group.
       throw new Error(
