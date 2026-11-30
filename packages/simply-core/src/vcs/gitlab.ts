@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { GitLabClient, HttpError } from '@simplysf/simply-gitlab-core';
 import type {
   VcsBranch,
   VcsCiContext,
@@ -164,11 +165,34 @@ function normalizeRelease(release: GitLabReleaseResponse): VcsRelease {
   return { tagName: release.tag_name, name: release.name, webUrl: release._links?.self, raw: release };
 }
 
-/** GitLab addresses projects by numeric ID or URL-encoded path; both arrive here already usable. */
-function projectSegment(project: VcsProjectRef): string {
-  const key = typeof project === 'object' ? project.key : String(project);
-  return encodeURIComponent(key);
+/**
+ * The client addresses a project by numeric ID or full path and encodes it itself, so a ref is
+ * passed through unencoded.
+ */
+function projectRef(project: VcsProjectRef): string | number {
+  return typeof project === 'object' ? project.key : project;
 }
+
+/** GitLab serves its whole REST API from this path under the instance URL. */
+const API_PATH = '/api/v4';
+
+/**
+ * The instance URL behind an explicit API URL. `GitLabClient` takes the instance and appends the
+ * API path itself, so an API URL that does not end in it cannot be represented: every request
+ * would 404. Refused up front rather than failing on the first call.
+ */
+function instanceUrlFromApiUrl(apiUrl: string): string {
+  const trimmed = apiUrl.replace(/\/+$/, '');
+  if (!trimmed.endsWith(API_PATH)) {
+    throw new Error(`GitLab API URL must end in ${API_PATH}, got ${apiUrl}.`);
+  }
+  return trimmed.slice(0, -API_PATH.length);
+}
+
+/** Paging limit for listings that must be complete; the client still stops at its page cap. */
+const EVERYTHING = Number.MAX_SAFE_INTEGER;
+
+const isStatus = (error: unknown, status: number): boolean => error instanceof HttpError && error.status === status;
 
 /**
  * Waits before each retry of a default-branch change GitLab rejected because it hasn't seen the
@@ -177,15 +201,22 @@ function projectSegment(project: VcsProjectRef): string {
  */
 const DEFAULT_BRANCH_RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 7500];
 
-/** GitLab's 400 for a `default_branch` it can't find, e.g. `Could not change HEAD: branch 'x' does not exist`. */
-const UNKNOWN_BRANCH_ERROR = /^GitLab API error: 400 .*Could not change HEAD: branch .* does not exist/s;
+/** GitLab's 400 body for a `default_branch` it can't find: `Could not change HEAD: branch 'x' does not exist`. */
+const UNKNOWN_BRANCH_MESSAGE = /Could not change HEAD: branch .* does not exist/s;
+
+const isUnknownBranchError = (error: unknown): boolean =>
+  isStatus(error, 400) && UNKNOWN_BRANCH_MESSAGE.test(JSON.stringify((error as HttpError).body ?? ''));
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 
-/** A `VcsProvider` implementation for GitLab, backed by the GitLab REST API v4. */
+/**
+ * A `VcsProvider` implementation for GitLab. HTTP, retries, timeouts, paging, and typed errors are
+ * `@simplysf/simply-gitlab-core`'s `GitLabClient`; this class maps GitLab's payloads onto the
+ * provider-neutral types. See docs/design/0066-gitlab-provider-on-simply-gitlab-core.md.
+ */
 export class GitLabProvider implements VcsProvider {
   /** Used when no `--vcs-host` is supplied, so selecting a provider is enough to reach its SaaS instance. */
   public static readonly defaultHost = 'gitlab.com';
@@ -201,20 +232,19 @@ export class GitLabProvider implements VcsProvider {
   public readonly host: string;
 
   public readonly apiUrl: string;
-  private readonly token: string;
-  private readonly tokenKind: 'personal' | 'job';
+  private readonly client: GitLabClient;
 
   public constructor(options: VcsProviderOptions) {
     const { host, token, apiUrl, tokenKind } = options;
     if (!token) {
       throw new Error('GitLab access token is required.');
     }
-    this.apiUrl = (apiUrl ?? `https://${host ?? GitLabProvider.defaultHost}/api/v4`).replace(/\/+$/, '');
+    const url = apiUrl === undefined ? `https://${host ?? GitLabProvider.defaultHost}` : instanceUrlFromApiUrl(apiUrl);
+    this.apiUrl = `${url}${API_PATH}`;
     // When only an API URL is supplied (the dependabot path), recover the host from it so the
     // remote-URL builders stay usable.
-    this.host = host ?? new URL(this.apiUrl).host;
-    this.token = token;
-    this.tokenKind = tokenKind ?? 'personal';
+    this.host = host ?? new URL(url).host;
+    this.client = new GitLabClient({ url, token, tokenKind: tokenKind ?? 'personal' });
   }
 
   // eslint-disable-next-line class-methods-use-this -- part of the VcsProvider instance contract; GitLab's CI variables are process-global
@@ -225,84 +255,51 @@ export class GitLabProvider implements VcsProvider {
     };
   }
 
+  /**
+   * Every project in the group and its subgroups, archived ones included, in GitLab's full project
+   * view, which is the one that carries `archived`, `empty_repo`, and the fork fields.
+   */
   public async listProjects(groupId: string | number): Promise<VcsProject[]> {
-    let projects: GitLabProjectResponse[] = [];
-    let page = 1;
-    let hasMore = true;
-    const encodedGroupId = encodeURIComponent(groupId);
-
-    while (hasMore) {
-      const endpoint = `/groups/${encodedGroupId}/projects?include_subgroups=true&per_page=100&page=${page}`;
-      // eslint-disable-next-line no-await-in-loop -- pagination is inherently sequential (next page depends on this one's headers)
-      const response = await this.request(endpoint);
-      // eslint-disable-next-line no-await-in-loop
-      const data = (await response.json()) as GitLabProjectResponse[];
-
-      if (!Array.isArray(data) || data.length === 0) {
-        break;
-      }
-
-      projects = projects.concat(data);
-
-      const nextPageHeader = response.headers.get('X-Next-Page');
-      if (nextPageHeader) {
-        const nextPageNum = Number(nextPageHeader);
-        if (nextPageNum && nextPageNum > page) {
-          page = nextPageNum;
-        } else {
-          hasMore = false;
-        }
-      } else if (data.length < 100) {
-        hasMore = false;
-      } else {
-        page++;
-      }
+    const result = await this.client.listGroupProjects(groupId, EVERYTHING, { simple: false, includeArchived: true });
+    if (!result.complete) {
+      // A partial list here would be acted on as if it were the whole group.
+      throw new Error(
+        `Group ${groupId} has more projects than GitLab will page through in one listing (${result.items.length} read).`,
+      );
     }
-
-    return projects.map(normalizeProject);
+    return (result.items as GitLabProjectResponse[]).map(normalizeProject);
   }
 
   public async getFileContent(project: VcsProjectRef, filePath: string, ref: string): Promise<string> {
-    const encodedFilePath = encodeURIComponent(filePath);
-    const endpoint = `/projects/${projectSegment(project)}/repository/files/${encodedFilePath}/raw?ref=${encodeURIComponent(
-      ref,
-    )}`;
-    return this.getRawText(endpoint);
+    return this.client.getRawFile(projectRef(project), filePath, { ref });
   }
 
   public async compareRefs(project: VcsProjectRef, from: string, to: string): Promise<VcsCommitLogEntry[]> {
-    const endpoint = `/projects/${projectSegment(project)}/repository/compare?from=${encodeURIComponent(
-      from,
-    )}&to=${encodeURIComponent(to)}`;
-    const response = (await this.getJson(endpoint)) as GitLabCompareResponse;
+    const response = (await this.client.compare(projectRef(project), from, to)) as GitLabCompareResponse;
     return (response.commits ?? []).map((commit) => ({ sha: commit.id, message: commit.message, raw: commit }));
   }
 
   public async branchExists(project: VcsProjectRef, branchName: string): Promise<boolean> {
-    const encodedBranch = encodeURIComponent(branchName);
-    const endpoint = `/projects/${projectSegment(project)}/repository/branches/${encodedBranch}`;
     try {
-      await this.request(endpoint, { method: 'GET' });
+      await this.client.getBranch(projectRef(project), branchName);
       return true;
     } catch (error) {
-      const err = error as Error;
-      if (err.message.includes('404')) {
+      if (isStatus(error, 404)) {
         return false;
       }
-      throw err;
+      throw error;
     }
   }
 
   public async createBranch(project: VcsProjectRef, branchName: string, ref: string): Promise<VcsBranch> {
-    const endpoint = `/projects/${projectSegment(project)}/repository/branches`;
-    const response = await this.request(endpoint, {
-      method: 'POST',
-      body: { branch: branchName, ref },
-    });
-    const raw: unknown = await response.json();
+    const raw = await this.client.createBranch(projectRef(project), branchName, ref);
     return { name: branchName, raw };
   }
 
+  /**
+   * Not resent after a failure that may have reached GitLab: a commit has no natural key, so a
+   * resend could make a second one. Such a failure carries `maybeApplied: true`.
+   */
   public async commitFile(
     project: VcsProjectRef,
     branchName: string,
@@ -310,18 +307,13 @@ export class GitLabProvider implements VcsProvider {
     filePath: string,
     content: string,
   ): Promise<VcsCommit> {
-    const endpoint = `/projects/${projectSegment(project)}/repository/commits`;
     /* eslint-disable camelcase -- GitLab API field names */
-    const response = await this.request(endpoint, {
-      method: 'POST',
-      body: {
-        branch: branchName,
-        commit_message: commitMessage,
-        actions: [{ action: 'update', file_path: filePath, content }],
-      },
-    });
+    const raw = (await this.client.createCommit(projectRef(project), {
+      branch: branchName,
+      commit_message: commitMessage,
+      actions: [{ action: 'update', file_path: filePath, content }],
+    })) as { id?: string };
     /* eslint-enable camelcase */
-    const raw = (await response.json()) as { id?: string };
     return { id: raw.id, raw };
   }
 
@@ -330,13 +322,13 @@ export class GitLabProvider implements VcsProvider {
     sourceBranch: string,
     targetBranch: string,
   ): Promise<VcsMergeRequest | undefined> {
-    const endpoint = `/projects/${projectSegment(
-      project,
-    )}/merge_requests?state=opened&source_branch=${encodeURIComponent(
-      sourceBranch,
-    )}&target_branch=${encodeURIComponent(targetBranch)}`;
-    const mergeRequests = (await this.getJson(endpoint)) as GitLabMergeRequestResponse[];
-    return mergeRequests.length > 0 ? normalizeMergeRequest(mergeRequests[0]) : undefined;
+    const result = await this.client.listMergeRequests(
+      projectRef(project),
+      { state: 'opened', sourceBranch, targetBranch },
+      1,
+    );
+    const [first] = result.items as GitLabMergeRequestResponse[];
+    return first === undefined ? undefined : normalizeMergeRequest(first);
   }
 
   public async createMergeRequest(
@@ -348,7 +340,6 @@ export class GitLabProvider implements VcsProvider {
     labels?: string[],
     options: VcsMergeRequestOptions = {},
   ): Promise<VcsMergeRequest> {
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests`;
     // GitLab has no draft field on create: a `Draft:` title prefix is what marks one.
     const draftTitle = options.draft && !/^(draft:|\[draft\])/i.test(title) ? `Draft: ${title}` : title;
     /* eslint-disable camelcase -- GitLab API field names */
@@ -363,8 +354,9 @@ export class GitLabProvider implements VcsProvider {
     if (labels?.length) {
       body.labels = labels.join(',');
     }
-    const response = await this.request(endpoint, { method: 'POST', body });
-    return normalizeMergeRequest((await response.json()) as GitLabMergeRequestResponse);
+    return normalizeMergeRequest(
+      (await this.client.createMergeRequest(projectRef(project), body)) as GitLabMergeRequestResponse,
+    );
   }
 
   public async updateMergeRequest(
@@ -375,18 +367,18 @@ export class GitLabProvider implements VcsProvider {
     labels?: string[],
   ): Promise<VcsMergeRequest> {
     // GitLab's per-merge-request endpoints take the project-scoped `iid`, not the global `id`.
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests/${mergeRequest.iid}`;
     const body: Record<string, unknown> = { title, description };
     if (labels?.length) {
       body.labels = labels.join(',');
     }
-    const response = await this.request(endpoint, { method: 'PUT', body });
-    return normalizeMergeRequest((await response.json()) as GitLabMergeRequestResponse);
+    return normalizeMergeRequest(
+      (await this.client.updateMergeRequest(projectRef(project), mergeRequest.iid, body)) as GitLabMergeRequestResponse,
+    );
   }
 
   public async getMergeRequest(project: VcsProjectRef, iid: number): Promise<VcsMergeRequest> {
     return normalizeMergeRequest(
-      (await this.getJson(`/projects/${projectSegment(project)}/merge_requests/${iid}`)) as GitLabMergeRequestResponse,
+      (await this.client.getMergeRequest(projectRef(project), iid)) as GitLabMergeRequestResponse,
     );
   }
 
@@ -396,28 +388,32 @@ export class GitLabProvider implements VcsProvider {
     targetBranch: string,
     state: 'open' | 'merged',
   ): Promise<VcsMergeRequest[]> {
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests?state=${
-      state === 'open' ? 'opened' : 'merged'
-    }&source_branch=${encodeURIComponent(sourceBranch)}&target_branch=${encodeURIComponent(
+    const result = await this.client.listMergeRequests(projectRef(project), {
+      state: state === 'open' ? 'opened' : 'merged',
+      sourceBranch,
       targetBranch,
-    )}&order_by=created_at&sort=desc`;
-    const mergeRequests = (await this.getJson(endpoint)) as GitLabMergeRequestResponse[];
-    return mergeRequests.map(normalizeMergeRequest);
+      orderBy: 'created_at',
+      sort: 'desc',
+    });
+    return (result.items as GitLabMergeRequestResponse[]).map(normalizeMergeRequest);
   }
 
   public async getMergeability(project: VcsProjectRef, mergeRequest: VcsMergeRequest): Promise<VcsMergeability> {
     // Asking for a recheck makes GitLab work the status out again, instead of returning a stale one.
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests/${mergeRequest.iid}?with_merge_status_recheck=true`;
-    const response = (await this.getJson(endpoint)) as GitLabMergeRequestResponse;
+    const response = (await this.client.getMergeRequest(projectRef(project), mergeRequest.iid, {
+      recheckMergeStatus: true,
+    })) as GitLabMergeRequestResponse;
     return mergeabilityFromStatus(response.detailed_merge_status);
   }
 
   public async markMergeRequestReady(project: VcsProjectRef, mergeRequest: VcsMergeRequest): Promise<VcsMergeRequest> {
     // GitLab has no draft field on update either: dropping the title prefix is what marks it ready.
     const title = mergeRequest.title.replace(DRAFT_TITLE_PREFIX, '');
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests/${mergeRequest.iid}`;
-    const response = await this.request(endpoint, { method: 'PUT', body: { title } });
-    return normalizeMergeRequest((await response.json()) as GitLabMergeRequestResponse);
+    return normalizeMergeRequest(
+      (await this.client.updateMergeRequest(projectRef(project), mergeRequest.iid, {
+        title,
+      })) as GitLabMergeRequestResponse,
+    );
   }
 
   public async mergeMergeRequest(
@@ -425,7 +421,6 @@ export class GitLabProvider implements VcsProvider {
     mergeRequest: VcsMergeRequest,
     options: VcsMergeOptions = {},
   ): Promise<VcsMergeResult> {
-    const endpoint = `/projects/${projectSegment(project)}/merge_requests/${mergeRequest.iid}/merge`;
     /* eslint-disable camelcase -- GitLab API field names */
     const body: Record<string, unknown> = { squash: options.squash ?? false };
     if (options.sha) {
@@ -435,17 +430,22 @@ export class GitLabProvider implements VcsProvider {
       body.should_remove_source_branch = options.removeSourceBranch;
     }
     /* eslint-enable camelcase */
-    const response = await this.request(endpoint, { method: 'PUT', body });
-    const raw = (await response.json()) as GitLabMergeRequestResponse;
+    const raw = (await this.client.mergeMergeRequest(
+      projectRef(project),
+      mergeRequest.iid,
+      body,
+    )) as GitLabMergeRequestResponse;
     return { mergeCommitSha: raw.merge_commit_sha ?? raw.squash_commit_sha ?? undefined, raw };
   }
 
   public async getProjectVariables(project: VcsProjectRef): Promise<VcsProjectVariable[]> {
     try {
-      const variables = (await this.getJson(
-        `/projects/${projectSegment(project)}/variables`,
-      )) as GitLabProjectVariableResponse[];
-      return variables.map((variable) => ({ key: variable.key, value: variable.value, raw: variable }));
+      const result = await this.client.listVariables(projectRef(project), EVERYTHING);
+      return (result.items as GitLabProjectVariableResponse[]).map((variable) => ({
+        key: variable.key,
+        value: variable.value,
+        raw: variable,
+      }));
     } catch {
       // If we don't have permission to read variables, treat it as "no variables".
       return [];
@@ -453,28 +453,24 @@ export class GitLabProvider implements VcsProvider {
   }
 
   public async findRelease(project: VcsProjectRef, tagName: string): Promise<VcsRelease | undefined> {
-    const endpoint = `/projects/${projectSegment(project)}/releases/${encodeURIComponent(tagName)}`;
     try {
-      return normalizeRelease((await this.getJson(endpoint)) as GitLabReleaseResponse);
+      return normalizeRelease((await this.client.getRelease(projectRef(project), tagName)) as GitLabReleaseResponse);
     } catch (error) {
-      const err = error as Error;
-      if (err.message.includes('404')) {
+      if (isStatus(error, 404)) {
         return undefined;
       }
-      throw err;
+      throw error;
     }
   }
 
   public async createRelease(project: VcsProjectRef, release: VcsReleaseInput): Promise<VcsRelease> {
-    const endpoint = `/projects/${projectSegment(project)}/releases`;
     /* eslint-disable camelcase -- GitLab API field names */
     const body: Record<string, unknown> = { tag_name: release.tagName, name: release.name };
     /* eslint-enable camelcase */
     if (release.description !== undefined) {
       body.description = release.description;
     }
-    const response = await this.request(endpoint, { method: 'POST', body });
-    return normalizeRelease((await response.json()) as GitLabReleaseResponse);
+    return normalizeRelease((await this.client.createRelease(projectRef(project), body)) as GitLabReleaseResponse);
   }
 
   /**
@@ -483,23 +479,22 @@ export class GitLabProvider implements VcsProvider {
    * seconds before it is thrown. Any other error is thrown straight away.
    */
   public async setDefaultBranch(project: VcsProjectRef, branchName: string): Promise<void> {
-    const endpoint = `/projects/${projectSegment(project)}`;
     // eslint-disable-next-line camelcase -- GitLab API field name
-    const options = { method: 'PUT', body: { default_branch: branchName } };
+    const body = { default_branch: branchName };
     for (const delay of DEFAULT_BRANCH_RETRY_DELAYS_MS) {
       try {
         // eslint-disable-next-line no-await-in-loop -- each attempt must finish before deciding to retry
-        await this.request(endpoint, options);
+        await this.client.updateProject(projectRef(project), body);
         return;
       } catch (error) {
-        if (!(error instanceof Error) || !UNKNOWN_BRANCH_ERROR.test(error.message)) {
+        if (!isUnknownBranchError(error)) {
           throw error;
         }
       }
       // eslint-disable-next-line no-await-in-loop -- the wait is the point
       await sleep(delay);
     }
-    await this.request(endpoint, options);
+    await this.client.updateProject(projectRef(project), body);
   }
 
   // eslint-disable-next-line class-methods-use-this -- part of the VcsProvider instance contract; the path scheme needs no instance state
@@ -513,41 +508,5 @@ export class GitLabProvider implements VcsProvider {
 
   public buildCiCloneUrl(ciJobToken: string, projectPath: string): string {
     return `https://gitlab-ci-token:${ciJobToken}@${this.host}/${projectPath}.git`;
-  }
-
-  private async request(
-    endpoint: string,
-    options: { body?: unknown; headers?: Record<string, string>; method?: string } = {},
-  ): Promise<Response> {
-    const url = endpoint.startsWith('http') ? endpoint : `${this.apiUrl}${endpoint}`;
-    const tokenHeader = this.tokenKind === 'job' ? 'JOB-TOKEN' : 'PRIVATE-TOKEN';
-    const headers: Record<string, string> = {
-      [tokenHeader]: this.token,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
-
-    const response = await fetch(url, {
-      method: options.method,
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => 'Unknown error');
-      throw new Error(`GitLab API error: ${response.status} ${response.statusText} - ${errorText}`);
-    }
-
-    return response;
-  }
-
-  private async getJson(endpoint: string): Promise<unknown> {
-    const response = await this.request(endpoint);
-    return response.json();
-  }
-
-  private async getRawText(endpoint: string): Promise<string> {
-    const response = await this.request(endpoint);
-    return response.text();
   }
 }

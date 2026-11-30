@@ -179,13 +179,13 @@ here from `@simplysf/simply-cicd-core`, which still re-exports every name unchan
 same registry. See
 [design doc 0061](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0061-project-release-create.md).
 
-| Export                             | Description                                                                                          |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `createVcsProvider(kind, options)` | Builds a `VcsProvider` for a registered platform (`'github'`, `'gitlab'`), given host/token options. |
-| `listVcsProviderKinds()`           | The VCS platforms currently registered.                                                              |
-| `registerVcsProvider(...)`         | Registers a custom `VcsProvider` implementation without modifying this package.                      |
-| `GitHubProvider`                   | A `VcsProvider` backed by the GitHub REST API: branches, pull requests, CI variables, and releases.  |
-| `GitLabProvider`                   | A `VcsProvider` backed by the GitLab REST API v4, with the same surface as `GitHubProvider`.         |
+| Export                             | Description                                                                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createVcsProvider(kind, options)` | Builds a `VcsProvider` for a registered platform (`'github'`, `'gitlab'`), given host/token options.                                                                               |
+| `listVcsProviderKinds()`           | The VCS platforms currently registered.                                                                                                                                            |
+| `registerVcsProvider(...)`         | Registers a custom `VcsProvider` implementation without modifying this package.                                                                                                    |
+| `GitHubProvider`                   | A `VcsProvider` backed by the GitHub REST API: branches, pull requests, CI variables, and releases.                                                                                |
+| `GitLabProvider`                   | A `VcsProvider` backed by `@simplysf/simply-gitlab-core`'s `GitLabClient` (retries, a 30s timeout, typed `HttpError`s with a `status`), with the same surface as `GitHubProvider`. |
 
 `findRelease`, `createRelease`, and `setDefaultBranch` are optional `VcsProvider` members, so a provider
 written before they existed still compiles. Both built-in providers implement them, so check for one
