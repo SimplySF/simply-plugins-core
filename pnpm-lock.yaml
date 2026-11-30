@@ -176,7 +176,7 @@ importers:
         specifier: workspace:^1.10.2
         version: link:../simply-core
       '@simplysf/simply-package-core':
-        specifier: workspace:^0.5.11
+        specifier: workspace:^0.6.0
         version: link:../simply-package-core
       '@simplysf/simply-permissions-core':
         specifier: workspace:^0.10.13

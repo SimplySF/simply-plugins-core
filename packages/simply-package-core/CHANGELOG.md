@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.6.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.5.11...%40simplysf%2Fsimply-package-core%400.6.0) (2026-11-30)
+
+### Features
+
+- **simply-package-core:** update dependencies and register unlocked packages ([#314](https://github.com/SimplySF/simply-plugins-core/issues/314)) ([991ecfa](https://github.com/SimplySF/simply-plugins-core/commit/991ecfa46ac92f4ecafef1ac38b8ccdcf8a8c0c7))
+
 ## [0.5.11](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.5.10...%40simplysf%2Fsimply-package-core%400.5.11) (2026-11-30)
 
 **Note:** Version bump only for package @simplysf/simply-package-core
