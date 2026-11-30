@@ -15,14 +15,13 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
 import { getDefaultPackageDirectory, isSubscriberPackageVersionId, readSfdxProject } from '@simplysf/simply-core';
 import { createAlmProvider, type AlmProviderKind } from '../alm/index.js';
 import { logger } from '../logger.js';
 import { getPackageVersionReport, listInstalledPackages } from '../sfPackages.js';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { appendToEnvFile } from '../env.js';
-import { getCommitStories } from './getCommitStories.js';
+import { getCommitStories, getTagAtHead } from './getCommitStories.js';
 import { renderNotifyTemplate } from './renderTemplate.js';
 import { sendNotification } from './sendNotification.js';
 import type { NotifyTemplateName } from './templates.js';
@@ -118,9 +117,9 @@ export async function resolveTargetPackageVersionFromDevHub(
 export async function resolveTargetPackageVersionFromGitTag(debug: boolean): Promise<string> {
   logger.info('Falling back to git tag for target version...');
   try {
-    const { stdout } = await execa('git', ['tag', '--points-at', 'HEAD']);
-    if (stdout) {
-      return stdout.trim().split('\n')[0];
+    const tag = await getTagAtHead();
+    if (tag) {
+      return tag;
     }
     logger.warn('No git tag found at HEAD.');
   } catch (error) {
@@ -193,12 +192,14 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
     stage: ciJobStage,
   };
   let notifyCommitStories = 'N/A';
+  let packageVersionPrevious = options.prevInstalledPackageVersion;
+  let packageVersion = options.targetPackageVersion;
   let templateName: NotifyTemplateName;
 
   if (ciJobStage === 'post-destructive' && ciJobStatus === 'success') {
     templateName = 'project-success-notification';
     logger.info('Gathering stories for successful deployment...');
-    const { stories, storiesWithUrl } = await getCommitStories(
+    const { stories, storiesWithUrl, previousVersion, targetVersion } = await getCommitStories(
       options.prevInstalledPackageVersion,
       options.targetPackageVersion,
       options.almProjectKey,
@@ -209,6 +210,8 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
       },
     );
     notifyCommitStories = stories;
+    packageVersionPrevious = previousVersion ?? packageVersionPrevious;
+    packageVersion = targetVersion ?? packageVersion;
     templateData.storiesLinked = storiesWithUrl;
   } else if (ciJobStatus === 'failed') {
     templateName = 'project-failure-notification';
@@ -231,8 +234,8 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
     jobStatus: ciJobStatus,
     stories: notifyCommitStories,
     storiesLinked: templateData.storiesLinked,
-    packageVersionPrevious: options.prevInstalledPackageVersion,
-    packageVersion: options.targetPackageVersion,
+    packageVersionPrevious,
+    packageVersion,
   };
 
   await sendNotification(options.teamsWebhookUrl, payload);

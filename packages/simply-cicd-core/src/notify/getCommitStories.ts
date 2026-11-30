@@ -19,7 +19,14 @@ import { createAlmProvider, type AlmProvider } from '../alm/index.js';
 import { getAlmProjectKeys } from '../sfConfig.js';
 import { logger } from '../logger.js';
 
-export type CommitStories = { stories: string; storiesWithUrl: string };
+export type CommitStories = {
+  stories: string;
+  storiesWithUrl: string;
+  /** The range start actually used: the given version, or the one resolved from git tags. */
+  previousVersion?: string;
+  /** The range end actually used: the given version, or the one resolved from git tags. */
+  targetVersion?: string;
+};
 
 export type GetCommitStoriesOptions = {
   debug?: boolean;
@@ -68,29 +75,30 @@ export async function getCommitStories(
   almProjectKey: string | undefined,
   options?: GetCommitStoriesOptions,
 ): Promise<CommitStories> {
-  if (
-    !previousVersion ||
-    !targetVersion ||
-    previousVersion === 'N/A' ||
-    targetVersion === 'N/A' ||
-    previousVersion === targetVersion
-  ) {
-    return NOT_AVAILABLE;
-  }
-
   try {
-    await execa('git', ['fetch', '--unshallow', '--prune', '--tags', '--quiet']);
-    const { stdout: commits } = await execa('git', [
-      'log',
-      '--pretty=oneline',
-      `${previousVersion}...${targetVersion}`,
-    ]);
+    await fetchFullHistory(options?.debug);
 
-    if (!commits) {
+    const resolvedTargetVersion = isKnownVersion(targetVersion) ? targetVersion : await resolveTargetFromGit();
+    const resolvedPreviousVersion = isKnownVersion(previousVersion)
+      ? previousVersion
+      : await resolvePreviousTagFromGit(resolvedTargetVersion, options?.debug);
+
+    if (!resolvedPreviousVersion || resolvedPreviousVersion === resolvedTargetVersion) {
       return NOT_AVAILABLE;
     }
 
-    return renderIssuesFromCommitLog(commits, almProjectKey, options);
+    const versions = { previousVersion: resolvedPreviousVersion, targetVersion: resolvedTargetVersion };
+    const { stdout: commits } = await execa('git', [
+      'log',
+      '--pretty=oneline',
+      `${resolvedPreviousVersion}...${resolvedTargetVersion}`,
+    ]);
+
+    if (!commits) {
+      return { ...NOT_AVAILABLE, ...versions };
+    }
+
+    return { ...renderIssuesFromCommitLog(commits, almProjectKey, options), ...versions };
   } catch (error) {
     logger.error(`Error getting commit stories: ${(error as Error).message}`);
     if (options?.debug) {
@@ -98,4 +106,50 @@ export async function getCommitStories(
     }
     return NOT_AVAILABLE;
   }
+}
+
+/** The first tag `git tag --points-at HEAD` prints, or `undefined` when HEAD is untagged. */
+export async function getTagAtHead(): Promise<string | undefined> {
+  const { stdout } = await execa('git', ['tag', '--points-at', 'HEAD']);
+  const tag = stdout.trim().split(/\r?\n/)[0];
+  return tag || undefined;
+}
+
+function isKnownVersion(version: string | undefined): version is string {
+  return Boolean(version) && version !== 'N/A';
+}
+
+/** CI clones are shallow; the tag lookups and log range need the full history. A complete clone rejects `--unshallow`. */
+async function fetchFullHistory(debug?: boolean): Promise<void> {
+  try {
+    await execa('git', ['fetch', '--unshallow', '--prune', '--tags', '--quiet']);
+  } catch (error) {
+    if (debug) {
+      logger.debug(`git fetch --unshallow skipped: ${(error as Error).message}`);
+    }
+  }
+}
+
+async function resolveTargetFromGit(): Promise<string> {
+  const tag = await getTagAtHead();
+  logger.info(`No target version given; using ${tag ? `git tag ${tag}` : 'HEAD'}.`);
+  return tag ?? 'HEAD';
+}
+
+/** The nearest tag reachable from the target's parent, i.e. the release before the target. */
+async function resolvePreviousTagFromGit(targetVersion: string, debug?: boolean): Promise<string | undefined> {
+  try {
+    const { stdout } = await execa('git', ['describe', '--tags', '--abbrev=0', `${targetVersion}^`]);
+    const tag = stdout.trim();
+    if (tag) {
+      logger.info(`No previous version given; using git tag ${tag}.`);
+      return tag;
+    }
+  } catch (error) {
+    logger.warn(`Could not find a tag before ${targetVersion}: ${(error as Error).message}`);
+    if (debug) {
+      logger.error(String(error));
+    }
+  }
+  return undefined;
 }

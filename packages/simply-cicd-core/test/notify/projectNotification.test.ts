@@ -165,6 +165,39 @@ describe('projectNotification', () => {
       expect(sentBody()).toContain('Deployment');
     });
 
+    it('fills in stories and versions from git tags when the before-script versions are missing', async () => {
+      const gitOutput: Record<string, string> = {
+        fetch: '',
+        tag: 'v2.130.0.48\n',
+        describe: 'v2.130.0.47\n',
+        log: 'aaa1111 HRMHC-5217 fix thing\nbbb2222 HRMHC-5121 add thing',
+      };
+      vi.mocked(execa).mockImplementation((async (_file: string, args: string[]) => ({
+        stdout: gitOutput[args[0]],
+      })) as never);
+
+      const result = await projectNotifyAfterScript(
+        baseOptions({
+          ciJobStage: 'post-destructive',
+          ciJobStatus: 'success',
+          ciProjectTitle: 'My Project',
+          almProjectKey: 'HRMHC',
+          almBaseUrl: 'https://jira.example.com/browse',
+          prevInstalledPackageVersion: 'N/A',
+          targetPackageVersion: 'N/A',
+        }),
+      );
+
+      expect(result.sent).toBe(true);
+      const [, request] = fetchMock.mock.calls[0];
+      const payload = JSON.parse(request?.body as string) as Record<string, string>;
+      expect(payload.stories).toContain('HRMHC-5217');
+      expect(payload.stories).toContain('HRMHC-5121');
+      expect(payload.storiesLinked).toContain('https://jira.example.com/browse/HRMHC-5217');
+      expect(payload.packageVersionPrevious).toBe('v2.130.0.47');
+      expect(payload.packageVersion).toBe('v2.130.0.48');
+    });
+
     it('sends a failure card on a failed status', async () => {
       const result = await projectNotifyAfterScript(
         baseOptions({ ciJobStage: 'post-destructive', ciJobStatus: 'failed', ciProjectTitle: 'My Project' }),
