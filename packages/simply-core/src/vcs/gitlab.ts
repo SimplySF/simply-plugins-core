@@ -15,6 +15,7 @@
  */
 
 import { GitLabClient, HttpError } from '@simplysf/simply-gitlab-core';
+import { trimTrailingSlashes } from './urls.js';
 import type {
   VcsBranch,
   VcsCiContext,
@@ -182,7 +183,7 @@ const API_PATH = '/api/v4';
  * would 404. Refused up front rather than failing on the first call.
  */
 function instanceUrlFromApiUrl(apiUrl: string): string {
-  const trimmed = apiUrl.replace(/\/+$/, '');
+  const trimmed = trimTrailingSlashes(apiUrl);
   if (!trimmed.endsWith(API_PATH)) {
     throw new Error(`GitLab API URL must end in ${API_PATH}, got ${apiUrl}.`);
   }
@@ -499,7 +500,7 @@ export class GitLabProvider implements VcsProvider {
 
   // eslint-disable-next-line class-methods-use-this -- part of the VcsProvider instance contract; the path scheme needs no instance state
   public buildChangeRequestUrl(projectUrl: string, changeRequestIid: string | number): string {
-    return `${projectUrl.replace(/\/+$/, '')}/-/merge_requests/${changeRequestIid}`;
+    return `${trimTrailingSlashes(projectUrl)}/-/merge_requests/${changeRequestIid}`;
   }
 
   public buildAuthenticatedRemoteUrl(token: string, projectPath: string): string {
