@@ -55,7 +55,9 @@ it('exports the expected set of runtime values', () => {
     'parseDependency',
     'readDependencyRepositories',
     'reducePackageInstallRequestErrors',
+    'registerUnlockedPackage',
     'resolveDependencyRepository',
     'splitPackageAlias',
+    'updatePackageDependencies',
   ]);
 });
