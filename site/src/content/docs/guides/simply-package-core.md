@@ -41,6 +41,49 @@ const projectService = await buildProjectService(sfProject);
 const dependenciesByDirectory = projectService.getDependenciesByDirectory();
 ```
 
+## Updating dependencies to newer versions
+
+The engine behind `sf simply package dependencies manage`, without the CLI. Each dependency's new
+version is chosen by `mode`: `released` (the latest released version), `latest` (a non-pinned
+`LATEST` build), or `interactive`, where your `selectVersion` callback picks from the ranked list.
+Packages the Dev Hub doesn't own, dependencies with nothing to choose from, and the project's ignore
+list are left as they are. The result is written to `sfdx-project.json`.
+
+```ts
+import { updatePackageDependencies } from '@simplysf/simply-package-core';
+
+const results = await updatePackageDependencies({
+  connection: devHubConnection,
+  project: sfProject,
+  mode: 'released',
+  onDependency: (event) => {
+    if (event.kind === 'selected' && event.changed) console.log(`${event.dependencyDisplayName} → ${event.newAlias}`);
+  },
+});
+```
+
+## Registering an unlocked package
+
+Creates a 2GP unlocked package in the Dev Hub for one package directory and records it in
+`sfdx-project.json`: the alias, plus `package`, `versionName`, and `versionNumber` where the
+directory doesn't have them yet. The rest of the file keeps its own formatting, unlike
+`Package.create` on its own, which rewrites the file and, for a directory that already names the
+package, adds a second entry for the same path. A directory that belongs to another package, and a
+name that already has an alias, are refused before anything is created.
+
+```ts
+import { registerUnlockedPackage } from '@simplysf/simply-package-core';
+
+const { packageId } = await registerUnlockedPackage({
+  connection: devHubConnection,
+  project: sfProject,
+  name: 'billing-app',
+  path: 'sfdx-source/mypf',
+  description: 'Billing (MYPF)',
+  errorNotificationUsername: 'releases@example.com',
+});
+```
+
 ## Installing a project's package dependencies
 
 The engine behind `sf simply package dependencies install`, without the CLI. Dependencies are

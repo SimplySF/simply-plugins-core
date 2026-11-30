@@ -81,6 +81,19 @@ export {
   type GitRunner,
 } from './packageDependenciesClone.js';
 export {
+  updatePackageDependencies,
+  type DependencyUpdateEvent,
+  type DependencyUpdateMode,
+  type DependencyUpdateStage,
+  type DependencyVersionRequest,
+  type UpdatePackageDependenciesOptions,
+} from './packageDependenciesUpdate.js';
+export {
+  registerUnlockedPackage,
+  type RegisterUnlockedPackageOptions,
+  type RegisterUnlockedPackageResult,
+} from './unlockedPackageRegister.js';
+export {
   isIgnoredDependency,
   resolveDependencyRepository,
   type ResolvedDependencyRepository,
