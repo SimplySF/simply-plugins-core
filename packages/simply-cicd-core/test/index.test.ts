@@ -139,6 +139,7 @@ it('exports the expected set of runtime values', () => {
     'getRemoteCommitStories',
     'getScratchOrgCapacity',
     'getSkipReason',
+    'getTagAtHead',
     'happySoupNotifyAfterScript',
     'happySoupNotifyBeforeScript',
     'hasApexSources',
