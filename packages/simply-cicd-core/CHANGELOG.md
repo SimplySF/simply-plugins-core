@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.18.4](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.18.3...%40simplysf%2Fsimply-cicd-core%400.18.4) (2026-11-30)
+
+### Bug Fixes
+
+- **simply-cicd-core:** fall back to git tags for project notify stories ([#316](https://github.com/SimplySF/simply-plugins-core/issues/316)) ([76ad1d4](https://github.com/SimplySF/simply-plugins-core/commit/76ad1d4f15f630754e03844e36bf6d1c70fd1a5c))
+
 ## [0.18.3](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.18.2...%40simplysf%2Fsimply-cicd-core%400.18.3) (2026-11-30)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core
