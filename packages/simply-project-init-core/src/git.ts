@@ -61,17 +61,21 @@ export const defaultGitRunner: GitRunner = (args, options) =>
   });
 
 /** Which kind of GitLab token authenticates git over HTTPS, and so which username goes with it. */
-export type GitCredential = { token: string; tokenKind?: 'personal' | 'job' };
+/**
+ * How git authenticates over HTTPS: a token sent as Basic auth under a platform's username for it.
+ * GitLab takes `oauth2` for an access token and `gitlab-ci-token` for a CI job token; GitHub takes
+ * `x-access-token`. Each `ProjectHost` builds its own.
+ */
+export type GitCredential = { username: string; token: string };
 
 /**
- * The environment that makes git send `Authorization: Basic <oauth2:token>` on every HTTPS request,
- * through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` (git 2.31+). Nothing is written
- * to `.git/config`, so the token does not outlive the command, and it never appears in the remote
- * URL or `git remote -v`. A CI job token authenticates as `gitlab-ci-token` instead of `oauth2`.
+ * The environment that makes git send `Authorization: Basic <username:token>` on every HTTPS
+ * request, through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` (git 2.31+). Nothing is
+ * written to `.git/config`, so the token does not outlive the command, and it never appears in the
+ * remote URL or `git remote -v`.
  */
 export function gitAuthEnv(credential: GitCredential): Record<string, string> {
-  const user = credential.tokenKind === 'job' ? 'gitlab-ci-token' : 'oauth2';
-  const basic = Buffer.from(`${user}:${credential.token}`).toString('base64');
+  const basic = Buffer.from(`${credential.username}:${credential.token}`).toString('base64');
   return {
     GIT_CONFIG_COUNT: '1',
     GIT_CONFIG_KEY_0: 'http.extraHeader',

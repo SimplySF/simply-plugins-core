@@ -26,7 +26,7 @@ import {
 } from '../src/git.js';
 
 const TOKEN = 'glpat-SuperSecretToken123';
-const credential: GitCredential = { token: TOKEN };
+const credential: GitCredential = { username: 'oauth2', token: TOKEN };
 
 type Call = { args: string[]; cwd?: string; env?: Record<string, string> };
 
@@ -43,7 +43,7 @@ function recordingRunner(responses: Record<string, string | Error> = {}): { git:
 }
 
 describe('gitAuthEnv', () => {
-  it('sends the token as Basic auth for oauth2 through GIT_CONFIG_* variables', () => {
+  it('sends username:token as Basic auth through GIT_CONFIG_* variables', () => {
     const env = gitAuthEnv(credential);
     expect(env).toStrictEqual({
       GIT_CONFIG_COUNT: '1',
@@ -52,10 +52,10 @@ describe('gitAuthEnv', () => {
     });
   });
 
-  it('authenticates a CI job token as gitlab-ci-token', () => {
-    const header = gitAuthEnv({ token: TOKEN, tokenKind: 'job' }).GIT_CONFIG_VALUE_0;
+  it('uses whatever username the host gives it, e.g. GitHub’s x-access-token', () => {
+    const header = gitAuthEnv({ username: 'x-access-token', token: TOKEN }).GIT_CONFIG_VALUE_0;
     expect(Buffer.from(header.replace('Authorization: Basic ', ''), 'base64').toString()).toBe(
-      `gitlab-ci-token:${TOKEN}`,
+      `x-access-token:${TOKEN}`,
     );
   });
 });

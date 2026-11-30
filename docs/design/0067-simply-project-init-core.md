@@ -49,9 +49,10 @@ for a command a consumer builds. That consumer supplies the template's customiza
 defaults, and its prompts and spinners. The `sf` command built from `init.ts` is a follow-up in
 `simply-plugins` once this ships.
 
-- **GitLab only.** It builds on `@simplysf/simply-gitlab-core`. `VcsProvider` has no project-create
-  operation, and creating a repository from a template works differently on GitHub, so a
-  provider-neutral version waits for a second platform.
+- **The hosting platform is configuration.** `initProject` talks to the platform only through a
+  `ProjectHost` interface defined here (see "Hosting platforms" below). GitLab ships as
+  `gitlabProjectHost`, built on `@simplysf/simply-gitlab-core`; GitHub, or any other platform, is
+  another implementation of the interface, with no change to `initProject`.
 - **In-process Salesforce work.** Package registration uses `@salesforce/packaging`'s
   `Package.create`, and the dependency update reuses `simply-package-core`'s version services, as
   `simply-cicd-core` moved to in-process work in #261. Nothing shells out to `sf`.
@@ -64,15 +65,19 @@ defaults, and its prompts and spinners. The `sf` command built from `init.ts` is
 ### One orchestrator, and each step exported
 
 ```ts
-import { initProject } from '@simplysf/simply-project-init-core';
+import { gitlabProjectHost, initProject } from '@simplysf/simply-project-init-core';
 
 const result = await initProject({
-  gitlab: { url: 'https://gitlab.example.com', token }, // a GitLabConfig
+  // Everything platform-specific: the GitLab instance and token, and the baseline to apply.
+  host: gitlabProjectHost({
+    gitlab: { url: 'https://gitlab.example.com', token }, // a GitLabConfig
+    baselineConfigPath: '/work/gitlab.json', // optional
+  }),
   project: {
     name: 'MYPF Billing App', // the consumer formats this
     path: 'billing-app',
     namespace: 'platform/salesforce/apps',
-    templateProject: 'platform/templates/sfdx-package',
+    template: 'platform/templates/sfdx-package',
     visibility: 'internal',
     description: '(Prefix: MYPF) billing-app',
   },
@@ -93,7 +98,6 @@ const result = await initProject({
     transforms: [{ path: 'README.md', transform: () => '# billing-app\n' }],
   },
   commitMessage: 'chore: set up billing-app from the template',
-  baselineConfigPath: '/work/billing-app/gitlab.json', // optional
   package: {
     // optional
     devHub: connection, // an authenticated Dev Hub Connection
@@ -113,13 +117,13 @@ to compose its own flow:
 
 | Step                     | Export                                                                 | Built on                                                               |
 | ------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Check group membership   | `assertGroupMembership`                                                | `simply-gitlab-core` (prerequisite P1)                                 |
-| Create from the template | `createProjectFromTemplate`                                            | `prepareProjectCreate`, `createProject`, then polling `getProject`     |
+| Check group membership   | `host.assertMembership` (GitLab: `assertGroupMembership`)              | `simply-gitlab-core` (prerequisite P1)                                 |
+| Create from the template | `host.createFromTemplate` (GitLab: `createProjectFromTemplate`)        | `prepareProjectCreate`, `createProject`, then polling `getProject`     |
 | Clone                    | `cloneProject`                                                         | this package's `GitRunner`, with the token in the environment (below)  |
 | Customize                | `customizeTemplate`                                                    | the consumer's `renames`, `replacements`, and `transforms` (below)     |
 | Record the project       | `writeSfDevRcVcs`                                                      | `.sfdevrc.json`'s `vcs` block ([0059](0059-sfdevrc-shared-config.md))  |
 | Commit and push          | `commitAndPush`                                                        | this package's `GitRunner`                                             |
-| Apply the baseline       | `applyProjectBaseline`                                                 | `loadBaselineConfig`, `effectiveProject`, `planProject`, `applyTarget` |
+| Configure                | `host.configure` (GitLab: `applyProjectBaseline`)                      | `loadBaselineConfig`, `effectiveProject`, `planProject`, `applyTarget` |
 | Update dependencies      | `updatePackageDependencies` (`mode` from `package.updateDependencies`) | `simply-package-core` (prerequisite P2)                                |
 | Register the package     | `registerUnlockedPackage`                                              | `simply-package-core` (prerequisite P3)                                |
 | Commit and push again    | `commitAndPush`                                                        | this package's `GitRunner`                                             |
@@ -133,6 +137,34 @@ needs. `registerUnlockedPackage` restores the original text and adds the alias, 
 `versionName`, and `versionNumber` only where the directory lacks them, in the file's own indentation
 and line endings. A directory that belongs to another package, and a name that already has an alias,
 are refused before anything is created in the Dev Hub.
+
+### Hosting platforms
+
+Everything platform-specific sits behind one interface:
+
+| `ProjectHost` member                   | Required | What it does                                                                                                                                   |
+| -------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`, `host`                         | yes      | Recorded in `.sfdevrc.json` as `vcs.provider` (a `VcsProviderKind`) and `vcs.host` (omitted for the SaaS default).                             |
+| `gitCredential`                        | yes      | `{ username, token }` for git over HTTPS: `oauth2` or `gitlab-ci-token` on GitLab, `x-access-token` on GitHub.                                 |
+| `createFromTemplate(request, onWait?)` | yes      | Creates the project and returns once the template's content is in it, as a `HostedProject` (`key`, `pathWithNamespace`, `webUrl`, `cloneUrl`). |
+| `assertMembership(group)`              | no       | Refuses a non-member before anything is created.                                                                                               |
+| `configure(project)`                   | no       | Post-create configuration. A failure part-way is returned, not thrown.                                                                         |
+
+- **`ProjectTemplateRequest` uses terms every platform has:** `name`, `path`, `namespace`,
+  `template`, `visibility`, `description`. Anything only one platform has is an option of that
+  platform's host: GitLab's template group, import timeout, and configuration baseline are
+  `gitlabProjectHost` options, not `initProject` options.
+- **Optional capabilities are explicit.** A `membershipGroup` given for a host without
+  `assertMembership` is refused before anything is created, rather than skipping a check the caller
+  asked for. A host without `configure` skips that step and reports it `skipped`.
+- **`HostedProject.key`** is how the platform addresses the project (GitLab's numeric id, GitHub's
+  `owner/repo`), the same meaning `VcsProject.key` has in `simply-core`, so it is what `.sfdevrc.json`
+  records as `vcs.projectId`.
+
+`gitlabProjectHost(options)` takes the `GitLabConfig`, and optionally `templateGroup`,
+`baselineConfigPath`, `importTimeoutMs`, and `importPollIntervalMs`. Its steps stay exported on their
+own (`assertGroupMembership`, `createProjectFromTemplate`, `applyProjectBaseline`) for a command that
+composes its own flow.
 
 ### Customization rules
 
@@ -155,9 +187,10 @@ The consumer derives every value from its own inputs. Core applies them literall
 ### Cloning with credentials, without storing them
 
 `cloneProject` runs `git clone -- <http_url_to_repo> <targetDir>`, and `commitAndPush` runs
-`git push origin HEAD`, both with `Authorization: Basic <base64 of oauth2:token>` set through git's
-`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` environment variables (git 2.31+). A job
-token uses `gitlab-ci-token:<token>` instead, following `GitLabConfig.tokenKind`.
+`git push origin HEAD`, both with `Authorization: Basic <base64 of username:token>` set through git's
+`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` environment variables (git 2.31+). The
+username comes from the host's `gitCredential`: `gitlabProjectHost` uses `oauth2`, or
+`gitlab-ci-token` for a CI job token (`GitLabConfig.tokenKind`).
 
 The draft of this doc put the header on the command line (`git -c http.extraHeader=...`) through
 `simply-package-core`'s `GitRunner`. Implementing it showed two leaks: arguments are visible to other
@@ -170,8 +203,9 @@ every argument.
 
 ### Waiting for the import
 
-GitLab answers a template create as soon as the project exists, and imports the template in the
-background ([simply-gitlab 0008]). `createProjectFromTemplate` polls `import_status` until it reads
+A host's `createFromTemplate` returns only once the template's content has landed. GitLab answers
+a template create as soon as the project exists, and imports the template in the background
+([simply-gitlab 0008]), so `createProjectFromTemplate` polls `import_status` until it reads
 `finished`. `failed` raises the import error, and a timeout (default 120 seconds, configurable)
 raises an error that names the created project.
 
@@ -183,13 +217,13 @@ No logging, spinners, or prompts. `onProgress` receives `{ step, status: 'starte
 
 ```ts
 {
-  membership?: GroupMembership,                  // from simply-gitlab-core
-  project: { id, pathWithNamespace, webUrl, httpUrlToRepo },
+  membership?: string,                           // the host's description, e.g. 'Developer'
+  project: { key, pathWithNamespace, webUrl, cloneUrl },  // a HostedProject
   targetDir,
   customization: { renamed, replaced, transformed, skipped },
   sfDevRc: { path, created, removedLegacyProjectId },
   setupCommit: { committed, sha? },
-  baseline?: TargetResult,                       // from simply-gitlab-core
+  configuration?: { applied, error?, failedSection? },  // the host's configure, e.g. GitLab's baseline
   dependencies?: PackageDependenciesManageResult[],
   package?: RegisterUnlockedPackageResult,       // from simply-package-core
   packageCommit?: { committed, sha? },
@@ -201,23 +235,23 @@ leaving it would make every command in the new project print a deprecation warni
 
 ### Failures
 
-- **Before the GitLab project exists** (bad input, failed membership check, failed create): an
-  error, and nothing has been created.
+- **Before the project exists** (bad input, failed membership check, a `membershipGroup` the host
+  can't check, failed create): an error, and nothing has been created.
 - **After it exists:** an `InitProjectError` that carries the partial result (project id and URL,
   and whether the clone and push happened) and the step that failed. Nothing is deleted
-  automatically. Deleting a GitLab project cannot be undone, so that decision stays with the user,
+  automatically. Deleting a hosted project cannot be undone, so that decision stays with the user,
   and the error says which project to remove or finish by hand.
-- **A non-empty `targetDir`** is refused before anything is created, not after the GitLab project
+- **A non-empty `targetDir`** is refused before anything is created, not after the project
   exists, as `init.ts` does.
-- **A baseline failure** is returned in `baseline` (with `failedSection`), not thrown. The project
-  is usable, and `simply gitlab config plan` shows what is left.
+- **A configuration failure** is returned in `configuration` (with `failedSection`), not thrown.
+  The project is usable; for GitLab's baseline, `simply gitlab config plan` shows what is left.
 - **Package registration and dependency update** failures are thrown as an `InitProjectError`
   carrying everything that already happened.
 
 ### What `initProject` does not do
 
-- Read environment variables or config files for its own options. The consumer resolves the
-  `GitLabConfig` (e.g. with `resolveGitLabConfig`) and its defaults.
+- Read environment variables or config files for its own options. The consumer builds the host,
+  resolving e.g. the `GitLabConfig` with `resolveGitLabConfig`, and its defaults.
 - Format the GitLab project name. `init.ts`'s `formatGitLabProjectName` (`my-team-app` →
   `MY Team App`) is a naming convention, so it belongs in the consumer command.
 - Local-only setup with no GitLab project (`init.ts`'s `--skip-gitlab`). That is
@@ -250,6 +284,16 @@ installed CLI and its plugin, and on parsing their JSON output.
 **Store the token in the clone URL** (`https://oauth2:<token>@host/...`). This is simpler, and it
 leaves the token in `.git/config` of a directory the user keeps. The header is not stored anywhere.
 
+**GitLab-specific options on `initProject`.** The first version took a `GitLabConfig`, a template
+group, and a baseline path directly. It worked, and it would have made a second platform a breaking
+change to every caller. Those options now belong to `gitlabProjectHost`.
+
+**Add `createFromTemplate` to `simply-core`'s `VcsProvider`.** It is the repo's existing provider
+abstraction, and the earlier draft of this doc pointed there. It serves CI operations on repositories
+that already exist (merge requests, branches, releases), and every provider would have to implement
+project creation to stay conforming. `ProjectHost` keeps project creation with the one package that
+needs it, and reuses `VcsProviderKind`, so the two agree on what a provider is called.
+
 **Delete the GitLab project when a later step fails.** That would give a clean retry, and would be
 the library's first irreversible action, taken without the user being asked.
 
@@ -271,7 +315,11 @@ the library's first irreversible action, taken without the user being asked.
   skipped entries reported, `../` refused, CRLF files kept CRLF.
 - `writeSfDevRcVcs`: creates the block, merges into an existing file without touching other keys.
 - GitLab steps against `simply-gitlab-core/testing`'s local server: the create body, import polling
-  (`finished`, `failed`, timeout), and the membership check's 404.
+  (`finished`, `failed`, timeout), and the membership check's 404. `gitlabProjectHost`: the recorded
+  host, the git username for each token kind, the template group, and `configure` only with a baseline.
+- A non-GitLab fake host: the same steps run, `.sfdevrc.json` records its kind and key, nothing
+  reaches the GitLab server, and a `membershipGroup` it can't check is refused before anything is
+  created.
 - Git steps with a recording `GitRunner`: argument arrays only, the auth header present, and the
   token absent from every remote URL.
 - `initProject`: step order, `onProgress` events, a non-empty `targetDir` refused before any request,
@@ -279,8 +327,9 @@ the library's first irreversible action, taken without the user being asked.
 
 ## Open questions
 
-- **GitHub:** a provider-neutral version needs a `createFromTemplate` on `VcsProvider`. Leave this
-  until there is a GitHub consumer.
+- **GitHub:** a `githubProjectHost` is a `ProjectHost` implementation: `POST
+/repos/{template}/generate`, `x-access-token` for git, and organization or team membership. It
+  waits for a GitHub consumer; nothing in `initProject` has to change for it.
 - **Template defaults:** should `initProject` read the consumer's rules from a file in the template
   itself (e.g. `.sfdevrc.json`'s own `init` block), so a template carries its own rules? That would
   make one command serve several templates, at the cost of this package owning a config shape.

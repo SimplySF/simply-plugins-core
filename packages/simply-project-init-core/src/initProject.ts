@@ -18,26 +18,14 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { SfProject, type Connection } from '@salesforce/core';
 import {
-  GitLabClient,
-  type GitLabConfig,
-  type GroupMembership,
-  type ProjectCreateRefs,
-  type TargetResult,
-} from '@simplysf/simply-gitlab-core';
-import {
   registerUnlockedPackage,
   updatePackageDependencies,
   type PackageDependenciesManageResult,
   type RegisterUnlockedPackageResult,
 } from '@simplysf/simply-package-core';
 import { customizeTemplate, type CustomizationResult, type TemplateCustomization } from './customizeTemplate.js';
-import { cloneProject, commitAndPush, type CommitAndPushResult, type GitCredential, type GitRunner } from './git.js';
-import {
-  applyProjectBaseline,
-  assertGroupMembership,
-  createProjectFromTemplate,
-  type CreatedProject,
-} from './gitlabProject.js';
+import { cloneProject, commitAndPush, type CommitAndPushResult, type GitRunner } from './git.js';
+import type { HostConfigurationResult, HostedProject, ProjectHost, ProjectTemplateRequest } from './projectHost.js';
 import { writeSfDevRcVcs, type WriteSfDevRcVcsResult } from './sfDevRcVcs.js';
 
 /** Each step `initProject` runs, in order. */
@@ -48,7 +36,7 @@ export type InitProjectStep =
   | 'customize'
   | 'sfdevrc'
   | 'push'
-  | 'baseline'
+  | 'configure'
   | 'dependencies'
   | 'package'
   | 'push-package';
@@ -56,7 +44,7 @@ export type InitProjectStep =
 export type InitProgressEvent = {
   step: InitProjectStep;
   status: 'started' | 'done' | 'skipped';
-  /** A short, human-readable note, e.g. the import status while waiting for it. */
+  /** A short, human-readable note, e.g. the template import status while waiting for it. */
   detail?: string;
 };
 
@@ -76,45 +64,43 @@ export type InitPackageOptions = {
 };
 
 export type InitProjectOptions = {
-  /** Resolved by the caller, e.g. with simply-gitlab-core's `resolveGitLabConfig`. */
-  gitlab: GitLabConfig;
+  /** The hosting platform: `gitlabProjectHost(...)`, or another `ProjectHost` implementation. */
+  host: ProjectHost;
   /** The new project: its name, path, namespace, template, visibility, and description. */
-  project: ProjectCreateRefs;
+  project: ProjectTemplateRequest;
   /** Where to clone it. Must not exist, or be empty. */
   targetDir: string;
   /** The template's customization; this package knows no template's placeholders. */
   customization?: TemplateCustomization;
   /** The message of the commit that holds the customization. */
   commitMessage: string;
-  /** When set, the token's user must be an active member of this group before anything is created. */
-  membershipGroup?: string | number;
-  /** A simply-gitlab configuration baseline to hold the new project to. */
-  baselineConfigPath?: string;
+  /** When set, the token's user must belong to this group before anything is created. */
+  membershipGroup?: string;
   /** When set, the package is registered in the Dev Hub, and committed and pushed as a second commit. */
   package?: InitPackageOptions;
-  importTimeoutMs?: number;
-  importPollIntervalMs?: number;
   git?: GitRunner;
   onProgress?: (event: InitProgressEvent) => void;
 };
 
 export type InitProjectResult = {
-  membership?: GroupMembership;
-  project: CreatedProject;
+  /** The membership description the host reported, when `membershipGroup` was checked. */
+  membership?: string;
+  project: HostedProject;
   targetDir: string;
   customization: CustomizationResult;
   sfDevRc: WriteSfDevRcVcsResult;
   setupCommit: CommitAndPushResult;
-  baseline?: TargetResult;
+  /** The host's post-create configuration (GitLab's baseline), when it has one. */
+  configuration?: HostConfigurationResult;
   dependencies?: PackageDependenciesManageResult[];
   package?: RegisterUnlockedPackageResult;
   packageCommit?: CommitAndPushResult;
 };
 
 /**
- * A failure after the GitLab project was created. It carries everything that already happened, so
- * a command can say which project exists and what is left to do. Nothing is deleted automatically:
- * deleting a GitLab project cannot be undone, so that stays the user's decision.
+ * A failure after the project was created. It carries everything that already happened, so a
+ * command can say which project exists and what is left to do. Nothing is deleted automatically:
+ * deleting a hosted project cannot be undone, so that stays the user's decision.
  */
 export class InitProjectError extends Error {
   public readonly step: InitProjectStep;
@@ -122,7 +108,7 @@ export class InitProjectError extends Error {
 
   public constructor(step: InitProjectStep, partial: Partial<InitProjectResult>, cause: unknown) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    const where = partial.project === undefined ? '' : ` The GitLab project ${partial.project.webUrl} exists.`;
+    const where = partial.project === undefined ? '' : ` The project ${partial.project.webUrl} exists.`;
     super(`Project setup stopped at "${step}": ${reason}${where}`, { cause });
     this.name = 'InitProjectError';
     this.step = step;
@@ -132,14 +118,12 @@ export class InitProjectError extends Error {
 
 /** Seams for tests; a caller never needs them. */
 export type InitProjectDependencies = {
-  createClient: (config: GitLabConfig) => GitLabClient;
   resolveProject: (projectDir: string) => Promise<SfProject>;
   registerUnlockedPackage: typeof registerUnlockedPackage;
   updatePackageDependencies: typeof updatePackageDependencies;
 };
 
 const defaultDependencies: InitProjectDependencies = {
-  createClient: (config) => new GitLabClient(config),
   resolveProject: (projectDir) => SfProject.resolve(projectDir),
   registerUnlockedPackage,
   updatePackageDependencies,
@@ -158,22 +142,17 @@ async function assertEmptyTarget(targetDir: string): Promise<void> {
   }
 }
 
-/** The host for `.sfdevrc.json`, left out for gitlab.com, which is the provider's default. */
-function vcsHost(gitlabUrl: string): string | undefined {
-  const { host } = new URL(gitlabUrl);
-  return host.toLowerCase() === 'gitlab.com' ? undefined : host;
-}
-
 /**
- * Creates a project from a GitLab template, end to end: check membership, create the project and
- * wait for the template import, clone it, apply the template's customization, record the project in
- * `.sfdevrc.json`, commit and push, hold it to a configuration baseline, and register its unlocked
- * package in the Dev Hub. See docs/design/0067-simply-project-init-core.md.
+ * Creates a project from a template on a hosting platform, end to end: check membership, create the
+ * project, clone it, apply the template's customization, record it in `.sfdevrc.json`, commit and
+ * push, apply the host's post-create configuration, and register the unlocked package in the Dev
+ * Hub. See docs/design/0067-simply-project-init-core.md.
  *
- * Every step is also exported on its own. Nothing here prompts, prints, or reads the environment.
+ * The platform is `options.host`. Every step is also exported on its own. Nothing here prompts,
+ * prints, or reads the environment.
  *
  * @throws An `Error` when nothing was created yet; an {@link InitProjectError}, carrying what was
- * done, once the GitLab project exists.
+ * done, once the project exists.
  */
 export async function initProject(
   options: InitProjectOptions,
@@ -181,27 +160,27 @@ export async function initProject(
 ): Promise<InitProjectResult> {
   const deps = { ...defaultDependencies, ...dependencies };
   const progress = options.onProgress ?? ((): void => undefined);
-  const client = deps.createClient(options.gitlab);
-  const credential: GitCredential = { token: options.gitlab.token, tokenKind: options.gitlab.tokenKind };
+  const { host } = options;
   const targetDir = path.resolve(options.targetDir);
 
   // Nothing exists yet, so these fail with a plain error.
-  let membership: GroupMembership | undefined;
+  let membership: string | undefined;
   if (options.membershipGroup === undefined) {
     progress({ step: 'membership', status: 'skipped' });
   } else {
+    if (host.assertMembership === undefined) {
+      throw new Error(`The ${host.kind} host can't check group membership, so membershipGroup can't be used with it.`);
+    }
     progress({ step: 'membership', status: 'started' });
-    membership = await assertGroupMembership(client, options.membershipGroup);
-    progress({ step: 'membership', status: 'done', detail: membership.accessLevelName });
+    membership = await host.assertMembership(options.membershipGroup);
+    progress({ step: 'membership', status: 'done', detail: membership });
   }
   await assertEmptyTarget(targetDir);
 
   progress({ step: 'create', status: 'started' });
-  const project = await createProjectFromTemplate(client, options.project, {
-    importTimeoutMs: options.importTimeoutMs,
-    pollIntervalMs: options.importPollIntervalMs,
-    onImportPoll: (status) => progress({ step: 'create', status: 'started', detail: `template import ${status}` }),
-  });
+  const project = await host.createFromTemplate(options.project, (status) =>
+    progress({ step: 'create', status: 'started', detail: status }),
+  );
   progress({ step: 'create', status: 'done', detail: project.webUrl });
 
   // From here on the project exists, and every failure says so.
@@ -209,7 +188,7 @@ export async function initProject(
   let step: InitProjectStep = 'clone';
   try {
     progress({ step, status: 'started' });
-    await cloneProject({ repoUrl: project.httpUrlToRepo, targetDir, credential, git: options.git });
+    await cloneProject({ repoUrl: project.cloneUrl, targetDir, credential: host.gitCredential, git: options.git });
     progress({ step, status: 'done' });
 
     step = 'customize';
@@ -220,9 +199,9 @@ export async function initProject(
     step = 'sfdevrc';
     progress({ step, status: 'started' });
     partial.sfDevRc = await writeSfDevRcVcs(targetDir, {
-      provider: 'gitlab',
-      host: vcsHost(options.gitlab.url),
-      projectId: String(project.id),
+      provider: host.kind,
+      host: host.host,
+      projectId: project.key,
     });
     progress({ step, status: 'done' });
 
@@ -231,28 +210,28 @@ export async function initProject(
     partial.setupCommit = await commitAndPush({
       projectDir: targetDir,
       message: options.commitMessage,
-      credential,
+      credential: host.gitCredential,
       git: options.git,
     });
     progress({ step, status: 'done', detail: partial.setupCommit.sha });
 
-    step = 'baseline';
-    if (options.baselineConfigPath === undefined) {
+    step = 'configure';
+    if (host.configure === undefined) {
       progress({ step, status: 'skipped' });
     } else {
       progress({ step, status: 'started' });
-      partial.baseline = await applyProjectBaseline(client, project, options.baselineConfigPath);
+      partial.configuration = await host.configure(project);
       progress({
         step,
         status: 'done',
         detail:
-          partial.baseline.error === undefined
-            ? `${partial.baseline.applied} change(s)`
-            : `stopped in ${partial.baseline.failedSection ?? 'a section'}: ${partial.baseline.error}`,
+          partial.configuration.error === undefined
+            ? `${partial.configuration.applied} change(s)`
+            : `stopped in ${partial.configuration.failedSection ?? 'a section'}: ${partial.configuration.error}`,
       });
     }
 
-    await registerPackage(options, deps, partial, targetDir, credential, (next) => {
+    await registerPackage(options, deps, partial, targetDir, (next) => {
       step = next;
     });
   } catch (error) {
@@ -268,7 +247,6 @@ async function registerPackage(
   deps: InitProjectDependencies,
   partial: Partial<InitProjectResult>,
   targetDir: string,
-  credential: GitCredential,
   enter: (step: InitProjectStep) => void,
 ): Promise<void> {
   const progress = options.onProgress ?? ((): void => undefined);
@@ -310,7 +288,7 @@ async function registerPackage(
   partial.packageCommit = await commitAndPush({
     projectDir: targetDir,
     message: pkg.commitMessage ?? `chore: register the ${pkg.name} unlocked package`,
-    credential,
+    credential: options.host.gitCredential,
     git: options.git,
   });
   progress({ step: 'push-package', status: 'done', detail: partial.packageCommit.sha });

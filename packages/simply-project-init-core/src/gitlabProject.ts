@@ -21,11 +21,13 @@ import {
   loadBaselineConfig,
   planProject,
   prepareProjectCreate,
-  type GitLabClient,
+  GitLabClient,
+  type GitLabConfig,
   type GroupMembership,
   type ProjectCreateRefs,
   type TargetResult,
 } from '@simplysf/simply-gitlab-core';
+import type { HostConfigurationResult, HostedProject, ProjectHost } from './projectHost.js';
 
 /** The parts of a GitLab project this package uses after creating it. */
 export type CreatedProject = {
@@ -162,4 +164,88 @@ export async function applyProjectBaseline(
     return { path: project.pathWithNamespace, kind: 'project', applied: 0, error: plan.error };
   }
   return applyTarget(client, plan);
+}
+
+export type GitLabProjectHostOptions = {
+  /** Resolved by the caller, e.g. with simply-gitlab-core's `resolveGitLabConfig`. */
+  gitlab: GitLabConfig;
+  /** The group whose custom project templates `template` is looked up in, when it isn't an id or full path. */
+  templateGroup?: string | number;
+  /** A simply-gitlab configuration baseline to hold each new project to. */
+  baselineConfigPath?: string;
+  /** How long to wait for GitLab to import the template. Defaults to 120 seconds. */
+  importTimeoutMs?: number;
+  /** How often to ask. Defaults to 2 seconds. */
+  importPollIntervalMs?: number;
+  /** For tests. */
+  sleep?: (ms: number) => Promise<void>;
+  /** For tests; built from `gitlab` otherwise. */
+  client?: GitLabClient;
+};
+
+/**
+ * GitLab as a {@link ProjectHost}: creates the project from a GitLab project template and waits for
+ * GitLab's background import, checks group membership the way `simply gitlab group member check`
+ * does, authenticates git as `oauth2` (or `gitlab-ci-token` for a CI job token), and, when given a
+ * baseline, holds the new project to it.
+ */
+export function gitlabProjectHost(options: GitLabProjectHostOptions): ProjectHost {
+  const config = options.gitlab;
+  const client = options.client ?? new GitLabClient(config);
+  const { host } = new URL(config.url);
+
+  return {
+    kind: 'gitlab',
+    // gitlab.com is the provider's default host, so it isn't recorded.
+    host: host.toLowerCase() === 'gitlab.com' ? undefined : host,
+    gitCredential: {
+      username: config.tokenKind === 'job' ? 'gitlab-ci-token' : 'oauth2',
+      token: config.token,
+    },
+
+    async assertMembership(group: string): Promise<string | undefined> {
+      const membership = await assertGroupMembership(client, group);
+      return membership.accessLevelName;
+    },
+
+    async createFromTemplate(request, onWait): Promise<HostedProject> {
+      const created = await createProjectFromTemplate(
+        client,
+        {
+          name: request.name,
+          path: request.path,
+          namespace: request.namespace,
+          templateProject: request.template,
+          templateGroup: options.templateGroup,
+          visibility: request.visibility,
+          description: request.description,
+        },
+        {
+          importTimeoutMs: options.importTimeoutMs,
+          pollIntervalMs: options.importPollIntervalMs,
+          sleep: options.sleep,
+          onImportPoll: onWait === undefined ? undefined : (status): void => onWait(`template import ${status}`),
+        },
+      );
+      return {
+        key: String(created.id),
+        pathWithNamespace: created.pathWithNamespace,
+        webUrl: created.webUrl,
+        cloneUrl: created.httpUrlToRepo,
+      };
+    },
+
+    ...(options.baselineConfigPath === undefined
+      ? {}
+      : {
+          async configure(project: HostedProject): Promise<HostConfigurationResult> {
+            const result = await applyProjectBaseline(
+              client,
+              { id: Number(project.key), pathWithNamespace: project.pathWithNamespace },
+              options.baselineConfigPath!,
+            );
+            return { applied: result.applied, error: result.error, failedSection: result.failedSection };
+          },
+        }),
+  };
 }

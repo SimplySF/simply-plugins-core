@@ -16,14 +16,14 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { SFDEVRC_FILENAME } from '@simplysf/simply-core';
+import { SFDEVRC_FILENAME, type VcsProviderKind } from '@simplysf/simply-core';
 
 /** The `vcs` block of `.sfdevrc.json` (docs/design/0059), as a new project should record it. */
 export type SfDevRcVcs = {
-  provider: 'gitlab';
-  /** Omitted for gitlab.com, which is the provider's default. */
+  provider: VcsProviderKind;
+  /** Omitted for the platform's own SaaS host (gitlab.com, github.com), which is the provider's default. */
   host?: string;
-  /** GitLab's numeric project id, as a string. */
+  /** How the platform addresses the project: GitLab's numeric id, GitHub's `owner/repo`. */
   projectId: string;
 };
 

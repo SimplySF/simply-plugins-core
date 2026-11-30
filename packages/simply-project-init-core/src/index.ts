@@ -28,12 +28,15 @@ export {
   type InitProjectResult,
   type InitProjectStep,
 } from './initProject.js';
+export type { HostConfigurationResult, HostedProject, ProjectHost, ProjectTemplateRequest } from './projectHost.js';
 export {
   applyProjectBaseline,
   assertGroupMembership,
   createProjectFromTemplate,
+  gitlabProjectHost,
   type CreatedProject,
   type CreateProjectFromTemplateOptions,
+  type GitLabProjectHostOptions,
 } from './gitlabProject.js';
 export {
   cloneProject,

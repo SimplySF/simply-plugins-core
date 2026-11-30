@@ -22,7 +22,12 @@ import path from 'node:path';
 import { GitLabClient } from '@simplysf/simply-gitlab-core';
 import { respondJson, startTestServer, type TestServer } from '@simplysf/simply-gitlab-core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { applyProjectBaseline, assertGroupMembership, createProjectFromTemplate } from '../src/gitlabProject.js';
+import {
+  applyProjectBaseline,
+  assertGroupMembership,
+  createProjectFromTemplate,
+  gitlabProjectHost,
+} from '../src/gitlabProject.js';
 
 let server: TestServer;
 
@@ -174,5 +179,76 @@ describe('applyProjectBaseline', () => {
     expect(result.error).toBeUndefined();
     const put = server.requests.find((request) => request.method === 'PUT');
     expect(JSON.parse(put?.body ?? '{}')).toStrictEqual({ merge_method: 'ff' });
+  });
+});
+
+describe('gitlabProjectHost', () => {
+  const config = (): { url: string; token: string } => ({ url: server.baseUrl, token: 'glpat-0123456789abcdef' });
+
+  it('records a self-managed host, and leaves gitlab.com out as the default', () => {
+    expect(gitlabProjectHost({ gitlab: config() }).host).toBe(new URL(server.baseUrl).host);
+    expect(gitlabProjectHost({ gitlab: { url: 'https://gitlab.com', token: 't' } }).host).toBeUndefined();
+    expect(gitlabProjectHost({ gitlab: config() }).kind).toBe('gitlab');
+  });
+
+  it('authenticates git as oauth2, or as gitlab-ci-token for a CI job token', () => {
+    expect(gitlabProjectHost({ gitlab: config() }).gitCredential.username).toBe('oauth2');
+    expect(gitlabProjectHost({ gitlab: { ...config(), tokenKind: 'job' } }).gitCredential.username).toBe(
+      'gitlab-ci-token',
+    );
+  });
+
+  it('creates from a template, passing the template group, and maps the project', async () => {
+    routeTemplateLookups();
+    server.route('/api/v4/groups/platform%2Ftemplates', (_req, res) => respondJson(res, 200, { id: 3 }));
+    server.route('/api/v4/projects', (_req, res) => respondJson(res, 201, { ...project, import_status: 'finished' }));
+    const host = gitlabProjectHost({ gitlab: config(), templateGroup: 'platform/templates' });
+
+    const hosted = await host.createFromTemplate({ ...refs, template: refs.templateProject });
+
+    expect(hosted).toStrictEqual({
+      key: '77',
+      pathWithNamespace: project.path_with_namespace,
+      webUrl: project.web_url,
+      cloneUrl: project.http_url_to_repo,
+    });
+    const body = JSON.parse(server.requests.find((request) => request.method === 'POST')?.body ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({ template_project_id: 9, group_with_project_templates_id: 3 });
+  });
+
+  it('has a configure step only when it was given a baseline', async () => {
+    expect('configure' in gitlabProjectHost({ gitlab: config() })).toBe(false);
+
+    const dir = await fs.mkdtemp(path.join(tmpdir(), 'host-baseline-'));
+    try {
+      const baseline = path.join(dir, 'gitlab.json');
+      await fs.writeFile(baseline, JSON.stringify({ version: 1, project: { settings: { merge_method: 'ff' } } }));
+      server.route('/api/v4/projects/platform%2Fapps%2Fbilling-app', (req, res) =>
+        respondJson(res, 200, req.method === 'PUT' ? { merge_method: 'ff' } : { merge_method: 'merge' }),
+      );
+      const host = gitlabProjectHost({ gitlab: config(), baselineConfigPath: baseline });
+
+      const result = await host.configure!({
+        key: '77',
+        pathWithNamespace: 'platform/apps/billing-app',
+        webUrl: project.web_url,
+        cloneUrl: project.http_url_to_repo,
+      });
+
+      expect(result).toStrictEqual({ applied: 1, error: undefined, failedSection: undefined });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('describes a membership by its access level', async () => {
+    server.route('/api/v4/groups/platform', (_req, res) => respondJson(res, 200, { id: 1, full_path: 'platform' }));
+    server.route('/api/v4/user', (_req, res) => respondJson(res, 200, { id: 7, username: 'ada' }));
+    server.route('/api/v4/groups/platform/members/all/7', (_req, res) => respondJson(res, 200, { access_level: 40 }));
+
+    await expect(gitlabProjectHost({ gitlab: config() }).assertMembership!('platform')).resolves.toBe('Maintainer');
   });
 });

@@ -29,6 +29,7 @@ it('exports the expected set of runtime values', () => {
     'customizeTemplate',
     'defaultGitRunner',
     'gitAuthEnv',
+    'gitlabProjectHost',
     'initProject',
     'redactToken',
     'writeSfDevRcVcs',

@@ -30,6 +30,8 @@ import {
   type InitProjectDependencies,
   type InitProjectOptions,
 } from '../src/initProject.js';
+import { gitlabProjectHost } from '../src/gitlabProject.js';
+import type { ProjectHost } from '../src/projectHost.js';
 
 const TOKEN = 'glpat-0123456789abcdef';
 
@@ -69,12 +71,12 @@ function routeGitLab(): void {
 
 function options(extra: Partial<InitProjectOptions> = {}): InitProjectOptions {
   return {
-    gitlab: { url: server.baseUrl, token: TOKEN },
+    host: gitlabProjectHost({ gitlab: { url: server.baseUrl, token: TOKEN } }),
     project: {
       name: 'Billing App',
       path: 'billing-app',
       namespace: 'platform/apps',
-      templateProject: 'platform/templates/sfdx',
+      template: 'platform/templates/sfdx',
     },
     targetDir: path.join(work, 'billing-app'),
     customization: {
@@ -90,7 +92,7 @@ function options(extra: Partial<InitProjectOptions> = {}): InitProjectOptions {
 const sfProject = {} as SfProject;
 const devHub = {} as Connection;
 
-function packageDependencies(): Omit<InitProjectDependencies, 'createClient'> {
+function packageDependencies(): InitProjectDependencies {
   return {
     resolveProject: vi.fn(async () => sfProject),
     updatePackageDependencies: vi.fn(async () => [
@@ -147,7 +149,7 @@ describe('initProject', () => {
       'sfdevrc:done',
       'push:started',
       'push:done',
-      'baseline:skipped',
+      'configure:skipped',
       'dependencies:started',
       'dependencies:done',
       'package:started',
@@ -155,8 +157,13 @@ describe('initProject', () => {
       'push-package:started',
       'push-package:done',
     ]);
-    expect(result.project.id).toBe(77);
-    expect(result.membership?.member).toBe(true);
+    expect(result.project).toStrictEqual({
+      key: '77',
+      pathWithNamespace: 'platform/apps/billing-app',
+      webUrl: project.web_url,
+      cloneUrl: project.http_url_to_repo,
+    });
+    expect(result.membership).toBe('Developer');
     expect(result.customization.renamed).toHaveLength(1);
     expect(result.sfDevRc.removedLegacyProjectId).toBe(true);
     expect(result.setupCommit.committed).toBe(true);
@@ -191,7 +198,7 @@ describe('initProject', () => {
 
     expect(events.filter((event) => event.status === 'skipped').map((event) => event.step)).toStrictEqual([
       'membership',
-      'baseline',
+      'configure',
       'dependencies',
       'package',
       'push-package',
@@ -236,9 +243,9 @@ describe('initProject', () => {
     const failure = error as InitProjectError;
     expect(failure.step).toBe('push');
     expect(failure.message).toBe(
-      `Project setup stopped at "push": remote: You are not allowed to push The GitLab project ${project.web_url} exists.`,
+      `Project setup stopped at "push": remote: You are not allowed to push The project ${project.web_url} exists.`,
     );
-    expect(failure.partial.project?.id).toBe(77);
+    expect(failure.partial.project?.key).toBe('77');
     expect(failure.partial.customization?.renamed).toHaveLength(1);
     expect(failure.partial.setupCommit).toBeUndefined();
   });
@@ -261,5 +268,56 @@ describe('initProject', () => {
     expect(error.step).toBe('package');
     expect(error.partial.setupCommit?.committed).toBe(true);
     expect(deps.updatePackageDependencies).not.toHaveBeenCalled();
+  });
+  describe('with a host that is not GitLab', () => {
+    /** A stand-in for another platform: no membership check, no post-create configuration. */
+    function otherHost(): ProjectHost & { requests: unknown[] } {
+      const requests: unknown[] = [];
+      return {
+        kind: 'github',
+        host: undefined,
+        gitCredential: { username: 'x-access-token', token: TOKEN },
+        requests,
+        async createFromTemplate(request) {
+          requests.push(request);
+          return {
+            key: 'acme/billing-app',
+            pathWithNamespace: 'acme/billing-app',
+            webUrl: 'https://github.example/acme/billing-app',
+            cloneUrl: 'https://github.example/acme/billing-app.git',
+          };
+        },
+      };
+    }
+
+    it('runs the same steps, and records the host in .sfdevrc.json', async () => {
+      const host = otherHost();
+      const events: InitProgressEvent[] = [];
+
+      const result = await initProject(options({ host, onProgress: (event) => events.push(event) }));
+
+      expect(host.requests).toStrictEqual([options().project]);
+      expect(result.project.key).toBe('acme/billing-app');
+      expect(events.find((event) => event.step === 'configure')?.status).toBe('skipped');
+      expect(gitCalls[0]).toStrictEqual([
+        'clone',
+        '--',
+        'https://github.example/acme/billing-app.git',
+        path.join(work, 'billing-app'),
+      ]);
+      expect(JSON.parse(await fs.readFile(path.join(work, 'billing-app', '.sfdevrc.json'), 'utf8'))).toStrictEqual({
+        vcs: { provider: 'github', projectId: 'acme/billing-app' },
+      });
+      expect(server.requests).toHaveLength(0);
+    });
+
+    it('refuses a membership group the host cannot check, before creating anything', async () => {
+      const host = otherHost();
+
+      await expect(initProject(options({ host, membershipGroup: 'acme' }))).rejects.toThrow(
+        "The github host can't check group membership",
+      );
+      expect(host.requests).toHaveLength(0);
+    });
   });
 });

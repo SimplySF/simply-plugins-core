@@ -1,9 +1,12 @@
 # @simplysf/simply-project-init-core
 
-Creates a new Salesforce DX project from a GitLab template, end to end: creates the GitLab project
-and waits for the template import, clones it, applies the template's customization, records the
-project in `.sfdevrc.json`, commits and pushes, holds it to a configuration baseline, and registers
-its 2GP unlocked package in the Dev Hub.
+Creates a new Salesforce DX project from a template on a source-control hosting platform, end to
+end: creates the project and waits for the template to land, clones it, applies the template's
+customization, records the project in `.sfdevrc.json`, commits and pushes, applies the platform's
+post-create configuration, and registers its 2GP unlocked package in the Dev Hub.
+
+The platform is a `ProjectHost`. GitLab ships as `gitlabProjectHost`; another platform, such as
+GitHub, is another implementation of the same interface, with no change to `initProject`.
 
 It is the reusable backend for a project-init command. It ships **no template conventions**: which
 placeholders a template has, what the project is called, and how progress is shown all come from
@@ -20,16 +23,17 @@ npm install @simplysf/simply-project-init-core
 
 ```ts
 import { resolveGitLabConfig } from '@simplysf/simply-gitlab-core';
-import { initProject, InitProjectError } from '@simplysf/simply-project-init-core';
+import { gitlabProjectHost, initProject, InitProjectError } from '@simplysf/simply-project-init-core';
 
 try {
   const result = await initProject({
-    gitlab: resolveGitLabConfig(),
+    // Everything GitLab-specific is here: the instance, the token, the baseline.
+    host: gitlabProjectHost({ gitlab: resolveGitLabConfig(), baselineConfigPath: './gitlab.json' }),
     project: {
       name: 'MYPF Billing App',
       path: 'billing-app',
       namespace: 'platform/salesforce/apps',
-      templateProject: 'platform/templates/sfdx-package',
+      template: 'platform/templates/sfdx-package',
       visibility: 'internal',
     },
     targetDir: './billing-app',
@@ -40,11 +44,10 @@ try {
         { path: 'sfdx-project.json', search: 'ref2gp', replace: 'mypf' },
         { path: 'sfdx-project.json', search: 'reference-2gp-app', replace: 'billing-app' },
       ],
-      transforms: [{ path: 'README.md', transform: (text) => `# billing-app\n` }],
+      transforms: [{ path: 'README.md', transform: () => '# billing-app\n' }],
     },
     commitMessage: 'chore: set up billing-app from the template',
     membershipGroup: 'platform/salesforce',
-    baselineConfigPath: './gitlab.json',
     package: {
       devHub: devHubOrg.getConnection(),
       name: 'billing-app',
@@ -56,29 +59,41 @@ try {
   console.log(`Created ${result.project.webUrl} in ${result.targetDir}`);
 } catch (error) {
   if (error instanceof InitProjectError) {
-    // The GitLab project exists; error.partial says what else was done.
+    // The project exists; error.partial says what else was done.
     console.error(error.message, error.step);
   }
   throw error;
 }
 ```
 
+## Adding a platform
+
+A host implements `ProjectHost`:
+
+| Member                                 | Required | What it does                                                                                        |
+| -------------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `kind`, `host`                         | yes      | Recorded in `.sfdevrc.json` as `vcs.provider` and `vcs.host` (`host` omitted for the SaaS default). |
+| `gitCredential`                        | yes      | `{ username, token }` for git over HTTPS: `oauth2` on GitLab, `x-access-token` on GitHub.           |
+| `createFromTemplate(request, onWait?)` | yes      | Creates the project and returns once the template's content is in it, as a `HostedProject`.         |
+| `assertMembership(group)`              | no       | Refuses a non-member. Without it, `membershipGroup` is refused before anything is created.          |
+| `configure(project)`                   | no       | Post-create configuration. A failure part-way is returned, not thrown.                              |
+
 ## API
 
 Everything below is exported from the package root. Removing or renaming an export is a breaking
 change; see [`src/index.ts`](src/index.ts).
 
-| Export                                                      | What it does                                                                                                                                             |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initProject(options)`                                      | Runs every step below in order. Throws a plain `Error` while nothing exists yet, and an `InitProjectError` carrying what was done once the project does. |
-| `InitProjectError`                                          | `step` (where it stopped) and `partial` (the result so far). Nothing is deleted automatically: deleting a GitLab project cannot be undone.               |
-| `assertGroupMembership(client, group)`                      | Refuses unless the token's user is an active member of the group (inherited membership counts).                                                          |
-| `createProjectFromTemplate(client, refs, options?)`         | Creates the project from a template and waits for GitLab to finish importing it. A failed or timed-out import names the project, which exists by then.   |
-| `cloneProject(options)` / `commitAndPush(options)`          | git over HTTPS with the token in `GIT_CONFIG_*` environment variables: never in an argument, the remote URL, `.git/config`, or an error message.         |
-| `customizeTemplate(dir, rules)`                             | Renames, literal replacements, and per-file transforms. Paths outside the project are refused before anything changes; missing files are reported.       |
-| `writeSfDevRcVcs(dir, vcs)`                                 | Records `vcs` in `.sfdevrc.json`, keeping every other key and the file's formatting, and drops a legacy `gitlabProjectId`.                               |
-| `applyProjectBaseline(client, project, configPath)`         | Holds the project to a simply-gitlab configuration baseline. A failure part-way is returned, not thrown.                                                 |
-| `defaultGitRunner`, `gitAuthEnv(credential)`, `redactToken` | The git runner, the credential environment, and the redaction these use.                                                                                 |
+| Export                                                                              | What it does                                                                                                                                                         |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initProject(options)`                                                              | Runs every step in order on `options.host`. Throws a plain `Error` while nothing exists yet, and an `InitProjectError` carrying what was done once the project does. |
+| `InitProjectError`                                                                  | `step` (where it stopped) and `partial` (the result so far). Nothing is deleted automatically: deleting a hosted project cannot be undone.                           |
+| `ProjectHost`, `ProjectTemplateRequest`, `HostedProject`, `HostConfigurationResult` | The platform interface, and what goes in and comes out of it.                                                                                                        |
+| `gitlabProjectHost(options)`                                                        | GitLab as a `ProjectHost`: template import wait, group membership, `oauth2`/`gitlab-ci-token` git auth, and an optional configuration baseline as `configure`.       |
+| `assertGroupMembership`, `createProjectFromTemplate`, `applyProjectBaseline`        | The GitLab steps `gitlabProjectHost` is built from, for a command that composes its own flow.                                                                        |
+| `cloneProject(options)` / `commitAndPush(options)`                                  | git over HTTPS with the credential in `GIT_CONFIG_*` environment variables: never in an argument, the remote URL, `.git/config`, or an error message.                |
+| `customizeTemplate(dir, rules)`                                                     | Renames, literal replacements, and per-file transforms. Paths outside the project are refused before anything changes; missing files are reported.                   |
+| `writeSfDevRcVcs(dir, vcs)`                                                         | Records `vcs` in `.sfdevrc.json`, keeping every other key and the file's formatting, and drops a legacy `gitlabProjectId`.                                           |
+| `defaultGitRunner`, `gitAuthEnv(credential)`, `redactToken`                         | The git runner, the credential environment, and the redaction these use.                                                                                             |
 
 The package steps use `updatePackageDependencies` and `registerUnlockedPackage` from
 [`@simplysf/simply-package-core`](../simply-package-core).
