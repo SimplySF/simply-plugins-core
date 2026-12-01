@@ -1,6 +1,6 @@
 # 0068 — ALM issue links built from the provider and host
 
-**Status:** In progress
+**Status:** Implemented (PR #318)
 **Package:** `simply-cicd-core`, `simply-core` (consumed by `simply-cicd` in `simply-plugins`)
 **Date:** 2026-12-01
 
@@ -99,7 +99,9 @@ Jira ignores the project path and never falls back to the repository's host.
 1. `simply-core`: `alm.host` in `almSectionSchema`, `SFDEVRC_ENV_VARS.almHost` (`SIMPLY_ALM_HOST`),
    the error-message mapping, the README env table, and the docs-site guide.
 2. `simply-cicd-core` `alm/`: `AlmIssueTarget` type, `AlmProvider.issueBaseUrl(target)`, Jira and
-   GitLab implementations, and a shared `toOrigin()` host normalizer.
+   GitLab implementations, and shared `toAlmOrigin()` / `trimSlashes()` helpers in `alm/host.ts`.
+   `trimSlashes()` scans by index instead of using a `/\/+$/` regex: CodeQL flagged that regex as
+   polynomial on configured values with long runs of `/`.
 3. `simply-cicd-core` `notify/`: `resolveAlmIssueBaseUrl(provider, settings, config, repository)`.
    `GetCommitStoriesOptions` gains `almHost`, `almProjectPath`, and `almRepository`, and
    `almBaseUrl` is marked `@deprecated`. `renderIssuesFromCommitLog` loads `.sfdevrc.json` once and
@@ -109,6 +111,9 @@ Jira ignores the project path and never falls back to the repository's host.
 5. `simply-cicd` (sibling repo, its design doc 0070): the new flags, moved with the existing ALM flags
    into a shared `src/common/notify/flags.ts`, a deprecation warning for `--alm-base-url`, `messages/*.md`,
    the README, and a dependency bump.
+
+Shipped in `@simplysf/simply-core` 1.11.0 and `@simplysf/simply-cicd-core` 0.19.0 (PR #318). The
+`simply-cicd` side is SimplySF/simply-plugins#173.
 
 ## Testing
 
@@ -120,6 +125,7 @@ Jira ignores the project path and never falls back to the repository's host.
   GitLab project path comes from `CI_PROJECT_PATH`.
 - `happySoupNotification.test.ts`: GitLab Issues links use each package's origin project.
 - `sfDevRc.test.ts`: `SIMPLY_ALM_HOST` maps to `alm.host`.
+- `host.test.ts`: `trimSlashes()` and `toAlmOrigin()`, including a 100,000-slash input.
 
 ## Open questions
 
