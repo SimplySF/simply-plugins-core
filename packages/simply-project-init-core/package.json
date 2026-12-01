@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-project-init-core",
   "description": "Creates a new Salesforce DX project from a template on a source-control hosting platform: creates and clones the project, applies a consumer-supplied template customization, records it in .sfdevrc.json, applies the platform's post-create configuration, and registers its 2GP unlocked package. The platform is a ProjectHost (GitLab included); the reusable backend behind a project-init command, with no prompts, output, or template conventions of its own",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -40,9 +40,9 @@
   "type": "module",
   "dependencies": {
     "@salesforce/core": "^8.30.0",
-    "@simplysf/simply-core": "workspace:^1.10.2",
+    "@simplysf/simply-core": "workspace:^1.11.0",
     "@simplysf/simply-gitlab-core": "^0.14.0",
-    "@simplysf/simply-package-core": "workspace:^0.6.0"
+    "@simplysf/simply-package-core": "workspace:^0.6.1"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",

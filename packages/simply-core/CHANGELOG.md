@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.11.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.10.2...%40simplysf%2Fsimply-core%401.11.0) (2026-12-01)
+
+### Features
+
+- **simply-cicd-core:** build ALM issue links from the provider and host ([#318](https://github.com/SimplySF/simply-plugins-core/issues/318)) ([6893a3d](https://github.com/SimplySF/simply-plugins-core/commit/6893a3de7ff03dddcd2d64b438c9bb22374240ae))
+
 ## [1.10.2](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.10.1...%40simplysf%2Fsimply-core%401.10.2) (2026-11-30)
 
 **Note:** Version bump only for package @simplysf/simply-core
