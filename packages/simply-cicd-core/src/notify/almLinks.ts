@@ -16,6 +16,7 @@
 
 import type { SfDevRc } from '@simplysf/simply-core';
 import type { AlmProvider, AlmRepositoryRef } from '../alm/index.js';
+import { trimSlashes } from '../alm/host.js';
 
 /** The explicitly passed (flag) settings that decide where issue references link to. */
 export type AlmLinkSettings = {
@@ -77,5 +78,6 @@ function nonBlank(value: string | undefined): string | undefined {
 }
 
 function stripTrailingSlash(value: string | undefined): string | undefined {
-  return nonBlank(value)?.replace(/\/+$/, '');
+  const trimmed = nonBlank(value);
+  return trimmed === undefined ? undefined : trimSlashes(trimmed, { leading: false });
 }

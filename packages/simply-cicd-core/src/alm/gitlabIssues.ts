@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { toAlmOrigin } from './host.js';
+import { toAlmOrigin, trimSlashes } from './host.js';
 import type { AlmIssueRef, AlmIssueRendering, AlmIssueTarget, AlmProvider } from './types.js';
 
 /** The host used when neither a configured host nor the repository's host is known. */
@@ -61,7 +61,7 @@ export class GitLabIssuesProvider implements AlmProvider {
    */
   // eslint-disable-next-line class-methods-use-this -- part of the AlmProvider instance contract; building the URL needs no instance state
   public issueBaseUrl(target: AlmIssueTarget): string | undefined {
-    const projectPath = (target.projectPath ?? target.repository?.projectPath)?.trim().replace(/^\/+|\/+$/g, '');
+    const projectPath = trimSlashes((target.projectPath ?? target.repository?.projectPath)?.trim() ?? '');
     if (!projectPath) {
       return undefined;
     }

@@ -21,9 +21,24 @@
  * removed. Returns `undefined` for a blank value.
  */
 export function toAlmOrigin(host: string | undefined): string | undefined {
-  const trimmed = host?.trim().replace(/\/+$/, '');
+  const trimmed = trimSlashes(host?.trim() ?? '', { leading: false });
   if (!trimmed) {
     return undefined;
   }
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/**
+ * Removes trailing (and, unless `leading` is `false`, leading) `/` characters. Scans by index
+ * rather than with a `/\/+$/` regex, whose backtracking is quadratic on long runs of slashes
+ * in configured values.
+ */
+export function trimSlashes(value: string, { leading = true }: { leading?: boolean } = {}): string {
+  let start = 0;
+  let end = value.length;
+  if (leading) {
+    while (start < end && value[start] === '/') start++;
+  }
+  while (end > start && value[end - 1] === '/') end--;
+  return value.slice(start, end);
 }
