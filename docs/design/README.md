@@ -107,6 +107,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0065](0065-happy-soup-merge-release.md)                             | `simply cicd deploy happy-soup merge-release`                                         | In progress                                                           |
 | [0066](0066-gitlab-provider-on-simply-gitlab-core.md)                | The GitLab VCS provider on `@simplysf/simply-gitlab-core`                             | Implemented                                                           |
 | [0067](0067-simply-project-init-core.md)                             | `@simplysf/simply-project-init-core`: creating a new project from a template          | Implemented                                                           |
+| [0068](0068-alm-host-issue-links.md)                                 | ALM issue links built from the provider and host                                      | In progress                                                           |
 
 ## Template
 

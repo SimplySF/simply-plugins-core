@@ -182,7 +182,7 @@ describe('projectNotification', () => {
           ciJobStatus: 'success',
           ciProjectTitle: 'My Project',
           almProjectKey: 'HRMHC',
-          almBaseUrl: 'https://jira.example.com/browse',
+          almHost: 'jira.example.com',
           prevInstalledPackageVersion: 'N/A',
           targetPackageVersion: 'N/A',
         }),

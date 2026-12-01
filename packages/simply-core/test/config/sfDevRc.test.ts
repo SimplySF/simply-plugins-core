@@ -222,6 +222,7 @@ describe('loadSfDevRc', () => {
         SIMPLY_VCS_PROJECT_ID: 'acme/app',
         SIMPLY_ALM_PROVIDER: 'jira',
         SIMPLY_ALM_PROJECT_KEYS: ' ABC , DEF,,',
+        SIMPLY_ALM_HOST: 'example.atlassian.net',
         SIMPLY_ALM_BASE_URL: 'https://example.atlassian.net/browse',
         SIMPLY_BRANCH_REGEX: '^feature/.+',
       };
@@ -229,7 +230,12 @@ describe('loadSfDevRc', () => {
       expect(loadSfDevRc({ cwd, env, warn })).toEqual({
         config: {
           vcs: { provider: 'github', host: 'github.example.com', projectId: 'acme/app' },
-          alm: { provider: 'jira', projectKeys: ['ABC', 'DEF'], baseUrl: 'https://example.atlassian.net/browse' },
+          alm: {
+            provider: 'jira',
+            projectKeys: ['ABC', 'DEF'],
+            host: 'example.atlassian.net',
+            baseUrl: 'https://example.atlassian.net/browse',
+          },
           branchRegex: '^feature/.+',
         },
       });

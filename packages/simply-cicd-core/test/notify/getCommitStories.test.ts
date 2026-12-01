@@ -15,12 +15,15 @@
  */
 
 import { execa } from 'execa';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAlmProvider } from '../../src/alm/index.js';
 import { getCommitStories, getTagAtHead, NOT_AVAILABLE } from '../../src/notify/getCommitStories.js';
+
+const sfDevRc = vi.hoisted((): { config: Record<string, unknown> } => ({ config: { alm: { projectKeys: ['ABC'] } } }));
 
 vi.mock('execa');
 vi.mock('../../src/sfConfig.js', () => ({
-  getAlmProjectKeys: (key?: string): string[] => (key ? [key] : ['ABC']),
+  loadCicdSfDevRc: (): { config: Record<string, unknown> } => ({ config: sfDevRc.config }),
 }));
 vi.mock('../../src/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -57,6 +60,53 @@ const LOG = 'aaa1111 ABC-1 first change\nbbb2222 ABC-2 second change\nccc3333 AB
 describe('getCommitStories', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sfDevRc.config = { alm: { projectKeys: ['ABC'] } };
+    vi.stubEnv('CI_SERVER_HOST', '');
+    vi.stubEnv('CI_PROJECT_PATH', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('builds Jira links from almHost', async () => {
+    mockGit({ log: LOG });
+
+    const result = await getCommitStories('v1.0.0.1', 'v1.0.0.2', 'ABC', { almHost: 'jira.example.com' });
+
+    expect(result.storiesWithUrl).toContain("<a href='https://jira.example.com/browse/ABC-1'>ABC-1</a>");
+  });
+
+  it('builds Jira links from alm.host in .sfdevrc.json', async () => {
+    mockGit({ log: LOG });
+    sfDevRc.config = { alm: { projectKeys: ['ABC'], host: 'jira.example.com' } };
+
+    const result = await getCommitStories('v1.0.0.1', 'v1.0.0.2', undefined);
+
+    expect(result.storiesWithUrl).toContain('https://jira.example.com/browse/ABC-2');
+  });
+
+  it("links GitLab issues to the pipeline's own project", async () => {
+    mockGit({ log: 'aaa1111 fix #7\nbbb2222 closes #12' });
+    vi.stubEnv('CI_SERVER_HOST', 'gitlab.example.com');
+    vi.stubEnv('CI_PROJECT_PATH', 'group/app');
+
+    const result = await getCommitStories('v1.0.0.1', 'v1.0.0.2', undefined, {
+      almProvider: createAlmProvider('gitlab-issues'),
+    });
+
+    expect(result.storiesWithUrl).toBe(
+      "<a href='https://gitlab.example.com/group/app/-/issues/7'>#7</a>, " +
+        "<a href='https://gitlab.example.com/group/app/-/issues/12'>#12</a>",
+    );
+  });
+
+  it('renders references without links when no host is known', async () => {
+    mockGit({ log: LOG });
+
+    const result = await getCommitStories('v1.0.0.1', 'v1.0.0.2', 'ABC');
+
+    expect(result.storiesWithUrl).toBe('ABC-1, ABC-2');
   });
 
   it('uses the given versions without consulting git tags', async () => {

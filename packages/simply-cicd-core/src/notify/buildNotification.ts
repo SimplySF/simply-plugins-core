@@ -40,7 +40,12 @@ export type NotifyBuildOptions = {
   ciPipelineUrl?: string;
   ciProjectTitle?: string;
   subscriberPackageVersionId?: string;
+  /** @deprecated Pass `almHost`; the ALM provider builds the link URL from it. */
   almBaseUrl?: string;
+  /** The issue tracker's hostname, e.g. `jira.example.com`. */
+  almHost?: string;
+  /** The project that holds the issues, for GitLab Issues. Defaults to `CI_PROJECT_PATH`. */
+  almProjectPath?: string;
   almProjectKey?: string;
   almProvider?: AlmProviderKind;
   teamsWebhookUrl?: string[];
@@ -112,7 +117,10 @@ export async function findPreviousVersionTag(versionTag: string): Promise<string
  */
 export async function getPackageVersionHistory(
   subscriberPackageVersionId: string,
-  options: Pick<NotifyBuildOptions, 'almBaseUrl' | 'almProjectKey' | 'almProvider' | 'debug'>,
+  options: Pick<
+    NotifyBuildOptions,
+    'almBaseUrl' | 'almHost' | 'almProjectPath' | 'almProjectKey' | 'almProvider' | 'debug'
+  >,
 ): Promise<PackageVersionHistory> {
   const history: PackageVersionHistory = { ...NOT_AVAILABLE, versionTag: 'N/A', previousVersionTag: 'N/A' };
   try {
@@ -138,6 +146,8 @@ export async function getPackageVersionHistory(
         history,
         renderIssuesFromCommitLog(commits, options.almProjectKey, {
           almBaseUrl: options.almBaseUrl,
+          almHost: options.almHost,
+          almProjectPath: options.almProjectPath,
           almProvider: createAlmProvider(options.almProvider ?? 'jira'),
         }),
       );

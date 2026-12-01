@@ -132,7 +132,7 @@ base fields; each consumer adds and validates its own sections. See
 ```json
 {
   "vcs": { "provider": "gitlab", "host": "gitlab.example.com", "projectId": "12345" },
-  "alm": { "provider": "jira", "projectKeys": ["ABC"], "baseUrl": "https://example.atlassian.net/browse" },
+  "alm": { "provider": "jira", "projectKeys": ["ABC"], "host": "example.atlassian.net" },
   "branchRegex": "^(feature|bugfix)/ABC-\\d+"
 }
 ```
@@ -165,10 +165,12 @@ fallback. Blank values count as unset.
 | `SIMPLY_VCS_PROJECT_ID`   | `vcs.projectId`   |
 | `SIMPLY_ALM_PROVIDER`     | `alm.provider`    |
 | `SIMPLY_ALM_PROJECT_KEYS` | `alm.projectKeys` |
+| `SIMPLY_ALM_HOST`         | `alm.host`        |
 | `SIMPLY_ALM_BASE_URL`     | `alm.baseUrl`     |
 | `SIMPLY_BRANCH_REGEX`     | `branchRegex`     |
 
-`SIMPLY_ALM_PROJECT_KEYS` is comma-separated. If `SIMPLY_VCS_PROVIDER` or `SIMPLY_ALM_PROVIDER`
+`SIMPLY_ALM_PROJECT_KEYS` is comma-separated. `alm.host` is the issue tracker's hostname; the ALM
+provider builds its links from it. `alm.baseUrl` is deprecated in favor of `alm.host`. If `SIMPLY_VCS_PROVIDER` or `SIMPLY_ALM_PROVIDER`
 names a different provider than the file, the file's whole section is ignored. A bad value throws
 `SfDevRcError` naming the variable. Pass `env: {}` to read the file alone.
 

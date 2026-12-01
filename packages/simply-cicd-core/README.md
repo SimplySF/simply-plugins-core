@@ -27,6 +27,7 @@ Everything below is exported from the package root. Removing or renaming an expo
 | `registerAlmProvider(...)`         | Registers a custom `AlmProvider` implementation without modifying this package.                              |
 | `JiraProvider`                     | Extracts `PROJECT-123`-style issue keys from commit-log text and renders them as plain-text/HTML links.      |
 | `GitLabIssuesProvider`             | Extracts GitLab's bare `#123` issue references from commit-log text; project keys are not used.              |
+| `toAlmOrigin(host)`                | Normalizes a tracker host (`jira.example.com`) to an origin (`https://jira.example.com`) for building URLs.  |
 | `createVcsProvider(kind, options)` | Builds a `VcsProvider` for a registered platform (`'github'`, `'gitlab'`), given host/token options.         |
 | `listVcsProviderKinds()`           | The VCS platforms currently registered.                                                                      |
 | `registerVcsProvider(...)`         | Registers a custom `VcsProvider` implementation without modifying this package.                              |
@@ -39,7 +40,8 @@ the optional `findRelease`, `createRelease`, and `setDefaultBranch` members, and
 members (`getMergeRequest`, `findMergeRequests`, `getMergeability`, `markMergeRequestReady`,
 `mergeMergeRequest`).
 
-Types (`AlmProviderKind`, `AlmIssueRef`, `AlmIssueRendering`, `AlmProvider`, `AlmProviderFactory`,
+Types (`AlmProviderKind`, `AlmIssueRef`, `AlmIssueRendering`, `AlmIssueTarget`, `AlmRepositoryRef`,
+`AlmProvider`, `AlmProviderFactory`, `AlmLinkSettings`,
 `VcsProviderKind`, `VcsProject`, `VcsProjectRef`, `VcsBranch`, `VcsCommit`, `VcsCommitLogEntry`,
 `VcsMergeRequest`, `VcsProjectVariable`, `VcsRelease`, `VcsReleaseInput`, `VcsTerminology`,
 `VcsCiContext`, `VcsProviderOptions`, `VcsProvider`, `VcsProviderFactory`) are also exported from the
@@ -50,8 +52,18 @@ import { createAlmProvider } from '@simplysf/simply-cicd-core';
 
 const jira = createAlmProvider('jira');
 const issues = jira.extractIssues(commitLog, ['PROJ']);
-const { html } = jira.render(issues, 'https://example.atlassian.net/browse');
+const baseUrl = jira.issueBaseUrl({ host: 'example.atlassian.net' }); // https://example.atlassian.net/browse
+const { html } = jira.render(issues, baseUrl);
 ```
+
+Each provider builds its own link URL from the tracker's host: Jira links to
+`https://<host>/browse/<KEY>`, GitLab Issues to `https://<host>/<projectPath>/-/issues/<n>` (host
+defaulting to the commits' repository host, then `gitlab.com`). The notify functions take `almHost`
+and `almProjectPath` and resolve the URL with `resolveAlmIssueBaseUrl`: `almBaseUrl` (deprecated) >
+`almHost` > `.sfdevrc.json`'s `alm.baseUrl` (deprecated) > `alm.host` (`SIMPLY_ALM_HOST`) > the
+commits' repository (GitLab Issues only: `CI_SERVER_HOST`/`CI_PROJECT_PATH`, or each happy-soup
+package's origin project). See
+[design doc 0068](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0068-alm-host-issue-links.md).
 
 ```ts
 import { createVcsProvider } from '@simplysf/simply-cicd-core';
@@ -90,7 +102,7 @@ The modules `@simplysf/simply-cicd`'s commands run, also exported from the packa
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build                                 | `createScratchOrg`, `deleteScratchOrg`, `cleanupScratchOrgs`, `pushToScratch`, `runScratchApexTests`, `installDependencies`, `createPackageVersion`, `createFallbackTag`, `determinePackageChanges`, `runLwcJest`, `runCheckPermissionSets`, `runFlowDelta`, `runFlexipageDelta`, `publishUtamPageObjects`, `publishAerPackage`, `VersionTagFormat`                                                                                                                                                                                                  |
 | Deploy                                | `deployProject`, `deployHappySoup`, `runDeployStage`, `validateDeployFiles`, `toProjectStageOptions`, `toHappySoupStageOptions`, plus the `deployCommon` helpers (`runDeploymentSteps`, `loadProgress`, `updateProgress`, `installDeployPackageDependencies`, `runDeployApexTests`, …)                                                                                                                                                                                                                                                               |
-| Notify                                | `sendBuildNotification`, `projectNotifyBeforeScript`/`projectNotifyAfterScript`, `happySoupNotifyBeforeScript`/`happySoupNotifyAfterScript`, `getCommitStories`, `getTagAtHead`, `getRemoteCommitStories`, `sendNotification`, `renderNotifyTemplate`, `NOTIFY_TEMPLATES`                                                                                                                                                                                                                                                                            |
+| Notify                                | `sendBuildNotification`, `projectNotifyBeforeScript`/`projectNotifyAfterScript`, `happySoupNotifyBeforeScript`/`happySoupNotifyAfterScript`, `getCommitStories`, `getTagAtHead`, `getRemoteCommitStories`, `resolveAlmIssueBaseUrl`, `ciRepository`, `sendNotification`, `renderNotifyTemplate`, `NOTIFY_TEMPLATES`                                                                                                                                                                                                                                  |
 | sfdx-dependabot                       | `discoverEligibleProjects`, `processProject`, `applyProjectUpdate`, `updateSfdxProject`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Schemas (zod)                         | `deployConfigSchema`, `deployProgressSchema`, `deployRulesSchema`, `deployStageSchema`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Salesforce org and package operations | `authenticateOrg` (JWT or SFDX auth URL), `requestPackageVersionCreate`, `getPackageVersionCreateStatus`, `deployProjectSource`, `getPackageVersionReport`, `listInstalledPackages`, `getOrgConnection`, `getOrgInstanceUrl`, `getScratchOrgCapacity` (daily and active scratch org limits), `getRemainingDailyScratchOrgs` (deprecated), `assignPermissionSets`, `assignPermissionSetLicenses` (`AssignmentError`), `createScratchOrgOnHub`, `deleteTargetScratchOrg` (in-process via `@salesforce/core` / `@salesforce/packaging`, no `sf` needed) |

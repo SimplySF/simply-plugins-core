@@ -194,4 +194,36 @@ describe('happySoupNotification', () => {
 
     expect(getRemoteCommitStories).toHaveBeenCalledTimes(1);
   });
+
+  it("happySoupNotifyAfterScript links each package's issues against its own origin project", async () => {
+    vi.mocked(loadProgress).mockResolvedValue({ upgradedPackages: [upgradedPackage] });
+    vi.mocked(resolvePackageOrigin).mockReturnValue({
+      vcsProvider: 'gitlab',
+      host: 'gitlab.example.com',
+      projectPath: 'g/p',
+    });
+    vi.mocked(createVcsProvider).mockReturnValue({} as never);
+    vi.mocked(getRemoteCommitStories).mockResolvedValue({ stories: '#4', storiesWithUrl: '#4' });
+
+    await happySoupNotifyAfterScript({
+      teamsWebhookUrl: ['http://mock'],
+      notifyOnCompletion: false,
+      ciJobStatus: 'success',
+      ciJobToken: 'job-token',
+      almProvider: 'gitlab-issues',
+      almHost: 'issues.example.com',
+    });
+
+    expect(getRemoteCommitStories).toHaveBeenCalledWith(
+      expect.anything(),
+      'g/p',
+      'sha-prev',
+      'sha-target',
+      undefined,
+      expect.objectContaining({
+        almHost: 'issues.example.com',
+        almRepository: { host: 'gitlab.example.com', projectPath: 'g/p' },
+      }),
+    );
+  });
 });

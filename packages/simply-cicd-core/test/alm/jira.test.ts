@@ -68,6 +68,25 @@ describe('JiraProvider', () => {
     );
   });
 
+  describe('issueBaseUrl', () => {
+    it('builds the browse URL from a bare host', () => {
+      expect(provider.issueBaseUrl({ host: 'jira.example.com' })).toBe('https://jira.example.com/browse');
+    });
+
+    it('keeps a given scheme and context path, and drops trailing slashes', () => {
+      expect(provider.issueBaseUrl({ host: 'http://jira.example.com/jira/' })).toBe(
+        'http://jira.example.com/jira/browse',
+      );
+    });
+
+    it("has no URL without a host, and never uses the repository's host", () => {
+      expect(provider.issueBaseUrl({})).toBeUndefined();
+      expect(
+        provider.issueBaseUrl({ repository: { host: 'gitlab.example.com', projectPath: 'group/app' } }),
+      ).toBeUndefined();
+    });
+  });
+
   it('exposes its kind and noun', () => {
     expect(provider.kind).toBe('jira');
     expect(provider.issueNoun).toBe('story');

@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import type { AlmIssueRef, AlmIssueRendering, AlmProvider } from './types.js';
+import { toAlmOrigin } from './host.js';
+import type { AlmIssueRef, AlmIssueRendering, AlmIssueTarget, AlmProvider } from './types.js';
+
+/** The host used when neither a configured host nor the repository's host is known. */
+const DEFAULT_HOST = 'gitlab.com';
 
 /**
  * Matches GitLab's issue reference syntax: a bare `#123`, not preceded by a word character so that
@@ -48,6 +52,21 @@ export class GitLabIssuesProvider implements AlmProvider {
     return [...numbers]
       .sort((a, b) => a - b)
       .map((number) => ({ key: `#${number}`, label: `#${number}`, urlSegment: String(number) }));
+  }
+
+  /**
+   * `https://<host>/<projectPath>/-/issues`. Issues live in the repository, so each part falls back
+   * to the repository the commits came from: host to `target.repository.host` and then `gitlab.com`,
+   * project path to `target.repository.projectPath`. Without a project path there is no URL.
+   */
+  // eslint-disable-next-line class-methods-use-this -- part of the AlmProvider instance contract; building the URL needs no instance state
+  public issueBaseUrl(target: AlmIssueTarget): string | undefined {
+    const projectPath = (target.projectPath ?? target.repository?.projectPath)?.trim().replace(/^\/+|\/+$/g, '');
+    if (!projectPath) {
+      return undefined;
+    }
+    const origin = toAlmOrigin(target.host) ?? toAlmOrigin(target.repository?.host) ?? `https://${DEFAULT_HOST}`;
+    return `${origin}/${projectPath}/-/issues`;
   }
 
   // eslint-disable-next-line class-methods-use-this -- part of the AlmProvider instance contract; rendering needs no instance state

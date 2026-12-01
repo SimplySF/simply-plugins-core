@@ -51,7 +51,12 @@ export type NotifyProjectOptions = {
   ciPipelineUrl?: string;
   ciProjectTitle?: string;
   packagingDevhub?: string;
+  /** @deprecated Pass `almHost`; the ALM provider builds the link URL from it. */
   almBaseUrl?: string;
+  /** The issue tracker's hostname, e.g. `jira.example.com`. */
+  almHost?: string;
+  /** The project that holds the issues, for GitLab Issues. Defaults to `CI_PROJECT_PATH`. */
+  almProjectPath?: string;
   almProjectKey?: string;
   almProvider?: AlmProviderKind;
   prevInstalledPackageVersion?: string;
@@ -206,6 +211,8 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
       {
         debug: options.debug,
         almBaseUrl: options.almBaseUrl,
+        almHost: options.almHost,
+        almProjectPath: options.almProjectPath,
         almProvider: createAlmProvider(options.almProvider ?? 'jira'),
       },
     );

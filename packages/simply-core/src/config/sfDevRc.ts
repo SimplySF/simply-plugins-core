@@ -34,6 +34,9 @@ const vcsSectionSchema = z.object({
 const almSectionSchema = z.object({
   provider: z.enum(ALM_PROVIDER_KINDS).optional(),
   projectKeys: z.array(z.string()).optional(),
+  /** Hostname of the issue tracker, e.g. `jira.example.com`. The ALM provider builds its links from it. */
+  host: z.string().min(1).optional(),
+  /** @deprecated Set `host` instead; the ALM provider builds the link URL from it. */
   baseUrl: z.string().min(1).optional(),
 });
 
@@ -73,6 +76,7 @@ export const SFDEVRC_ENV_VARS = {
   vcsProjectId: 'SIMPLY_VCS_PROJECT_ID',
   almProvider: 'SIMPLY_ALM_PROVIDER',
   almProjectKeys: 'SIMPLY_ALM_PROJECT_KEYS',
+  almHost: 'SIMPLY_ALM_HOST',
   almBaseUrl: 'SIMPLY_ALM_BASE_URL',
   branchRegex: 'SIMPLY_BRANCH_REGEX',
 } as const;
@@ -84,6 +88,7 @@ const ENV_VAR_BY_FIELD_PATH: Record<string, string> = {
   'vcs.projectId': SFDEVRC_ENV_VARS.vcsProjectId,
   'alm.provider': SFDEVRC_ENV_VARS.almProvider,
   'alm.projectKeys': SFDEVRC_ENV_VARS.almProjectKeys,
+  'alm.host': SFDEVRC_ENV_VARS.almHost,
   'alm.baseUrl': SFDEVRC_ENV_VARS.almBaseUrl,
   branchRegex: SFDEVRC_ENV_VARS.branchRegex,
 };
@@ -240,6 +245,7 @@ function readEnvOverrides(env: Record<string, string | undefined>): Record<strin
   const alm = compact({
     provider: readEnvValue(env, SFDEVRC_ENV_VARS.almProvider),
     projectKeys,
+    host: readEnvValue(env, SFDEVRC_ENV_VARS.almHost),
     baseUrl: readEnvValue(env, SFDEVRC_ENV_VARS.almBaseUrl),
   });
   const branchRegex = readEnvValue(env, SFDEVRC_ENV_VARS.branchRegex);

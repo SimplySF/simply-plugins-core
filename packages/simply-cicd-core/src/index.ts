@@ -89,6 +89,7 @@ export * from './happySoup/resolveOriginProject.js';
 export * from './happySoup/stageReleaseBranch.js';
 
 // notify/
+export * from './notify/almLinks.js';
 export * from './notify/buildNotification.js';
 export * from './notify/getCommitStories.js';
 export * from './notify/getRemoteCommitStories.js';
