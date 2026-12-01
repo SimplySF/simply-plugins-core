@@ -15,9 +15,11 @@
  */
 
 import { execa } from 'execa';
-import { createAlmProvider, type AlmProvider } from '../alm/index.js';
-import { getAlmProjectKeys } from '../sfConfig.js';
+import { resolveAlmProjectKeys } from '@simplysf/simply-core';
+import { createAlmProvider, type AlmProvider, type AlmRepositoryRef } from '../alm/index.js';
+import { loadCicdSfDevRc } from '../sfConfig.js';
 import { logger } from '../logger.js';
+import { ciRepository, resolveAlmIssueBaseUrl, type AlmLinkSettings } from './almLinks.js';
 
 export type CommitStories = {
   stories: string;
@@ -28,24 +30,24 @@ export type CommitStories = {
   targetVersion?: string;
 };
 
-export type GetCommitStoriesOptions = {
+export type GetCommitStoriesOptions = AlmLinkSettings & {
   debug?: boolean;
-  /**
-   * Base URL the issue reference is appended to, e.g. `https://jira.example.com/browse` for Jira or
-   * `https://gitlab.com/group/project/-/issues` for GitLab Issues. Links are omitted if not provided.
-   */
-  almBaseUrl?: string;
   /** The tracker to recognize references for. Defaults to Jira. */
   almProvider?: AlmProvider;
+  /**
+   * The repository the commits came from, for trackers that keep issues per repository. Defaults to
+   * the pipeline's own project (`CI_SERVER_HOST` / `CI_PROJECT_PATH`).
+   */
+  almRepository?: AlmRepositoryRef;
 };
 
 export const NOT_AVAILABLE: CommitStories = { stories: 'N/A', storiesWithUrl: 'N/A' };
 
 /**
  * Hands a commit log to the configured `AlmProvider` to recognize its own reference format, and
- * returns both a plain string and (if `almBaseUrl` is provided) an HTML list with hyperlinks.
- * Shared by the local-git (`getCommitStories`) and remote-API (`getRemoteCommitStories`) lookups so
- * the ALM-provider glue isn't duplicated between them.
+ * returns both a plain string and (when a link URL resolves, see `resolveAlmIssueBaseUrl`) an HTML
+ * list with hyperlinks. Shared by the local-git (`getCommitStories`) and remote-API
+ * (`getRemoteCommitStories`) lookups so the ALM-provider glue isn't duplicated between them.
  */
 export function renderIssuesFromCommitLog(
   commitLog: string,
@@ -53,20 +55,23 @@ export function renderIssuesFromCommitLog(
   options?: GetCommitStoriesOptions,
 ): CommitStories {
   const almProvider = options?.almProvider ?? createAlmProvider('jira');
-  const issues = almProvider.extractIssues(commitLog, getAlmProjectKeys(almProjectKey));
+  const { config } = loadCicdSfDevRc();
+  const issues = almProvider.extractIssues(commitLog, resolveAlmProjectKeys(config, almProjectKey));
 
   if (issues.length === 0) {
     return NOT_AVAILABLE;
   }
 
-  const { plain, html } = almProvider.render(issues, options?.almBaseUrl);
+  const repository = options?.almRepository ?? ciRepository();
+  const baseUrl = resolveAlmIssueBaseUrl(almProvider, options, config, repository);
+  const { plain, html } = almProvider.render(issues, baseUrl);
   return { stories: plain, storiesWithUrl: html };
 }
 
 /**
  * Retrieves issue references from the commit logs between two tags/commits. Fetches the git
  * history, hands the commit messages to the configured `AlmProvider` to recognize and render its
- * own reference format, and returns both a plain string and (if `almBaseUrl` is provided) an HTML
+ * own reference format, and returns both a plain string and (when a link URL resolves) an HTML
  * list with hyperlinks.
  */
 export async function getCommitStories(

@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import type { AlmIssueRef, AlmIssueRendering, AlmProvider } from './types.js';
+import { toAlmOrigin } from './host.js';
+import type { AlmIssueRef, AlmIssueRendering, AlmIssueTarget, AlmProvider } from './types.js';
 
 /** Escapes a configured project key so it can be embedded in the match pattern literally. */
 function escapeKey(projectKey: string): string {
@@ -38,6 +39,16 @@ export class JiraProvider implements AlmProvider {
     const matches = commitLog.toUpperCase().match(pattern) ?? [];
 
     return [...new Set(matches)].sort().map((key) => ({ key, label: key, urlSegment: key }));
+  }
+
+  /**
+   * `https://<host>/browse`. Jira's host has no relation to the repository the commits came from,
+   * so `target.repository` is never used, and there is no default host.
+   */
+  // eslint-disable-next-line class-methods-use-this -- part of the AlmProvider instance contract; building the URL needs no instance state
+  public issueBaseUrl(target: AlmIssueTarget): string | undefined {
+    const origin = toAlmOrigin(target.host);
+    return origin ? `${origin}/browse` : undefined;
   }
 
   // eslint-disable-next-line class-methods-use-this -- part of the AlmProvider instance contract; rendering needs no instance state

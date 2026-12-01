@@ -19,8 +19,18 @@ import { createAlmProvider } from '@simplysf/simply-cicd-core';
 
 const jira = createAlmProvider('jira');
 const issues = jira.extractIssues(commitLog, ['PROJ']);
-const { html } = jira.render(issues, 'https://example.atlassian.net/browse');
+const baseUrl = jira.issueBaseUrl({ host: 'example.atlassian.net' }); // https://example.atlassian.net/browse
+const { html } = jira.render(issues, baseUrl);
 ```
+
+Each provider builds its own link URL from the tracker's host: Jira links to
+`https://<host>/browse/<KEY>`, GitLab Issues to `https://<host>/<projectPath>/-/issues/<n>` (host
+defaulting to the commits' repository host, then `gitlab.com`). The notify functions take `almHost`
+and `almProjectPath` and resolve the URL with `resolveAlmIssueBaseUrl`: `almBaseUrl` (deprecated) >
+`almHost` > `.sfdevrc.json`'s `alm.baseUrl` (deprecated) > `alm.host` (`SIMPLY_ALM_HOST`) > the
+commits' repository (GitLab Issues only: `CI_SERVER_HOST`/`CI_PROJECT_PATH`, or each happy-soup
+package's origin project). See
+[design doc 0068](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0068-alm-host-issue-links.md).
 
 ## Talking to a VCS platform
 

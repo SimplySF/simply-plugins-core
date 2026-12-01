@@ -24,6 +24,15 @@ registerAlmProvider('gitlab-issues', () => new GitLabIssuesProvider());
 export { createAlmProvider, listAlmProviderKinds, registerAlmProvider } from './registry.js';
 
 export { GitLabIssuesProvider } from './gitlabIssues.js';
+export { toAlmOrigin } from './host.js';
 export { JiraProvider } from './jira.js';
 
-export type { AlmIssueRef, AlmIssueRendering, AlmProvider, AlmProviderFactory, AlmProviderKind } from './types.js';
+export type {
+  AlmIssueRef,
+  AlmIssueRendering,
+  AlmIssueTarget,
+  AlmProvider,
+  AlmProviderFactory,
+  AlmProviderKind,
+  AlmRepositoryRef,
+} from './types.js';

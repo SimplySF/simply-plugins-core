@@ -44,7 +44,15 @@ export type NotifyHappySoupOptions = {
   teamsWebhookUrl?: string[];
   notifyOnCompletion: boolean;
   deployProgressFile?: string;
+  /** @deprecated Pass `almHost`; the ALM provider builds the link URL from it. */
   almBaseUrl?: string;
+  /** The issue tracker's hostname, e.g. `jira.example.com`. */
+  almHost?: string;
+  /**
+   * The project that holds the issues, for GitLab Issues. Defaults to each upgraded package's own
+   * origin project, so each package's issues link to its own repository.
+   */
+  almProjectPath?: string;
   almProjectKey?: string;
   almProvider?: AlmProviderKind;
   ciJobToken?: string;
@@ -93,7 +101,14 @@ async function resolvePackageStories(
       upgradedPackage.prevTag,
       upgradedPackage.targetTag,
       options.almProjectKey,
-      { almProvider, almBaseUrl: options.almBaseUrl, debug: options.debug },
+      {
+        almProvider,
+        almBaseUrl: options.almBaseUrl,
+        almHost: options.almHost,
+        almProjectPath: options.almProjectPath,
+        almRepository: { host: origin.host, projectPath: origin.projectPath },
+        debug: options.debug,
+      },
     );
     if (!isNotAvailable(result)) {
       break;

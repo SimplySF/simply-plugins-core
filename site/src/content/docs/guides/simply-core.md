@@ -132,7 +132,7 @@ SIMPLY_ALM_PROVIDER=jira SIMPLY_ALM_PROJECT_KEYS=ABC,DEF sf simply cicd notify p
 
 The full list is `SFDEVRC_ENV_VARS`: `SIMPLY_VCS_PROVIDER`, `SIMPLY_VCS_HOST`,
 `SIMPLY_VCS_PROJECT_ID`, `SIMPLY_ALM_PROVIDER`, `SIMPLY_ALM_PROJECT_KEYS` (comma-separated),
-`SIMPLY_ALM_BASE_URL`, and `SIMPLY_BRANCH_REGEX`. Blank values count as unset.
+`SIMPLY_ALM_HOST`, `SIMPLY_ALM_BASE_URL` (deprecated), and `SIMPLY_BRANCH_REGEX`. Blank values count as unset.
 
 ## Talking to a VCS platform
 

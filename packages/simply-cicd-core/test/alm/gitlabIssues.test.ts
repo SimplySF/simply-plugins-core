@@ -54,6 +54,38 @@ describe('GitLabIssuesProvider', () => {
     });
   });
 
+  describe('issueBaseUrl', () => {
+    it('builds the issues URL from the host and project path', () => {
+      expect(provider.issueBaseUrl({ host: 'gitlab.example.com', projectPath: 'group/app' })).toBe(
+        'https://gitlab.example.com/group/app/-/issues',
+      );
+    });
+
+    it("falls back to the repository's host and path", () => {
+      expect(provider.issueBaseUrl({ repository: { host: 'gitlab.example.com', projectPath: 'group/app' } })).toBe(
+        'https://gitlab.example.com/group/app/-/issues',
+      );
+    });
+
+    it('prefers the configured host and path over the repository', () => {
+      expect(
+        provider.issueBaseUrl({
+          host: 'issues.example.com',
+          projectPath: '/tracker/project/',
+          repository: { host: 'gitlab.example.com', projectPath: 'group/app' },
+        }),
+      ).toBe('https://issues.example.com/tracker/project/-/issues');
+    });
+
+    it('defaults the host to gitlab.com', () => {
+      expect(provider.issueBaseUrl({ projectPath: 'group/app' })).toBe('https://gitlab.com/group/app/-/issues');
+    });
+
+    it('has no URL without a project path', () => {
+      expect(provider.issueBaseUrl({ host: 'gitlab.example.com' })).toBeUndefined();
+    });
+  });
+
   it('exposes its kind and noun', () => {
     expect(provider.kind).toBe('gitlab-issues');
     expect(provider.issueNoun).toBe('issue');
