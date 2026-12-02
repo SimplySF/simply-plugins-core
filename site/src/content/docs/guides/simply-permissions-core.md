@@ -107,6 +107,44 @@ if (results.some((result) => result.status !== 'up-to-date')) {
 }
 ```
 
+### Explaining a generated permission set
+
+Which objects get an object permission, and so whether their fields are covered by `viewAllFields`
+or by individual field permissions, depends on which `.object-meta.xml` files the scan finds. The
+scan reads everything `sf project deploy start` would: it honors `.forceignore`, but not
+`.gitignore`. So an object file that `sf project retrieve start` left in a git-ignored folder still
+changes the output. `explainPermissionSets` says, for each object, what was decided, why, and which
+files (with their git status) decided it; `findUntrackedSources` picks out the deciding files git
+doesn't track:
+
+```ts
+import {
+  explainPermissionSets,
+  findUntrackedSources,
+  loadPermissionSetBuildFile,
+} from '@simplysf/simply-permissions-core';
+
+const [explanation] = await explainPermissionSets([
+  await loadPermissionSetBuildFile('config/app-read-only.psbuild.json'),
+]);
+for (const decision of explanation.objects) {
+  // e.g. Account view-all-fields baseline force-app/main/default/objects/Account/Account.object-meta.xml ignored
+  console.log(
+    decision.object,
+    decision.fieldAccess,
+    decision.reason,
+    decision.objectFile?.path,
+    decision.objectFile?.git,
+  );
+}
+for (const { object, path, git } of findUntrackedSources(explanation)) {
+  console.warn(`${object}'s access was decided by ${path}, which is ${git} by git.`);
+}
+```
+
+To get the same explanations while generating or checking, without scanning twice, pass an
+`onExplanation` callback as the third argument to `generatePermissionSets` or `checkPermissionSets`.
+
 ```ts
 import { compilePermissionSet, scanPermissionSetSource, writePermissionSet } from '@simplysf/simply-permissions-core';
 

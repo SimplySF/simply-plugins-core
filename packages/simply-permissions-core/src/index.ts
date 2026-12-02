@@ -42,13 +42,22 @@ export {
   assertUniquePermissionSetNames,
   checkPermissionSets,
   compilePermissionSet,
+  explainPermissionSets,
   findPermissionSetBuildFiles,
+  findUntrackedSources,
   generatePermissionSets,
   loadPermissionSetBuildConfig,
   loadPermissionSetBuildFile,
   PermissionSetBuildError,
   scanPermissionSetSource,
   writePermissionSet,
+  type FieldAccess,
+  type FieldAccessReason,
+  type ObjectAccessDecision,
+  type OmittedField,
+  type PermissionSetExplanation,
+  type SourceFile,
+  type UntrackedSource,
   type PermissionSetBuildErrorCode,
   type PermissionSetBuildOptions,
   type PermissionSetBuildResult,
@@ -58,6 +67,7 @@ export {
   type PermissionSetSpec,
   type PermissionSetType,
 } from './permissionSetBuild.js';
+export { type GitFileStatus } from './gitFileStatus.js';
 export { PermissionSetBuildConfigSchema, type PermissionSetBuildConfig } from './schemas/permissionSetBuildConfig.js';
 export {
   PERMISSION_SET_BUILD_FILE_SUFFIX,

@@ -84,7 +84,14 @@ describe('scanPermissionSetSource', () => {
   });
 
   it('returns an empty scan for an empty directory', async () => {
-    expect(await scanPermissionSetSource(root)).toStrictEqual({ objects: [], fields: [], tabs: [], recordTypes: [] });
+    expect(await scanPermissionSetSource(root)).toStrictEqual({
+      objects: [],
+      fields: [],
+      tabs: [],
+      recordTypes: [],
+      sources: { objects: {}, fields: {} },
+      omittedFields: [],
+    });
   });
 
   it('throws scan-failed when the directory cannot be resolved', async () => {
@@ -265,6 +272,7 @@ describe('permission set build files', () => {
         output: root,
         includeRecordTypes: false,
         config: undefined,
+        configFile: undefined,
       });
     });
 
@@ -291,6 +299,7 @@ describe('permission set build files', () => {
         output: root,
         includeRecordTypes: true,
         config: { userPermissions: { ViewSetup: true }, hasActivationRequired: false },
+        configFile: overrides,
       });
     });
 
@@ -300,10 +309,13 @@ describe('permission set build files', () => {
         fileContents({ config: { tabSettings: { Widget__c: { visibility: 'Available' } } } }),
       );
 
-      expect((await loadPermissionSetBuildFile(file)).config).toStrictEqual({
+      const spec = await loadPermissionSetBuildFile(file);
+      expect(spec.config).toStrictEqual({
         tabSettings: { Widget__c: { visibility: 'Available' } },
         hasActivationRequired: false,
       });
+      // Inline overrides are attributed to the build file itself.
+      expect(spec.configFile).toBe(file);
     });
 
     it('rejects a missing file with config-not-found', async () => {

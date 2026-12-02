@@ -110,6 +110,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0068](0068-alm-host-issue-links.md)                                 | ALM issue links built from the provider and host                                      | Implemented                                                           |
 | [0069](0069-installed-package-component-remove.md)                   | Removing components from an installed unlocked package                                | Planned                                                               |
 | [0070](0070-notify-canceled-cards.md)                                | Canceled cards for the notify commands                                                | In progress                                                           |
+| [0071](0071-permissions-build-explain.md)                            | `simply permissions build --explain`; warn on untracked deciding metadata             | In progress                                                           |
 
 ## Template
 
