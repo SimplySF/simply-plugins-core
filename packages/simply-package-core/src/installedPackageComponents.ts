@@ -181,18 +181,116 @@ export async function resolveInstalledPackage(connection: Connection, value: str
 }
 
 // ---- page parsing ----------------------------------------------------------------------------------
+//
+// The page is untrusted input, so it is read with `indexOf` scans rather than regular expressions
+// over the whole document: every scan moves forward, which keeps parsing linear on any input.
 
-const decodeEntities = (value: string): string =>
-  value
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&amp;', '&');
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-const cellText = (html: string): string => decodeEntities(html.replace(/<[^<>]*>/g, '')).trim();
+/** Decodes HTML character references in one pass, so `&amp;lt;` becomes `&lt;`, not `<`. */
+function decodeEntities(value: string): string {
+  return value.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,6});/gi, (reference: string, body: string) => {
+    if (body.startsWith('#')) {
+      const hex = body[1] === 'x' || body[1] === 'X';
+      const code = hex ? parseInt(body.slice(2), 16) : Number(body.slice(1));
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : reference;
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? reference;
+  });
+}
+
+/**
+ * The text of an HTML fragment: every tag dropped, including an unclosed one at the end, then
+ * character references decoded. Tags are removed by a single forward scan, so no markup can survive
+ * or be reassembled from the pieces; a `<` in the result can only come from a decoded `&lt;`, as text.
+ */
+function textContent(html: string): string {
+  let text = '';
+  let position = 0;
+  while (position < html.length) {
+    const open = html.indexOf('<', position);
+    if (open === -1) {
+      text += html.slice(position);
+      break;
+    }
+    text += html.slice(position, open);
+    const close = html.indexOf('>', open);
+    if (close === -1) break;
+    position = close + 1;
+  }
+  return decodeEntities(text).trim();
+}
+
+type HtmlElement = { openTag: string; inner: string };
+
+/** Whether `<name` at `index` opens that tag, as opposed to a longer name such as `<thead`. */
+function startsTag(lower: string, index: number, name: string): boolean {
+  const next = lower.charAt(index + name.length + 1);
+  return next === '>' || next === '/' || /\s/.test(next);
+}
+
+/**
+ * The elements named `names` in `html`, in document order, for markup where they don't nest (a
+ * table's rows, a row's cells). Each element runs from its opening tag to the first matching closing
+ * tag after it.
+ */
+function elementsOf(html: string, names: string[]): HtmlElement[] {
+  const lower = html.toLowerCase();
+  // The next `<name` position for each name, rescanned only once the cursor has passed it.
+  const next = new Map<string, number>(names.map((name) => [name, -2]));
+  const nextStart = (name: string, from: number): number => {
+    let index = next.get(name)!;
+    if (index !== -1 && index < from) {
+      index = lower.indexOf(`<${name}`, from);
+      while (index !== -1 && !startsTag(lower, index, name)) index = lower.indexOf(`<${name}`, index + 1);
+      next.set(name, index);
+    }
+    return index;
+  };
+
+  const elements: HtmlElement[] = [];
+  let position = 0;
+  while (position < lower.length) {
+    let start = -1;
+    let name = '';
+    for (const candidate of names) {
+      const index = nextStart(candidate, position);
+      if (index !== -1 && (start === -1 || index < start)) {
+        start = index;
+        name = candidate;
+      }
+    }
+    if (start === -1) break;
+    const openEnd = lower.indexOf('>', start);
+    if (openEnd === -1) break;
+    const close = lower.indexOf(`</${name}>`, openEnd);
+    if (close === -1) break;
+    elements.push({ openTag: html.slice(start, openEnd + 1), inner: html.slice(openEnd + 1, close) });
+    position = close + name.length + 3;
+  }
+  return elements;
+}
+
+/** A double- or single-quoted attribute's raw (still entity-encoded) value, from an opening tag. */
+function attributeOf(openTag: string, name: string): string | undefined {
+  const lower = openTag.toLowerCase();
+  let index = lower.indexOf(`${name}=`);
+  // Skip a match inside a longer attribute name, e.g. `data-href=` when looking for `href`.
+  while (index > 0 && !/\s/.test(lower.charAt(index - 1))) index = lower.indexOf(`${name}=`, index + 1);
+  if (index <= 0) return undefined;
+  const quote = openTag.charAt(index + name.length + 1);
+  if (quote !== '"' && quote !== "'") return undefined;
+  const valueStart = index + name.length + 2;
+  const valueEnd = openTag.indexOf(quote, valueStart);
+  return valueEnd === -1 ? undefined : openTag.slice(valueStart, valueEnd);
+}
+
+/** The decoded `href` of the first link in an HTML fragment. */
+function firstLinkHref(html: string): string | undefined {
+  const [link] = elementsOf(html, ['a']);
+  const href = link === undefined ? undefined : attributeOf(link.openTag, 'href');
+  return href === undefined ? undefined : decodeEntities(href);
+}
 
 /**
  * Where a Remove link's `javascript:` href sends the browser once its `confirm()` is accepted.
@@ -202,17 +300,35 @@ const cellText = (html: string): string => decodeEntities(html.replace(/<[^<>]*>
  * a Remove link.
  */
 function removePathFromHref(href: string): string | undefined {
+  const scheme = 'javascript:';
+  if (!href.toLowerCase().startsWith(scheme)) return undefined;
   let script: string;
   try {
-    script = decodeURIComponent(href.replace(/^javascript:/i, ''));
+    script = decodeURIComponent(href.slice(scheme.length));
   } catch {
     return undefined;
   }
-  const target = /window\.location\s*=\s*'([^'<>]*)'/.exec(script)?.[1];
+  const marker = "window.location='";
+  const start = script.indexOf(marker);
+  if (start === -1) return undefined;
+  const end = script.indexOf("'", start + marker.length);
+  if (end === -1) return undefined;
+  const target = script.slice(start + marker.length, end);
   // Only a path on the org's own host: never a different origin, never a protocol-relative URL.
-  if (target === undefined || !target.startsWith('/') || target.startsWith('//')) return undefined;
+  if (!target.startsWith('/') || target.startsWith('//') || /[\s<>\\]/.test(target)) return undefined;
   const query = new URLSearchParams(target.slice(target.indexOf('?') + 1));
   return query.get('remove_package_member') === '1' && query.get('p15') ? target : undefined;
+}
+
+/** The record id in a name link such as `javascript:srcUp(%27%2F00N…%3FretURL…`. */
+function idFromNameHref(href: string): string | undefined {
+  const marker = '%2F';
+  for (let index = href.indexOf(marker); index !== -1; index = href.indexOf(marker, index + 1)) {
+    const candidate = href.slice(index + marker.length, index + marker.length + 15);
+    const after = href.charAt(index + marker.length + 15);
+    if (/^[a-zA-Z0-9]{15}$/.test(candidate) && !/[a-zA-Z0-9]/.test(after)) return candidate;
+  }
+  return undefined;
 }
 
 /**
@@ -230,9 +346,9 @@ function removePathFromHref(href: string): string | undefined {
 export function parseInstalledPackageComponentsPage(
   html: string,
 ): Array<InstalledPackageComponent & { removePath?: string }> {
-  const table = [...html.matchAll(/<table\b[^<>]*class="list"[^<>]*>([\s\S]*?)<\/table>/gi)]
-    .map((match) => match[1])
-    .find((body) => body.includes('remove_package_member'));
+  const table = elementsOf(html, ['table']).find(
+    ({ openTag, inner }) => hasClass(openTag, 'list') && inner.includes('remove_package_member'),
+  );
   if (table === undefined) {
     throw new SfError(
       "Couldn't find a list of removable components on the installed package's components page.",
@@ -244,31 +360,37 @@ export function parseInstalledPackageComponentsPage(
   }
 
   const rows: ParsedRow[] = [];
-  for (const [row] of table.matchAll(/<tr\b[^<>]*\bdataRow\b[\s\S]*?<\/tr>/gi)) {
-    const cells = [...row.matchAll(/<(td|th)\b[^<>]*>([\s\S]*?)<\/\1>/gi)].map((match) => match[2]);
+  for (const row of elementsOf(table.inner, ['tr'])) {
+    if (!hasClass(row.openTag, 'dataRow')) continue;
+    const cells = elementsOf(row.inner, ['td', 'th']).map((cell) => cell.inner);
     if (cells.length < 4) continue;
     const [action, name, parent, type] = cells;
 
-    const href = /<a\b[^<>]*href="(javascript:[^"]*)"/i.exec(action)?.[1];
-    const removePath = href === undefined ? undefined : removePathFromHref(decodeEntities(href));
+    const actionHref = firstLinkHref(action);
+    const removePath = actionHref === undefined ? undefined : removePathFromHref(actionHref);
     // The id comes from the Remove link when there is one, otherwise from the name's link.
-    const nameHref = /<a\b[^<>]*href="([^"]*)"/i.exec(name)?.[1];
+    const nameHref = firstLinkHref(name);
     const id =
       (removePath && new URLSearchParams(removePath.slice(removePath.indexOf('?') + 1)).get('p15')) ??
-      (nameHref ? /%2F([a-zA-Z0-9]{15})(?:%3F|\b)/.exec(decodeEntities(nameHref))?.[1] : undefined);
+      (nameHref ? idFromNameHref(nameHref) : undefined);
     if (!id) continue;
 
-    const parentLabel = cellText(parent);
+    const parentLabel = textContent(parent);
     rows.push({
       id: to15(id),
-      label: cellText(name),
+      label: textContent(name),
       ...(parentLabel ? { parentLabel } : {}),
-      typeLabel: cellText(type),
+      typeLabel: textContent(type),
       removable: removePath !== undefined,
       ...(removePath ? { removePath } : {}),
     });
   }
   return rows;
+}
+
+/** Whether an opening tag's `class` attribute lists `className`. */
+function hasClass(openTag: string, className: string): boolean {
+  return (attributeOf(openTag, 'class') ?? '').split(/\s+/).includes(className);
 }
 
 /** Strips the Remove link's path, which carries a CSRF token, from a row. */
@@ -278,11 +400,23 @@ function publicRow(row: ParsedRow): InstalledPackageComponent {
   return copy as InstalledPackageComponent;
 }
 
-/** An error message from a Setup page's message box, if it shows one. */
+/** An error message from a Setup page's message box (`errorMsg` or `messageText`), if it shows one. */
 function pageErrorMessage(html: string): string | undefined {
-  const match = /<div\b[^<>]*class="[^"]*\b(?:errorMsg|messageText)\b[^"]*"[^<>]*>([\s\S]*?)<\/div>/i.exec(html);
-  const text = match ? cellText(match[1]) : '';
-  return text || undefined;
+  // Message boxes sit inside other divs, so find the class name and read outward from it.
+  for (const className of ['errorMsg', 'messageText']) {
+    for (let at = html.indexOf(className); at !== -1; at = html.indexOf(className, at + 1)) {
+      const tagStart = html.lastIndexOf('<', at);
+      const tagEnd = html.indexOf('>', at);
+      // The name must sit inside a `<div …>` opening tag, not in text or another element.
+      if (tagStart === -1 || tagEnd === -1 || html.lastIndexOf('>', at) > tagStart) continue;
+      const openTag = html.slice(tagStart, tagEnd + 1);
+      if (!openTag.toLowerCase().startsWith('<div') || !hasClass(openTag, className)) continue;
+      const close = html.toLowerCase().indexOf('</div>', tagEnd);
+      const text = textContent(html.slice(tagEnd + 1, close === -1 ? undefined : close));
+      if (text) return text;
+    }
+  }
+  return undefined;
 }
 
 // ---- selector resolution ---------------------------------------------------------------------------

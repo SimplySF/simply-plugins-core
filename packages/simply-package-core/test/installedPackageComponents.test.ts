@@ -196,6 +196,58 @@ describe('parseInstalledPackageComponentsPage', () => {
   });
 });
 
+describe('parseInstalledPackageComponentsPage on hostile input', () => {
+  /** The fixture with the first row's Component Name cell replaced. */
+  const withName = (nameCellHtml: string): string =>
+    PAGE.replace(/(<th scope="row"[^>]*>)[\s\S]*?(<\/th>)/, `$1${nameCellHtml}$2`);
+
+  it.each([
+    ['an escaped tag', '&lt;script&gt;alert(1)&lt;/script&gt;', '<script>alert(1)</script>'],
+    ['a doubly escaped tag', '&amp;lt;script&amp;gt;', '&lt;script&gt;'],
+    ['a numerically escaped ampersand', '&#38;lt;b&#38;gt;', '&lt;b&gt;'],
+    ['a tag split around another tag', '<scr<b>x</b>ipt>Name', 'xipt>Name'],
+    ['an unclosed tag at the end', 'Name<script', 'Name'],
+  ])('reads %s in a label as text, decoding once', (_, cell, label) => {
+    const [row] = parseInstalledPackageComponentsPage(withName(cell));
+
+    expect(row.label).toBe(label);
+  });
+
+  it('decodes each character reference once, leaving unknown ones alone', () => {
+    const [row] = parseInstalledPackageComponentsPage(withName('A&nbsp;&amp;&#x42;&#67;&unknown;&#0;'));
+
+    expect(row.label).toBe('A &BC&unknown;&#0;');
+  });
+
+  it.each([
+    ['many unclosed list tables', '<table class="list">'.repeat(50_000)],
+    ['one tag repeating its class', `<table ${'class="list" '.repeat(50_000)}`],
+    ['many unclosed rows', `<table class="list">remove_package_member${'<tr class="dataRow">'.repeat(50_000)}</table>`],
+    [
+      'many unclosed cells',
+      `<table class="list">remove_package_member<tr class="dataRow">${'<td>'.repeat(50_000)}</tr></table>`,
+    ],
+    [
+      'many unclosed tags in a cell',
+      `<table class="list"><tr class="dataRow"><td>remove_package_member</td><td>${'<'.repeat(50_000)}</td><td></td><td></td></tr></table>`,
+    ],
+  ])('parses %s in linear time', (_, html) => {
+    const started = performance.now();
+    try {
+      parseInstalledPackageComponentsPage(html);
+    } catch {
+      // Whether it parses or is refused, only the time matters here.
+    }
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('ignores a table whose class only contains "list"', () => {
+    expect(() => parseInstalledPackageComponentsPage(PAGE.replaceAll('class="list"', 'class="listing"'))).toThrow(
+      expect.objectContaining({ name: 'ComponentsPageNotRecognizedError' }),
+    );
+  });
+});
+
 describe('resolveInstalledPackage', () => {
   it.each([
     ['its name', 'steampunk-force-di'],
@@ -451,6 +503,30 @@ describe('removeInstalledPackageComponents', () => {
     expect(progress).toHaveBeenCalledTimes(2);
     expect(progress).toHaveBeenLastCalledWith(results[1], 1, 2);
     expect(JSON.stringify(results)).not.toContain('TOKEN');
+  });
+
+  it("reports the error a failed removal's page shows, as text", async () => {
+    const { connection } = fakeConnection();
+    const { session, get } = fakeSession({ ignoreRemovals: true });
+    const render = get.getMockImplementation()!;
+    get.mockImplementation(async (path: string) => {
+      const response = await render(path);
+      return path.includes('remove_package_member')
+        ? {
+            ...response,
+            body: '<div class="pbBody"><div class="messageText errorM3"><span><h4>Error:</h4></span>Can&#39;t remove &lt;this&gt;.</div></div>',
+          }
+        : response;
+    });
+
+    const { results } = await removeInstalledPackageComponents({
+      connection,
+      package: 'steampunk-force-di',
+      session,
+      components: ['ApexClass:di_BindingTest'],
+    });
+
+    expect(results[0]).toMatchObject({ status: 'failed', error: "Error:Can't remove <this>." });
   });
 
   it('fails with a session error when Setup answers with its login page', async () => {

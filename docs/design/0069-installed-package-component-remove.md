@@ -169,6 +169,11 @@ rest report `would-remove`.
   has other related lists; an empty one renders "No records to display".) Columns are read by
   position. With no such table, the run fails with `ComponentsPageNotRecognizedError`. That also
   covers a package with nothing removable, which can't be told apart from a changed page.
+- The page is untrusted input, so it is parsed with forward `indexOf` scans, not regular expressions
+  over the whole document. Parsing stays linear on any input. CodeQL flagged the first, regex-based
+  version on #321 for polynomial backtracking. Tags are dropped from cell text in one pass before
+  character references are decoded once, so a label is always plain text: `&lt;script&gt;` comes
+  out as the text `<script>`, and `&amp;lt;` as `&lt;`.
 - A Remove link is only followed if it decodes to a path on the org's own host (it starts with `/`
   but not `//`) and carries `remove_package_member=1` and `p15`.
 - Session errors (login page, missing scope, identity verification) are `SetupSession`'s existing
