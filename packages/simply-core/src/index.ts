@@ -105,3 +105,16 @@ export {
   type ResolvePackageNamesOptions,
 } from './metadata/packageAttribution.js';
 export { readPackageManifestMembers } from './metadata/packageManifest.js';
+export {
+  DEFAULT_PROBE_PATH,
+  IDENTITY_VERIFICATION_MESSAGE,
+  isIdentityVerificationPage,
+  isLoginPage,
+  NEW_STATE_FORM_PATH,
+  openSetupSession,
+  scriptRedirectTarget,
+  SetupSession,
+  SetupTransportError,
+  type OpenSetupSessionOptions,
+  type SetupResponse,
+} from './setup/setupSession.js';

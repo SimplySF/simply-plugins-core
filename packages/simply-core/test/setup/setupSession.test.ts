@@ -17,12 +17,7 @@
 import type { Connection } from '@salesforce/core';
 import { MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  isLoginPage,
-  scriptRedirectTarget,
-  SetupSession,
-  SetupTransportError,
-} from '../../src/address/setupSession.js';
+import { isLoginPage, scriptRedirectTarget, SetupSession, SetupTransportError } from '../../src/setup/setupSession.js';
 import { fixture } from './fixtures.js';
 
 const INSTANCE = 'https://acme.my.salesforce.com';
@@ -99,6 +94,18 @@ describe('SetupSession', () => {
       .reply(200, 'ok');
     const response = await session.postForm('/i18n/ConfigureNewState.apexp', [['a', 'b c']]);
     expect(response.body).toBe('ok');
+  });
+
+  it('proves the session against the probePath it is given instead of the default page', async () => {
+    const { connection } = fakeConnection();
+    const instance = agent.get(INSTANCE);
+    const probePath = '/0A3xx0000000001?pkgComp=show&isdtp=p1';
+    instance
+      .intercept({ path: probePath, method: 'GET', headers: { cookie: `sid=${TOKEN}` } })
+      .reply(200, '<html>components</html>');
+
+    // The default probe page is never intercepted, so requesting it would fail the open.
+    await expect(SetupSession.open({ connection, dispatcher: agent, probePath })).resolves.toBeInstanceOf(SetupSession);
   });
 
   it('posts url-encoded fields without following the redirect', async () => {

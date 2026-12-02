@@ -77,7 +77,7 @@ export {
   SetupTransportError,
   type OpenSetupSessionOptions,
   type SetupResponse,
-} from './address/setupSession.js';
+} from '@simplysf/simply-core';
 export {
   filterStateDefinitions,
   formatStateKey,

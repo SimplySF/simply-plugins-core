@@ -15,10 +15,10 @@
  */
 
 import { Duration } from '@salesforce/kit';
+import { SetupTransportError, type SetupResponse, type SetupSession } from '@simplysf/simply-core';
 import { describe, expect, it, vi } from 'vitest';
 import { parseAddressSettingsXml } from '../../src/address/addressSettingsXml.js';
 import { createState, createStates, planStateCreation } from '../../src/address/createStates.js';
-import { SetupTransportError, type SetupResponse, type SetupSession } from '../../src/address/setupSession.js';
 import { parseStateDefinitions, type StateDefinition } from '../../src/address/stateDefinitions.js';
 import { fixture } from './fixtures.js';
 

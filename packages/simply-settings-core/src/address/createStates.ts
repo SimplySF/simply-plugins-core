@@ -15,17 +15,18 @@
  */
 
 import { Duration } from '@salesforce/kit';
-import { mapConcurrent, retryWithBackoff } from '@simplysf/simply-core';
-import type { AddressSettings } from './addressSettingsXml.js';
-import { classifyNewStateResponse, fillNewStateForm, parseNewStateForm } from './newStateForm.js';
 import {
   IDENTITY_VERIFICATION_MESSAGE,
   isIdentityVerificationPage,
   isLoginPage,
+  mapConcurrent,
   NEW_STATE_FORM_PATH,
+  retryWithBackoff,
   SetupTransportError,
   type SetupSession,
-} from './setupSession.js';
+} from '@simplysf/simply-core';
+import type { AddressSettings } from './addressSettingsXml.js';
+import { classifyNewStateResponse, fillNewStateForm, parseNewStateForm } from './newStateForm.js';
 import type { StateDefinition } from './stateDefinitions.js';
 
 export type StateCreationStatus =
