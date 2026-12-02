@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.11](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-setup-core%400.4.10...%40simplysf%2Fsimply-project-setup-core%400.4.11) (2026-12-02)
+
+### Bug Fixes
+
+- **deps:** bump glob from 14.0.6 to 14.0.7 ([#317](https://github.com/SimplySF/simply-plugins-core/issues/317)) ([eb41589](https://github.com/SimplySF/simply-plugins-core/commit/eb41589d482de5debfc4b5f822d2cbfb40da8427))
+
 ## [0.4.10](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-setup-core%400.4.9...%40simplysf%2Fsimply-project-setup-core%400.4.10) (2026-11-28)
 
 ### Bug Fixes
