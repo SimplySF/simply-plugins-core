@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.19.1...%40simplysf%2Fsimply-cicd-core%400.20.0) (2026-12-02)
+
+### Features
+
+- **simply-cicd-core:** send a canceled card for canceled notify jobs ([#323](https://github.com/SimplySF/simply-plugins-core/issues/323)) ([e76eee9](https://github.com/SimplySF/simply-plugins-core/commit/e76eee98082d30634e2e5ee924e37f42294fb969))
+
 ## [0.19.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.19.0...%40simplysf%2Fsimply-cicd-core%400.19.1) (2026-12-02)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core
