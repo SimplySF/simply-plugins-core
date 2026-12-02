@@ -156,3 +156,36 @@ for (const row of rows) {
   console.log(`${row.package}: ${row.status}${row.directory ? ` → ${row.directory}` : ''}`);
 }
 ```
+
+## Removing components from an installed unlocked package
+
+Setup lets an org take a component out of an installed no-namespace unlocked package without deleting
+it (_Installed Packages_ → the package → _View Components_ → _Remove_). Salesforce offers no API for
+this, so `removeInstalledPackageComponents` drives that page over a Setup session opened with the
+connection's access token. The token needs the `web` or `full` OAuth scope, which `sf org login web`
+grants.
+
+Name components the way `package.xml` does. The Metadata API type is case-sensitive; the full name
+isn't. A record id works too.
+
+```ts
+import { listInstalledPackageComponents, removeInstalledPackageComponents } from '@simplysf/simply-package-core';
+
+const { components } = await listInstalledPackageComponents({ connection, package: 'billing-app' });
+console.log(`${components.length} components`);
+
+const { results } = await removeInstalledPackageComponents({
+  connection,
+  package: 'billing-app',
+  components: ['ApexClass:InvoiceService', 'CustomField:Invoice__c.Region__c'],
+  onProgress: (result, index, total) => console.log(`${index + 1}/${total} ${result.selector}: ${result.status}`),
+});
+```
+
+Every selector is resolved before anything is removed: one that names nothing in the org fails the
+run with `ComponentNotFoundError`, and nothing is removed. Each removal is then checked by reloading
+the page, and a component that is no longer in the package reports `not-in-package`, so the same
+call can run again safely, for example in every org of a pipeline.
+
+Removing an object doesn't remove its fields, validation rules, or list views from the package: name
+those too.

@@ -110,3 +110,19 @@ export {
   type PackageConfig,
   type PackagesConfig,
 } from './schemas/sfdx-project/dependencyRepositories.js';
+export {
+  installedPackageComponentsPath,
+  listInstalledPackageComponents,
+  parseInstalledPackageComponentsPage,
+  removeInstalledPackageComponents,
+  resolveInstalledPackage,
+  type InstalledPackageComponent,
+  type InstalledPackageComponentsOptions,
+  type InstalledPackageInfo,
+  type ListInstalledPackageComponentsResult,
+  type RemoveComponentResult,
+  type RemoveComponentStatus,
+  type RemoveInstalledPackageComponentsOptions,
+  type RemoveInstalledPackageComponentsResult,
+  type SetupPageClient,
+} from './installedPackageComponents.js';

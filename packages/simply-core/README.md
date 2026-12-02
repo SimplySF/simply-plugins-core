@@ -277,6 +277,19 @@ if (result.status === 'exceeded') {
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `readPackageManifestMembers(xmlContent, typeName)` | Reads the `<members>` of the `<types>` block named `typeName` out of a `package.xml`/`destructiveChanges.xml` document. `[]` if the type isn't present. |
 
+### Setup pages
+
+For the few Setup actions Salesforce exposes through no API, a browser-style session over the org's
+Setup pages, opened with the connection's cached access token as the `sid` cookie (never in a URL).
+See `docs/design/0042-settings-address-states.md` and `0069-installed-package-component-remove.md`.
+
+| Export                                                                                                | Description                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openSetupSession(options)` / `SetupSession`                                                          | Opens the session and proves it reaches Setup by loading `options.probePath` (default `DEFAULT_PROBE_PATH`). `get` follows HTTP redirects and Salesforce's `redirectOnLoad()` script interstitials; `postForm` posts without following. Throws `SetupSessionError` for a login page (a token without the `web`/`full` scope) or an identity-verification step. |
+| `isLoginPage(response)` / `isIdentityVerificationPage(response)` / `scriptRedirectTarget(body, base)` | The checks `SetupSession` makes, for callers that classify pages themselves.                                                                                                                                                                                                                                                                                   |
+| `SetupTransportError`, `IDENTITY_VERIFICATION_MESSAGE`, `DEFAULT_PROBE_PATH`, `NEW_STATE_FORM_PATH`   | A retryable transport failure (5xx, redirect loop), the identity-check message, and the default probe page.                                                                                                                                                                                                                                                    |
+| `OpenSetupSessionOptions`, `SetupResponse`                                                            | Option and response types.                                                                                                                                                                                                                                                                                                                                     |
+
 ## Issues
 
 Please report any issues at https://github.com/SimplySF/simply-plugins-core/issues

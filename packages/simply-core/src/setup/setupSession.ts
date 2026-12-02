@@ -33,6 +33,12 @@ export type OpenSetupSessionOptions = {
   requestTimeoutMs?: number;
   /** For tests: an `undici` `MockAgent`, or any other dispatcher. */
   dispatcher?: Dispatcher;
+  /**
+   * The Setup page loaded to prove the session reaches Setup: a path relative to the instance URL.
+   * Pick a page the caller's feature needs, so a user who can open it isn't refused over a page
+   * the feature never touches. Defaults to {@link DEFAULT_PROBE_PATH}.
+   */
+  probePath?: string;
 };
 
 /**
@@ -46,8 +52,11 @@ export class SetupTransportError extends Error {
   }
 }
 
-/** The page `openSetupSession` loads to prove the session reaches Setup. */
+/** The page the address-state flow submits to; also the default page `openSetupSession` loads. */
 export const NEW_STATE_FORM_PATH = '/i18n/ConfigureNewState.apexp';
+
+/** The page `openSetupSession` loads to prove the session reaches Setup, unless told otherwise. */
+export const DEFAULT_PROBE_PATH = `${NEW_STATE_FORM_PATH}?countryIso=US`;
 
 const MAX_REDIRECTS = 10;
 
@@ -196,7 +205,7 @@ export class SetupSession {
    * which Salesforce can hold at a passkey or MFA registration prompt even when the user's browser
    * session gets straight through.
    *
-   * @param options - The connection, plus an optional timeout and dispatcher.
+   * @param options - The connection, plus an optional timeout, dispatcher, and probe page.
    * @returns The opened session.
    * @throws SfError (`SetupSessionError`) when the org answers with a login page — typically an
    * OAuth token without the `web` or `full` scope — or holds the user at an identity check.
@@ -224,7 +233,7 @@ export class SetupSession {
 
     let response: SetupResponse;
     try {
-      response = await session.get(`${NEW_STATE_FORM_PATH}?countryIso=US`);
+      response = await session.get(options.probePath ?? DEFAULT_PROBE_PATH);
     } catch (error) {
       // Transport errors name only the path, never the token.
       throw new SfError(
