@@ -22,6 +22,7 @@ import path from 'node:path';
 import { ComponentSet, type SourceComponent } from '@salesforce/source-deploy-retrieve';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { type ConfigSchema, loadJsonConfig } from '@simplysf/simply-core';
+import { getGitFileStatus, type GitFileStatus } from './gitFileStatus.js';
 import {
   buildPermissionSetXml,
   type FieldPermission,
@@ -69,6 +70,84 @@ export type PermissionSetSourceScan = {
   tabs: string[];
   /** Record types found under scanned objects. */
   recordTypes: Array<{ object: string; recordType: string }>;
+  /**
+   * The metadata file each object (keyed `Object`) and field (keyed `Object.Field`) was read from,
+   * relative to the current directory when inside it, with `/` separators. Optional so a hand-built
+   * scan still compiles; without it, an explanation names no files.
+   */
+  sources?: { objects: Record<string, string>; fields: Record<string, string> };
+  /** Fields found but left out of `fields` because they can't carry field permissions. */
+  omittedFields?: OmittedField[];
+};
+
+/** A scanned field that can't carry field permissions, and so gets none. */
+export type OmittedField = {
+  /** `Object.Field`. */
+  field: string;
+  reason: 'required' | 'master-detail';
+  /** The `.field-meta.xml` it was read from, as in {@link PermissionSetSourceScan.sources}. */
+  path: string;
+};
+
+/**
+ * Why an object's fields are granted the way they are.
+ *
+ * `baseline`: the scan found the object's `.object-meta.xml`, so it has an object permission whose
+ * `viewAllFields` the `type` baseline set (`true` for `read-only` and `view-all`, `false` for `modify-all`).
+ *
+ * `no-object-metadata`: the scan found fields but no `.object-meta.xml` (typical for a standard
+ * object), so there's no baseline object permission and each field gets its own permission.
+ *
+ * `config-override`: `objectPermissions.<Object>.viewAllFields` in the overrides set it.
+ *
+ * `config-only`: the object isn't in the source at all; only the overrides mention it.
+ */
+export type FieldAccessReason = 'baseline' | 'no-object-metadata' | 'config-override' | 'config-only';
+
+/** How an object's fields end up granted: by `viewAllFields`, by individual field permissions, or not at all. */
+export type FieldAccess = 'view-all-fields' | 'field-permissions' | 'none';
+
+/** A metadata file that decided some of a permission set's contents, and how git sees it. */
+export type SourceFile = { path: string; git: GitFileStatus };
+
+/** How one object's access in a generated permission set was decided, and from which files. */
+export type ObjectAccessDecision = {
+  object: string;
+  fieldAccess: FieldAccess;
+  /** How many field permissions the permission set grants on this object (0 under `viewAllFields`). */
+  fieldPermissionCount: number;
+  reason: FieldAccessReason;
+  /** The object's `.object-meta.xml`, when the scan found one. Its presence alone creates the object permission. */
+  objectFile?: SourceFile;
+  /**
+   * The scanned `.field-meta.xml` files behind this object's field permissions. Empty under
+   * `viewAllFields`, where field files change nothing.
+   */
+  fieldFiles: SourceFile[];
+  /** The object permission granted, if any. */
+  objectPermission?: ObjectPermission;
+};
+
+/**
+ * Why each object in one permission set got the access it got, alongside the output path and counts
+ * {@link generatePermissionSets} would report for it. See {@link explainPermissionSets}.
+ */
+export type PermissionSetExplanation = PermissionSetBuildResult & {
+  type: PermissionSetType;
+  directory: string;
+  /** Where the overrides came from, when there are any. See {@link PermissionSetSpec.configFile}. */
+  configFile?: string;
+  /** One entry per object with an object or field permission, sorted by API name. */
+  objects: ObjectAccessDecision[];
+  omittedFields: OmittedField[];
+};
+
+/** A deciding file git doesn't track, found by {@link findUntrackedSources}. */
+export type UntrackedSource = {
+  permissionSet: string;
+  object: string;
+  path: string;
+  git: 'untracked' | 'ignored';
 };
 
 /** How to compile a single permission set from a {@link PermissionSetSourceScan}. */
@@ -86,6 +165,11 @@ export type PermissionSetBuildOptions = {
 export type PermissionSetSpec = PermissionSetBuildOptions & {
   directory: string;
   output: string;
+  /**
+   * Where `config` came from, for explanations only: the overrides file, or the permission set build
+   * file itself when its overrides are inline.
+   */
+  configFile?: string;
 };
 
 /** Where a generated permission set was written, and how many permissions it grants. */
@@ -108,9 +192,19 @@ export type PermissionSetCheckResult = PermissionSetBuildResult & {
   status: PermissionSetCheckStatus;
 };
 
-/** Whether a parsed `CustomField` can't carry field permissions (required or master-detail). */
-function isPermissionlessField(customField: CustomFieldXml['CustomField']): boolean {
-  return customField !== undefined && (String(customField.required) === 'true' || customField.type === 'MasterDetail');
+/** Why a parsed `CustomField` can't carry field permissions, or `undefined` when it can. */
+function permissionlessReason(customField: CustomFieldXml['CustomField']): OmittedField['reason'] | undefined {
+  if (customField?.type === 'MasterDetail') return 'master-detail';
+  if (customField !== undefined && String(customField.required) === 'true') return 'required';
+  return undefined;
+}
+
+/** `file` relative to the current directory when inside it (absolute otherwise), with `/` separators. */
+function toDisplayPath(file: string | undefined): string {
+  if (!file) return '';
+  const relative = path.relative(process.cwd(), file);
+  const shown = relative && !relative.startsWith('..') && !path.isAbsolute(relative) ? relative : file;
+  return shown.split(path.sep).join('/');
 }
 
 /**
@@ -130,21 +224,33 @@ export async function scanPermissionSetSource(directory: string): Promise<Permis
   const fields = new Map<string, { object: string; field: string }>();
   const tabs = new Set<string>();
   const recordTypes = new Map<string, { object: string; recordType: string }>();
+  const sources: NonNullable<PermissionSetSourceScan['sources']> = { objects: {}, fields: {} };
+  const omittedFields = new Map<string, OmittedField>();
+
+  /** Records a scanned field as permissionable or omitted. */
+  const addField = async (object: string, field: SourceComponent): Promise<void> => {
+    const key = `${object}.${field.name}`;
+    const fieldPath = toDisplayPath(field.xml);
+    const reason = permissionlessReason((await field.parseXml<CustomFieldXml>()).CustomField);
+    if (reason) {
+      omittedFields.set(key, { field: key, reason, path: fieldPath });
+      return;
+    }
+    fields.set(key, { object, field: field.name });
+    sources.fields[key] = fieldPath;
+  };
 
   for (const rawComponent of components) {
     const component = rawComponent as SourceComponent;
 
     if (component.type.name === 'CustomObject') {
       objects.add(component.fullName);
+      sources.objects[component.fullName] = toDisplayPath(component.xml);
 
       // A child's `fullName` is already `Object.Child`; `name` is the bare child name.
       for (const child of component.getChildren()) {
         if (child.type.name === 'CustomField') {
-          const fieldContent = await child.parseXml<CustomFieldXml>();
-          if (isPermissionlessField(fieldContent.CustomField)) {
-            continue;
-          }
-          fields.set(`${component.fullName}.${child.name}`, { object: component.fullName, field: child.name });
+          await addField(component.fullName, child);
         } else if (child.type.name === 'RecordType') {
           recordTypes.set(`${component.fullName}.${child.name}`, {
             object: component.fullName,
@@ -154,12 +260,7 @@ export async function scanPermissionSetSource(directory: string): Promise<Permis
       }
     } else if (component.type.name === 'CustomField') {
       // A field whose object has no `.object-meta.xml` in the source (typically a standard object).
-      const fieldContent = await component.parseXml<CustomFieldXml>();
-      if (isPermissionlessField(fieldContent.CustomField)) {
-        continue;
-      }
-      const objectName = component.parent?.name ?? '';
-      fields.set(`${objectName}.${component.name}`, { object: objectName, field: component.name });
+      await addField(component.parent?.name ?? '', component);
     } else if (component.type.name === 'CustomTab') {
       tabs.add(component.name);
     }
@@ -170,6 +271,8 @@ export async function scanPermissionSetSource(directory: string): Promise<Permis
     fields: [...fields.values()],
     tabs: [...tabs],
     recordTypes: [...recordTypes.values()],
+    sources,
+    omittedFields: [...omittedFields.values()],
   };
 }
 
@@ -185,6 +288,20 @@ export function compilePermissionSet(
   scan: PermissionSetSourceScan,
   options: PermissionSetBuildOptions,
 ): PermissionSetTemplateData {
+  return compileWithDecisions(scan, options, () => 'unknown').templateData;
+}
+
+/**
+ * {@link compilePermissionSet}, plus one {@link ObjectAccessDecision} per object, read from the same
+ * maps the template data is built from so an explanation can't disagree with the generated XML.
+ *
+ * @param gitStatus - The git status of a scanned file, as named in `scan.sources`.
+ */
+function compileWithDecisions(
+  scan: PermissionSetSourceScan,
+  options: PermissionSetBuildOptions,
+  gitStatus: (file: string) => GitFileStatus,
+): { templateData: PermissionSetTemplateData; decisions: ObjectAccessDecision[] } {
   const { type, config } = options;
 
   const objectPermissions = new Map<string, ObjectPermission>();
@@ -354,7 +471,44 @@ export function compilePermissionSet(
   templateData.recordTypeVisibilities.sort((a, b) => a.recordType.localeCompare(b.recordType));
   templateData.userPermissions.sort((a, b) => a.name.localeCompare(b.name));
 
-  return templateData;
+  const scannedObjects = new Set(scan.objects);
+  const scannedFieldObjects = new Set(scan.fields.map(({ object }) => object));
+  const sourceFile = (file: string | undefined): SourceFile | undefined =>
+    file ? { path: file, git: gitStatus(file) } : undefined;
+
+  const decisions = [...new Set([...objectPermissions.keys(), ...fieldPermissions.keys()])]
+    .sort((a, b) => a.localeCompare(b))
+    .map((object): ObjectAccessDecision => {
+      const objectPermission = objectPermissions.get(object);
+      const viewAllFields = objectPermission?.viewAllFields === true;
+      const fields = viewAllFields ? [] : [...(fieldPermissions.get(object)?.values() ?? [])];
+
+      let reason: FieldAccessReason;
+      if (config?.objectPermissions?.[object]?.viewAllFields !== undefined) {
+        reason = 'config-override';
+      } else if (scannedObjects.has(object)) {
+        reason = 'baseline';
+      } else if (scannedFieldObjects.has(object)) {
+        reason = 'no-object-metadata';
+      } else {
+        reason = 'config-only';
+      }
+
+      return {
+        object,
+        fieldAccess: viewAllFields ? 'view-all-fields' : fields.length > 0 ? 'field-permissions' : 'none',
+        fieldPermissionCount: fields.length,
+        reason,
+        objectFile: scannedObjects.has(object) ? sourceFile(scan.sources?.objects[object]) : undefined,
+        fieldFiles: fields
+          .map(({ field }) => sourceFile(scan.sources?.fields[field]))
+          .filter((file): file is SourceFile => file !== undefined)
+          .sort((a, b) => a.path.localeCompare(b.path)),
+        objectPermission: objectPermission ? { ...objectPermission } : undefined,
+      };
+    });
+
+  return { templateData, decisions };
 }
 
 /**
@@ -517,6 +671,7 @@ export async function loadPermissionSetBuildFile(filePath: string): Promise<Perm
     output: file.output,
     includeRecordTypes: file.includeRecordTypes ?? false,
     config: typeof file.config === 'string' ? await loadPermissionSetBuildConfig(file.config) : file.config,
+    configFile: typeof file.config === 'string' ? file.config : file.config ? filePath : undefined,
   };
 }
 
@@ -576,27 +731,56 @@ export async function findPermissionSetBuildFiles(): Promise<string[]> {
 }
 
 /**
- * Scans and compiles each spec in order. Each distinct source directory is scanned once and the
- * result reused for every permission set built from it. Shared by {@link generatePermissionSets} and
- * {@link checkPermissionSets} so the two can't disagree about what a spec compiles to.
+ * Scans and compiles each spec in order. Each distinct source directory is scanned once (and, with
+ * `explain`, its git status looked up once) and the result reused for every permission set built from
+ * it. Shared by {@link generatePermissionSets}, {@link checkPermissionSets}, and
+ * {@link explainPermissionSets} so they can't disagree about what a spec compiles to.
+ *
+ * @param explain - Whether to build each spec's {@link PermissionSetExplanation}, which costs a git lookup per directory.
  */
 async function* compilePermissionSets(
   specs: PermissionSetSpec[],
-  onPermissionSet?: (name: string) => void,
-): AsyncGenerator<{ spec: PermissionSetSpec; templateData: PermissionSetTemplateData }> {
-  const scans = new Map<string, PermissionSetSourceScan>();
+  onPermissionSet: ((name: string) => void) | undefined,
+  explain: boolean,
+): AsyncGenerator<{
+  spec: PermissionSetSpec;
+  templateData: PermissionSetTemplateData;
+  explanation?: PermissionSetExplanation;
+}> {
+  const scans = new Map<string, { scan: PermissionSetSourceScan; gitStatus?: (file: string) => GitFileStatus }>();
 
   for (const spec of specs) {
     onPermissionSet?.(spec.name);
 
     const scanKey = path.resolve(spec.directory);
-    let scan = scans.get(scanKey);
-    if (!scan) {
-      scan = await scanPermissionSetSource(spec.directory);
-      scans.set(scanKey, scan);
+    let scanned = scans.get(scanKey);
+    if (!scanned) {
+      scanned = { scan: await scanPermissionSetSource(spec.directory) };
+      scans.set(scanKey, scanned);
+    }
+    if (explain && !scanned.gitStatus) {
+      scanned.gitStatus = await getGitFileStatus(spec.directory);
     }
 
-    yield { spec, templateData: compilePermissionSet(scan, spec) };
+    const { templateData, decisions } = compileWithDecisions(
+      scanned.scan,
+      spec,
+      scanned.gitStatus ?? ((): GitFileStatus => 'unknown'),
+    );
+    yield {
+      spec,
+      templateData,
+      explanation: explain
+        ? {
+            ...toBuildResult(templateData, spec.name, spec.output),
+            type: spec.type,
+            directory: spec.directory,
+            configFile: spec.config ? spec.configFile : undefined,
+            objects: decisions,
+            omittedFields: scanned.scan.omittedFields ?? [],
+          }
+        : undefined,
+    };
   }
 }
 
@@ -605,17 +789,60 @@ async function* compilePermissionSets(
  * scanned once and the result reused for every permission set built from it.
  *
  * @param onPermissionSet - Called with each permission set's name just before it's built (for progress output).
+ * @param onExplanation - When given, called with each permission set's {@link PermissionSetExplanation}
+ * (for example, to warn about {@link findUntrackedSources}) at the cost of a git lookup per source directory.
  * @throws {PermissionSetBuildError} `scan-failed` — see {@link scanPermissionSetSource}.
  */
 export async function generatePermissionSets(
   specs: PermissionSetSpec[],
   onPermissionSet?: (name: string) => void,
+  onExplanation?: (explanation: PermissionSetExplanation) => void,
 ): Promise<PermissionSetBuildResult[]> {
   const results: PermissionSetBuildResult[] = [];
-  for await (const { spec, templateData } of compilePermissionSets(specs, onPermissionSet)) {
+  for await (const { spec, templateData, explanation } of compilePermissionSets(
+    specs,
+    onPermissionSet,
+    onExplanation !== undefined,
+  )) {
+    if (explanation) onExplanation?.(explanation);
     results.push(await writePermissionSet(templateData, spec.name, spec.output));
   }
   return results;
+}
+
+/**
+ * Scans and compiles each permission set exactly as {@link generatePermissionSets} does, but writes
+ * nothing: returns, per spec, how each object's access was decided and which source files (with
+ * their git status) decided it.
+ *
+ * @param onPermissionSet - Called with each permission set's name just before it's explained (for progress output).
+ * @throws {PermissionSetBuildError} `scan-failed` — see {@link scanPermissionSetSource}.
+ */
+export async function explainPermissionSets(
+  specs: PermissionSetSpec[],
+  onPermissionSet?: (name: string) => void,
+): Promise<PermissionSetExplanation[]> {
+  const explanations: PermissionSetExplanation[] = [];
+  for await (const { explanation } of compilePermissionSets(specs, onPermissionSet, true)) {
+    if (explanation) explanations.push(explanation);
+  }
+  return explanations;
+}
+
+/**
+ * The deciding files in `explanation` that git doesn't track: every object's `.object-meta.xml`, and
+ * the `.field-meta.xml` files behind its field permissions, that are `untracked` or `ignored`. Such a
+ * file changes the generated permission set, but won't be in anyone else's checkout, so it usually
+ * means metadata left behind by `sf project retrieve start`.
+ */
+export function findUntrackedSources(explanation: PermissionSetExplanation): UntrackedSource[] {
+  return explanation.objects.flatMap(({ object, objectFile, fieldFiles }) =>
+    [objectFile, ...fieldFiles].flatMap((file) =>
+      file && (file.git === 'untracked' || file.git === 'ignored')
+        ? [{ permissionSet: explanation.name, object, path: file.path, git: file.git }]
+        : [],
+    ),
+  );
 }
 
 /**
@@ -624,14 +851,21 @@ export async function generatePermissionSets(
  * generated permission sets haven't drifted from their source metadata. Writes nothing.
  *
  * @param onPermissionSet - Called with each permission set's name just before it's checked (for progress output).
+ * @param onExplanation - As for {@link generatePermissionSets}.
  * @throws {PermissionSetBuildError} `scan-failed` — see {@link scanPermissionSetSource}.
  */
 export async function checkPermissionSets(
   specs: PermissionSetSpec[],
   onPermissionSet?: (name: string) => void,
+  onExplanation?: (explanation: PermissionSetExplanation) => void,
 ): Promise<PermissionSetCheckResult[]> {
   const results: PermissionSetCheckResult[] = [];
-  for await (const { spec, templateData } of compilePermissionSets(specs, onPermissionSet)) {
+  for await (const { spec, templateData, explanation } of compilePermissionSets(
+    specs,
+    onPermissionSet,
+    onExplanation !== undefined,
+  )) {
+    if (explanation) onExplanation?.(explanation);
     results.push(await checkPermissionSet(templateData, spec.name, spec.output));
   }
   return results;
