@@ -275,12 +275,28 @@ describe('buildNotification', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('sends nothing for a canceled job', async () => {
-      const result = await sendBuildNotification({
-        ...base,
-        ciJobStatus: 'canceled',
-        subscriberPackageVersionId: VERSION_ID,
-      });
+    it.each(['canceled', 'cancelled', 'CANCELED '])(
+      'sends a canceled card for a %j job without looking for a package version',
+      async (ciJobStatus) => {
+        const result = await sendBuildNotification({ ...base, ciJobStatus, subscriberPackageVersionId: VERSION_ID });
+
+        expect(result.sent).toBe(true);
+        expect(execa).not.toHaveBeenCalled();
+        expect(bodyOf().content).toContain('My Project: Canceled Build');
+        expect(bodyOf().content).not.toContain('Package Version');
+        expect(bodyOf()).toMatchObject({ jobStatus: ciJobStatus });
+      },
+    );
+
+    it("sends a failure card for GitHub Actions' failure status", async () => {
+      const result = await sendBuildNotification({ ...base, ciJobStatus: 'failure' });
+
+      expect(result.sent).toBe(true);
+      expect(bodyOf().content).toContain('My Project: Failed Build');
+    });
+
+    it.each(['running', undefined])('sends nothing for a %j status', async (ciJobStatus) => {
+      const result = await sendBuildNotification({ ...base, ciJobStatus, subscriberPackageVersionId: VERSION_ID });
 
       expect(result.sent).toBe(false);
       expect(fetchMock).not.toHaveBeenCalled();

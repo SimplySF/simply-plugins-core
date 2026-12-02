@@ -22,6 +22,7 @@ import { getPackageVersionReport, listInstalledPackages } from '../sfPackages.js
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { appendToEnvFile } from '../env.js';
 import { getCommitStories, getTagAtHead } from './getCommitStories.js';
+import { normalizeCiJobStatus } from './jobStatus.js';
 import { renderNotifyTemplate } from './renderTemplate.js';
 import { sendNotification } from './sendNotification.js';
 import type { NotifyTemplateName } from './templates.js';
@@ -145,7 +146,7 @@ export async function resolveTargetPackageVersion(params: TargetPackageVersionPa
 export async function projectNotifyBeforeScript(options: NotifyProjectOptions): Promise<void> {
   logger.info('Initializing before-script for project notification...');
 
-  if (options.ciJobStage !== 'pre-destructive' || options.ciJobStatus === 'canceled') {
+  if (options.ciJobStage !== 'pre-destructive' || normalizeCiJobStatus(options.ciJobStatus) === 'canceled') {
     logger.info(
       `No notify before-script logic for job stage: ${options.ciJobStage ?? 'unknown'}, status: ${options.ciJobStatus ?? 'unknown'}`,
     );
@@ -183,9 +184,14 @@ export async function projectNotifyBeforeScript(options: NotifyProjectOptions): 
   logger.log(`${CICD_ENV_VARS.targetPackageVersion}=${targetPackageVersion}`);
 }
 
-/** Posts the deployment result card (with Jira stories on success) to Teams. */
+/**
+ * Posts the deployment result card to Teams: a success card (with the shipped stories) on a
+ * successful `post-destructive` job, a failure card on a failed job, and a canceled card on a
+ * canceled one, at any stage. Anything else sends nothing.
+ */
 export async function projectNotifyAfterScript(options: NotifyProjectOptions): Promise<NotifyProjectResult> {
   const { ciJobStage, ciJobStatus } = options;
+  const status = normalizeCiJobStatus(ciJobStatus);
 
   const templateData: Record<string, unknown> = {
     environmentName: options.ciEnvironmentName,
@@ -201,7 +207,7 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
   let packageVersion = options.targetPackageVersion;
   let templateName: NotifyTemplateName;
 
-  if (ciJobStage === 'post-destructive' && ciJobStatus === 'success') {
+  if (ciJobStage === 'post-destructive' && status === 'success') {
     templateName = 'project-success-notification';
     logger.info('Gathering stories for successful deployment...');
     const { stories, storiesWithUrl, previousVersion, targetVersion } = await getCommitStories(
@@ -220,8 +226,10 @@ export async function projectNotifyAfterScript(options: NotifyProjectOptions): P
     packageVersionPrevious = previousVersion ?? packageVersionPrevious;
     packageVersion = targetVersion ?? packageVersion;
     templateData.storiesLinked = storiesWithUrl;
-  } else if (ciJobStatus === 'failed') {
+  } else if (status === 'failed') {
     templateName = 'project-failure-notification';
+  } else if (status === 'canceled') {
+    templateName = 'project-canceled-notification';
   } else {
     logger.info(`No notification logic for job status: ${ciJobStatus ?? 'unknown'}`);
     return { sent: false };

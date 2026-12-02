@@ -94,6 +94,7 @@ export * from './notify/buildNotification.js';
 export * from './notify/getCommitStories.js';
 export * from './notify/getRemoteCommitStories.js';
 export * from './notify/happySoupNotification.js';
+export * from './notify/jobStatus.js';
 export * from './notify/projectNotification.js';
 export * from './notify/renderTemplate.js';
 export * from './notify/sendNotification.js';

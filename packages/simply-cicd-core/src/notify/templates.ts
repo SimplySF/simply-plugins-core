@@ -16,6 +16,16 @@
 
 /** Teams notification card templates, keyed the same as the original `.hbs` file names. */
 export const NOTIFY_TEMPLATES = {
+  'build-canceled-notification': `<table>
+  <tr><th colspan="3" style="color: white; background-color: #9a5b00;">{{projectTitle}}: Canceled Build</th></tr>
+  <tr><th colspan="3" style="color: white; background-color: grey;">Job: {{jobName}} (Stage:
+      {{stage}})</th></tr>
+  <tr><td>Branch</td><td colspan="2">Pipeline</td></tr>
+  <tr><td>{{refName}}</td><td colspan="2"><a
+        href="{{pipelineUrl}}"
+      >{{pipelineId}}</a></td></tr>
+</table>
+`,
   'build-failure-notification': `<table>
   <tr><th colspan="3" style="color: white; background-color: darkred;">{{projectTitle}}: Failed Build</th></tr>
   <tr><th colspan="3" style="color: white; background-color: grey;">Job: {{jobName}} (Stage:
@@ -37,9 +47,26 @@ export const NOTIFY_TEMPLATES = {
   <tr><td colspan="3">{{{storiesLinked}}}</td></tr>
 </table>
 `,
+  'happy-soup-canceled-notification': `<table>
+  <tr><th colspan="3" style="color: white; background-color: #9a5b00;">Canceled Stage:
+      {{stage}}</th></tr>
+  <tr><td>Environment</td><td>Branch</td><td>Pipeline</td></tr>
+  <tr><td>{{environmentName}}</td><td>{{refName}}</td><td><a
+        href="{{pipelineUrl}}"
+      >{{pipelineId}}</a></td></tr>
+</table>
+`,
   'happy-soup-failure-notification': `<table>
   <tr><th colspan="3" style="color: white; background-color: darkred;">Failed Stage:
       {{stage}}</th></tr>
+  <tr><td>Environment</td><td>Branch</td><td>Pipeline</td></tr>
+  <tr><td>{{environmentName}}</td><td>{{refName}}</td><td><a
+        href="{{pipelineUrl}}"
+      >{{pipelineId}}</a></td></tr>
+</table>
+`,
+  'happy-soup-final-canceled-notification': `<table>
+  <tr><th colspan="3" style="color: white; background-color: #9a5b00;">Happy Soup Deployment Canceled</th></tr>
   <tr><td>Environment</td><td>Branch</td><td>Pipeline</td></tr>
   <tr><td>{{environmentName}}</td><td>{{refName}}</td><td><a
         href="{{pipelineUrl}}"
@@ -91,6 +118,17 @@ export const NOTIFY_TEMPLATES = {
   <tr><td colspan="1">{{packageName}}</td><td colspan="2">{{{storiesLinked}}}</td></tr>
 {{/each}}
 {{/if}}
+</table>
+`,
+  'project-canceled-notification': `<table>
+  <tr><th colspan="3" style="color: white; background-color: #9a5b00;">{{projectTitle}}: Canceled
+      Deployment</th></tr>
+  <tr><th colspan="3" style="color: white; background-color: grey;">Stage:
+      {{stage}}</th></tr>
+  <tr><td>Environment</td><td>Branch</td><td>Pipeline</td></tr>
+  <tr><td>{{environmentName}}</td><td>{{refName}}</td><td><a
+        href="{{pipelineUrl}}"
+      >{{pipelineId}}</a></td></tr>
 </table>
 `,
   'project-failure-notification': `<table>

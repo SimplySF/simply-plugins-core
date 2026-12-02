@@ -32,6 +32,13 @@ commits' repository (GitLab Issues only: `CI_SERVER_HOST`/`CI_PROJECT_PATH`, or 
 package's origin project). See
 [design doc 0068](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0068-alm-host-issue-links.md).
 
+Each notify function picks its card from `ciJobStatus`, read through `normalizeCiJobStatus`
+(GitLab's `success`/`failed`/`canceled`, and GitHub Actions' `failure`/`cancelled`, in any case):
+a success card, a failure card, or a canceled card. A status that is set but not recognized sends
+nothing. `happySoupNotifyAfterScript` treats an unset status as success, because GitLab only sets
+`CI_JOB_STATUS` in `after_script`. See
+[design doc 0070](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0070-notify-canceled-cards.md).
+
 ## Talking to a VCS platform
 
 The VCS clients are defined in `@simplysf/simply-core` and re-exported here unchanged, with one

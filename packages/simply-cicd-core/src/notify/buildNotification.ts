@@ -22,6 +22,7 @@ import { findSubscriberPackageVersionIdInEnvFile } from '../build/packageVersion
 import { VersionTagFormat } from '../build/versionTagFormat.js';
 import { logger } from '../logger.js';
 import { NOT_AVAILABLE, renderIssuesFromCommitLog, type CommitStories } from './getCommitStories.js';
+import { normalizeCiJobStatus } from './jobStatus.js';
 import { renderNotifyTemplate } from './renderTemplate.js';
 import { sendNotification } from './sendNotification.js';
 import type { NotifyTemplateName } from './templates.js';
@@ -162,8 +163,9 @@ export async function getPackageVersionHistory(
 }
 
 /**
- * Posts a failure card for a failed build job, or a package version card for a successful job that
- * created a package version. Any other job result sends nothing.
+ * Posts a failure card for a failed build job, a canceled card for a canceled one, or a package
+ * version card for a successful job that created a package version. Any other job result, or an
+ * unset one, sends nothing. The status is read through {@link normalizeCiJobStatus}.
  */
 export async function sendBuildNotification(options: NotifyBuildOptions): Promise<NotifyBuildResult> {
   const { ciJobStatus } = options;
@@ -180,9 +182,12 @@ export async function sendBuildNotification(options: NotifyBuildOptions): Promis
   };
   let templateName: NotifyTemplateName;
 
-  if (ciJobStatus === 'failed') {
+  const status = normalizeCiJobStatus(ciJobStatus);
+  if (status === 'failed') {
     templateName = 'build-failure-notification';
-  } else if (ciJobStatus === 'success') {
+  } else if (status === 'canceled') {
+    templateName = 'build-canceled-notification';
+  } else if (status === 'success') {
     const subscriberPackageVersionId = await resolveBuiltSubscriberPackageVersionId(options.subscriberPackageVersionId);
     if (!subscriberPackageVersionId) {
       logger.info('No package version was created in this job. Skipping notification.');
