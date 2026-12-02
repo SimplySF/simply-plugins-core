@@ -83,8 +83,8 @@ describe('projectNotification', () => {
       expect(appendToEnvFile).not.toHaveBeenCalled();
     });
 
-    it('does nothing when the job was canceled', async () => {
-      await projectNotifyBeforeScript(baseOptions({ ciJobStage: 'pre-destructive', ciJobStatus: 'canceled' }));
+    it.each(['canceled', 'cancelled'])('does nothing when the job was %s', async (ciJobStatus) => {
+      await projectNotifyBeforeScript(baseOptions({ ciJobStage: 'pre-destructive', ciJobStatus }));
 
       expect(fsPromises.writeFile).not.toHaveBeenCalled();
     });
@@ -206,6 +206,30 @@ describe('projectNotification', () => {
       expect(result.sent).toBe(true);
       expect(sentBody()).toContain('My Project: Failed');
       expect(sentBody()).toContain('Deployment');
+    });
+
+    it.each(['post-destructive', 'deploy-unpackaged'])(
+      'sends a canceled card, without stories, when the %s job was canceled',
+      async (ciJobStage) => {
+        const result = await projectNotifyAfterScript(
+          baseOptions({ ciJobStage, ciJobStatus: 'canceled', ciProjectTitle: 'My Project' }),
+        );
+
+        expect(result.sent).toBe(true);
+        expect(execa).not.toHaveBeenCalled();
+        expect(sentBody()).toContain('My Project: Canceled');
+        expect(sentBody()).toContain(ciJobStage);
+        expect(sentBody()).not.toContain('Stories');
+      },
+    );
+
+    it("sends a failure card for GitHub Actions' failure status", async () => {
+      const result = await projectNotifyAfterScript(
+        baseOptions({ ciJobStage: 'post-destructive', ciJobStatus: 'failure', ciProjectTitle: 'My Project' }),
+      );
+
+      expect(result.sent).toBe(true);
+      expect(sentBody()).toContain('My Project: Failed');
     });
 
     it('does nothing for a status with no notification logic', async () => {

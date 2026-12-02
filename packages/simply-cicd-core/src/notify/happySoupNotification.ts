@@ -27,6 +27,7 @@ function isNotAvailable(result: CommitStories): boolean {
   return result.stories === NOT_AVAILABLE.stories && result.storiesWithUrl === NOT_AVAILABLE.storiesWithUrl;
 }
 import { getRemoteCommitStories } from './getRemoteCommitStories.js';
+import { normalizeCiJobStatus, type CiJobStatus } from './jobStatus.js';
 import { renderNotifyTemplate } from './renderTemplate.js';
 import { sendNotification } from './sendNotification.js';
 import type { NotifyTemplateName } from './templates.js';
@@ -168,10 +169,26 @@ export async function happySoupNotifyBeforeScript(options: NotifyHappySoupOption
   return { sent: true };
 }
 
-/** Posts a stage (or final) success/failure card to Teams, depending on `--notify-on-completion`. */
+/** The stage and final (`notifyOnCompletion`) card for each job result. */
+const AFTER_SCRIPT_TEMPLATES: Record<CiJobStatus, { stage: NotifyTemplateName; final: NotifyTemplateName }> = {
+  success: { stage: 'happy-soup-success-notification', final: 'happy-soup-final-success-notification' },
+  failed: { stage: 'happy-soup-failure-notification', final: 'happy-soup-final-failure-notification' },
+  canceled: { stage: 'happy-soup-canceled-notification', final: 'happy-soup-final-canceled-notification' },
+};
+
+/**
+ * Posts a stage (or, with `notifyOnCompletion`, final) card to Teams for the job's result: success
+ * (with the upgraded packages' stories), failure, or canceled. An unset status counts as success,
+ * since GitLab only sets `CI_JOB_STATUS` in `after_script` and a call from the end of `script`
+ * only runs when the job got that far. A status that is set but not recognized sends nothing.
+ */
 export async function happySoupNotifyAfterScript(options: NotifyHappySoupOptions): Promise<NotifyHappySoupResult> {
   const stage = options.ciJobStage ?? 'N/A';
-  const failed = options.ciJobStatus === 'failed';
+  const status = options.ciJobStatus?.trim() ? normalizeCiJobStatus(options.ciJobStatus) : 'success';
+  if (!status) {
+    logger.info(`No notification logic for job status: ${options.ciJobStatus ?? 'unknown'}`);
+    return { sent: false };
+  }
 
   const templateData: Record<string, unknown> = {
     stage,
@@ -181,17 +198,12 @@ export async function happySoupNotifyAfterScript(options: NotifyHappySoupOptions
     pipelineId: options.ciPipelineId ?? 'N/A',
   };
 
-  if (!failed) {
+  if (status === 'success') {
     templateData.upgradedPackages = await resolveUpgradedPackageStories(options);
   }
 
-  const templateName: NotifyTemplateName = options.notifyOnCompletion
-    ? failed
-      ? 'happy-soup-final-failure-notification'
-      : 'happy-soup-final-success-notification'
-    : failed
-      ? 'happy-soup-failure-notification'
-      : 'happy-soup-success-notification';
+  const templates = AFTER_SCRIPT_TEMPLATES[status];
+  const templateName = options.notifyOnCompletion ? templates.final : templates.stage;
 
   const message = renderNotifyTemplate(templateName, templateData);
 

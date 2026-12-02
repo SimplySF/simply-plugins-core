@@ -162,6 +162,7 @@ it('exports the expected set of runtime values', () => {
     'loadValidatedJsonFile',
     'logger',
     'mergeReleaseMergeRequest',
+    'normalizeCiJobStatus',
     'normalizePackageRetryAttempts',
     'parseBooleanString',
     'parseOriginPipelineUrl',

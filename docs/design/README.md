@@ -109,6 +109,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0067](0067-simply-project-init-core.md)                             | `@simplysf/simply-project-init-core`: creating a new project from a template          | Implemented                                                           |
 | [0068](0068-alm-host-issue-links.md)                                 | ALM issue links built from the provider and host                                      | Implemented                                                           |
 | [0069](0069-installed-package-component-remove.md)                   | Removing components from an installed unlocked package                                | Planned                                                               |
+| [0070](0070-notify-canceled-cards.md)                                | Canceled cards for the notify commands                                                | In progress                                                           |
 
 ## Template
 

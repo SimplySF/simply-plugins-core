@@ -96,6 +96,68 @@ describe('happySoupNotification', () => {
     expect(loadProgress).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { ciJobStatus: 'canceled', notifyOnCompletion: false, header: 'Canceled Stage' },
+    { ciJobStatus: 'cancelled', notifyOnCompletion: false, header: 'Canceled Stage' },
+    { ciJobStatus: 'canceled', notifyOnCompletion: true, header: 'Happy Soup Deployment Canceled' },
+  ])(
+    'happySoupNotifyAfterScript on $ciJobStatus (notifyOnCompletion: $notifyOnCompletion) sends "$header", not a success card',
+    async ({ ciJobStatus, notifyOnCompletion, header }) => {
+      vi.mocked(loadProgress).mockResolvedValue({ upgradedPackages: [upgradedPackage] });
+
+      const result = await happySoupNotifyAfterScript({
+        teamsWebhookUrl: ['http://mock'],
+        notifyOnCompletion,
+        ciJobStage: 'install-packaged',
+        ciJobStatus,
+      });
+
+      expect(result.sent).toBe(true);
+      expect(loadProgress).not.toHaveBeenCalled();
+      expect(bodyOf().content).toContain(header);
+      expect(bodyOf().content).not.toContain('Completed');
+      expect(bodyOf().content).not.toContain('Upgraded Packages');
+    },
+  );
+
+  it("happySoupNotifyAfterScript sends the failure card for GitHub Actions' failure status", async () => {
+    await happySoupNotifyAfterScript({
+      teamsWebhookUrl: ['http://mock'],
+      notifyOnCompletion: false,
+      ciJobStage: 'install-packaged',
+      ciJobStatus: 'failure',
+    });
+
+    expect(loadProgress).not.toHaveBeenCalled();
+    expect(bodyOf().content).toContain('Failed Stage');
+  });
+
+  it('happySoupNotifyAfterScript sends nothing for a status it does not recognize', async () => {
+    const result = await happySoupNotifyAfterScript({
+      teamsWebhookUrl: ['http://mock'],
+      notifyOnCompletion: false,
+      ciJobStage: 'install-packaged',
+      ciJobStatus: 'skipped',
+    });
+
+    expect(result.sent).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(loadProgress).not.toHaveBeenCalled();
+  });
+
+  it('happySoupNotifyAfterScript treats an unset status as success', async () => {
+    vi.mocked(loadProgress).mockResolvedValue({ upgradedPackages: [] });
+
+    await happySoupNotifyAfterScript({
+      teamsWebhookUrl: ['http://mock'],
+      notifyOnCompletion: false,
+      ciJobStage: 'install-packaged',
+    });
+
+    expect(loadProgress).toHaveBeenCalled();
+    expect(bodyOf().content).toContain('Completed Stage');
+  });
+
   it('happySoupNotifyAfterScript on success with no upgraded packages sends a card with no upgraded-packages section', async () => {
     vi.mocked(loadProgress).mockResolvedValue({ upgradedPackages: [] });
 
