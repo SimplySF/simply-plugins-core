@@ -187,6 +187,22 @@ describe('parseInstalledPackageComponentsPage', () => {
     expect(row.removePath).toBeUndefined();
   });
 
+  it.each([
+    ['protocol-relative', '%2F%2Fevil.example%2F0A3'],
+    ['absolute', 'https%3A%2F%2Fevil.example%2F0A3'],
+    ['javascript:', 'javascript%3Aalert(1)%2F%2F%2F0A3'],
+  ])('accepts only an org path as the target, whatever the href scheme: %s target', (_, target) => {
+    for (const scheme of ['javascript:', 'data:text/html,', 'vbscript:', 'JavaScript:']) {
+      const page = PAGE.replace('href="javascript:', `href="${scheme}`).replace(
+        'window.location%3D%27%2F0A3',
+        `window.location%3D%27${target}`,
+      );
+      const [row] = parseInstalledPackageComponentsPage(page);
+
+      expect(row.removable, scheme).toBe(false);
+    }
+  });
+
   it('fails on a page without a components table', () => {
     expect(() =>
       parseInstalledPackageComponentsPage(

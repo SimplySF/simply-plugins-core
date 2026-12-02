@@ -293,18 +293,21 @@ function firstLinkHref(html: string): string | undefined {
 }
 
 /**
- * Where a Remove link's `javascript:` href sends the browser once its `confirm()` is accepted.
+ * Where a Remove link sends the browser once its `confirm()` is accepted.
  *
- * @param href - The decoded `href` attribute, starting with `javascript:`.
+ * The href is a URL-encoded `javascript:` snippet, `if (window.confirm(…)) window.location='…';`.
+ * It is never run or followed: the `window.location` target is read out of it as text, and only a
+ * path on the org's own host carrying `remove_package_member` and `p15` is accepted. So the href's
+ * scheme isn't checked: the target's checks below are what make it safe, whatever the scheme.
+ *
+ * @param href - The `href` attribute, with character references decoded.
  * @returns A path on the org's own host (with its query string), or `undefined` if the href isn't
  * a Remove link.
  */
 function removePathFromHref(href: string): string | undefined {
-  const scheme = 'javascript:';
-  if (!href.toLowerCase().startsWith(scheme)) return undefined;
   let script: string;
   try {
-    script = decodeURIComponent(href.slice(scheme.length));
+    script = decodeURIComponent(href);
   } catch {
     return undefined;
   }
