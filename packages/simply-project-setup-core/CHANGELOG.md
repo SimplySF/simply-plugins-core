@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.12](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-setup-core%400.4.11...%40simplysf%2Fsimply-project-setup-core%400.4.12) (2026-12-02)
+
+### Bug Fixes
+
+- **deps:** bump minimatch from 11.0.9 to 11.0.10 ([#319](https://github.com/SimplySF/simply-plugins-core/issues/319)) ([c5228b0](https://github.com/SimplySF/simply-plugins-core/commit/c5228b003402c4b8ccb7c52447dd1c19f47936c9))
+
 ## [0.4.11](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-setup-core%400.4.10...%40simplysf%2Fsimply-project-setup-core%400.4.11) (2026-12-02)
 
 ### Bug Fixes
