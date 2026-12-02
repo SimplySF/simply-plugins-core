@@ -39,7 +39,7 @@
   "type": "module",
   "dependencies": {
     "glob": "^14.0.7",
-    "minimatch": "^11.0.9"
+    "minimatch": "^11.0.10"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
