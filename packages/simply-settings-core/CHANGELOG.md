@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-settings-core%400.3.14...%40simplysf%2Fsimply-settings-core%400.4.0) (2026-12-02)
+
+### Features
+
+- **simply-package-core:** remove components from an installed unlocked package ([#321](https://github.com/SimplySF/simply-plugins-core/issues/321)) ([e058de9](https://github.com/SimplySF/simply-plugins-core/commit/e058de990b141824f7013eef35113a39b3d90ebc))
+
 ## [0.3.14](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-settings-core%400.3.13...%40simplysf%2Fsimply-settings-core%400.3.14) (2026-12-01)
 
 **Note:** Version bump only for package @simplysf/simply-settings-core

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.15](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.10.14...%40simplysf%2Fsimply-permissions-core%400.10.15) (2026-12-02)
+
+**Note:** Version bump only for package @simplysf/simply-permissions-core
+
 ## [0.10.14](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.10.13...%40simplysf%2Fsimply-permissions-core%400.10.14) (2026-12-01)
 
 **Note:** Version bump only for package @simplysf/simply-permissions-core
