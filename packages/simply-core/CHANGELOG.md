@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.13.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.12.0...%40simplysf%2Fsimply-core%401.13.0) (2026-12-03)
+
+### Features
+
+- **simply-cicd-core:** sync environment branches after a merge into production ([#325](https://github.com/SimplySF/simply-plugins-core/issues/325)) ([584093c](https://github.com/SimplySF/simply-plugins-core/commit/584093c71a17edb85dae0b48bbda434c0bb5b53c))
+
 # [1.12.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.11.0...%40simplysf%2Fsimply-core%401.12.0) (2026-12-02)
 
 ### Features

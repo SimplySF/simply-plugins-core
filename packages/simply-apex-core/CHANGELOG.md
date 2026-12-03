@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.14](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-apex-core%400.4.13...%40simplysf%2Fsimply-apex-core%400.4.14) (2026-12-03)
+
+**Note:** Version bump only for package @simplysf/simply-apex-core
+
 ## [0.4.13](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-apex-core%400.4.12...%40simplysf%2Fsimply-apex-core%400.4.13) (2026-12-02)
 
 **Note:** Version bump only for package @simplysf/simply-apex-core
