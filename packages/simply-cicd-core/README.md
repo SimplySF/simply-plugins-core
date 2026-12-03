@@ -148,10 +148,11 @@ await stageReleaseBranch({ team: 'platform', app: 'core', name: 'PROJ-1058', bas
 ```
 
 Settings come from `config/release.json` (`loadReleaseConfig`): `teams` and `applications` for
-prompts, `productionBranch` (default `environment/production`), and the two template paths. The
-deployment config lands where `determineDeployConfigFile` looks for the branch, so the deploy stages
-find it. Both functions refuse a dirty working tree before changing anything, never force a checkout,
-and check out a branch that's already on the remote instead of recreating it.
+prompts, `productionBranch` (default `environment/production`), the two template paths, and
+`branchSync` (below). The deployment config lands where `determineDeployConfigFile` looks for the
+branch, so the deploy stages find it. Both functions refuse a dirty working tree before changing
+anything, never force a checkout, and check out a branch that's already on the remote instead of
+recreating it.
 
 ### Merging the release after the production close-out
 
@@ -183,6 +184,44 @@ console.log(result.status, result.mergeCommitSha);
 The close-out commit is `[skip ci]`, so the merge request's head never runs a pipeline. On GitLab,
 "Pipelines must succeed" then also needs "Skipped pipelines are considered successful". On GitHub,
 required status checks on the production branch block the merge the same way.
+
+### Syncing environment branches after a merge into production
+
+`syncEnvironmentBranches` merges a pushed branch into the environment branches that
+`branchSync` in `config/release.json` names (see
+[design doc 0072](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0072-happy-soup-branch-sync.md)).
+Run it on every push to the source branch.
+
+```json
+{
+  "branchSync": [{ "source": "environment/production", "targets": ["environment/ldvtest", "environment/uat"] }]
+}
+```
+
+`source` defaults to `productionBranch`. A target can't be its own source or follow two sources,
+and the rules can't form a cycle; `parseReleaseConfig` names the rule that breaks one of these.
+
+For each target, the operation creates `branch-sync/<target>` at the pushed commit, opens a merge
+request from it into the target, waits for the platform, and merges without squashing. The source
+branch is never written to. A target that can't merge keeps its merge request open and is reported
+`Blocked` with the reason and what to do; the next run picks that merge request up again rather than
+opening another. Each target ends `Merged`, `Up to date`, `Would sync` (on a dry run), `Blocked`,
+or `Failed`, and `branchSyncFailed(result)` says whether any is stuck.
+
+```ts
+import { createVcsProvider, loadReleaseConfig, syncEnvironmentBranches } from '@simplysf/simply-cicd-core';
+
+const result = await syncEnvironmentBranches({
+  vcs: {
+    provider: createVcsProvider('gitlab', { token: process.env.PROJECT_ACCESS_TOKEN! }),
+    project: 'group/project',
+  },
+  rules: loadReleaseConfig().config.branchSync,
+  sourceBranch: process.env.CI_COMMIT_REF_NAME!,
+  sourceSha: process.env.CI_COMMIT_SHA!,
+});
+for (const target of result.targets) console.log(target.target, target.status, target.detail ?? '');
+```
 
 ### Environment variables and dotenv keys
 

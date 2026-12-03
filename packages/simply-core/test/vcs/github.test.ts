@@ -184,6 +184,49 @@ describe('GitHubProvider', () => {
     expect(bodyOf(1)).toEqual({ ref: 'refs/heads/new-branch', sha: 'abc123' });
   });
 
+  it('createBranch uses a full SHA as it is, without looking it up', async () => {
+    const sha = 'f'.repeat(40);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ref: 'refs/heads/branch-sync/environment/uat' }));
+
+    await new GitHubProvider({ host, token }).createBranch(project, 'branch-sync/environment/uat', sha);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lastCall(0).url).toBe('https://api.github.com/repos/my-org/downstream/git/refs');
+    expect(bodyOf(0)).toEqual({ ref: 'refs/heads/branch-sync/environment/uat', sha });
+  });
+
+  it('deleteBranch sends DELETE on the ref, keeping the slashes in its name', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse('', { status: 204 }));
+
+    await new GitHubProvider({ host, token }).deleteBranch(project, 'branch-sync/environment/uat');
+
+    expect(lastCall(0).url).toBe(
+      'https://api.github.com/repos/my-org/downstream/git/refs/heads/branch-sync/environment/uat',
+    );
+    expect(lastCall(0).options.method).toBe('DELETE');
+  });
+
+  it('deleteBranch treats a ref that is already gone as done, and rethrows anything else', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse('{"message":"Reference does not exist"}', {
+          ok: false,
+          status: 422,
+          statusText: 'Unprocessable Entity',
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse('Not Found', { ok: false, status: 404, statusText: 'Not Found' }))
+      .mockResolvedValueOnce(
+        jsonResponse('{"message":"Validation Failed"}', { ok: false, status: 422, statusText: 'Unprocessable Entity' }),
+      );
+
+    const provider = new GitHubProvider({ host, token });
+
+    await expect(provider.deleteBranch(project, 'gone')).resolves.toBeUndefined();
+    await expect(provider.deleteBranch(project, 'gone')).resolves.toBeUndefined();
+    await expect(provider.deleteBranch(project, 'other')).rejects.toThrow(/422/);
+  });
+
   it('commitFile looks up the blob SHA and base64-encodes the content', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ sha: 'blob-sha' }))

@@ -87,6 +87,7 @@ export * from './happySoup/mergeReleaseMergeRequest.js';
 export * from './happySoup/releaseConfig.js';
 export * from './happySoup/resolveOriginProject.js';
 export * from './happySoup/stageReleaseBranch.js';
+export * from './happySoup/syncEnvironmentBranches.js';
 
 // notify/
 export * from './notify/almLinks.js';

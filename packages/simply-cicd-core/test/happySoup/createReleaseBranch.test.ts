@@ -175,6 +175,7 @@ describe('createReleaseBranch', () => {
         productionBranch: 'main',
         deploymentStepsTemplate: 'docs/steps.md',
         deploymentConfigsTemplate: 'docs/missing.json',
+        branchSync: [],
       },
       message: 'chore: PROJ-1 release {DATE}',
       mergeRequest: false,

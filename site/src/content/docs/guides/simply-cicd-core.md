@@ -121,6 +121,41 @@ the branch moves. If approvals, required checks, conflicts, or open threads bloc
 with a message naming what to fix. The `[skip ci]` close-out commit never runs a pipeline, so GitLab's
 "Pipelines must succeed" also needs "Skipped pipelines are considered successful".
 
+## Syncing environment branches after production
+
+Once something lands on production, `syncEnvironmentBranches` merges it into the environment
+branches that `branchSync` in `config/release.json` lists. Each target gets its own
+`branch-sync/<target>` branch at the pushed commit, and a merge request from it, so production itself
+is never written to.
+
+```ts
+import {
+  branchSyncFailed,
+  createVcsProvider,
+  loadReleaseConfig,
+  syncEnvironmentBranches,
+} from '@simplysf/simply-cicd-core';
+
+const result = await syncEnvironmentBranches({
+  vcs: {
+    provider: createVcsProvider('gitlab', { token: process.env.PROJECT_ACCESS_TOKEN! }),
+    project: 'group/project',
+  },
+  rules: loadReleaseConfig().config.branchSync,
+  sourceBranch: 'environment/production',
+  sourceSha: process.env.CI_COMMIT_SHA!,
+});
+for (const target of result.targets) {
+  console.log(target.target, target.status); // 'Merged', 'Up to date', 'Would sync', 'Blocked', or 'Failed'
+}
+process.exitCode = branchSyncFailed(result) ? 1 : 0;
+```
+
+A target that can't merge, because of a conflict, missing approvals, or checks that haven't passed,
+keeps its merge request open and reads `Blocked`, with what to do in `detail`. The other targets still
+run, and the next run picks the open merge request up again. Sync merges are never squashed, so the
+next sync doesn't offer the same changes again.
+
 ## Running a pipeline stage without the CLI
 
 Every `sf simply cicd` stage is a function here that takes the camelCase equivalent of the command's

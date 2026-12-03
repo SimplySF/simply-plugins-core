@@ -444,6 +444,17 @@ export class GitLabProvider implements VcsProvider {
     return { mergeCommitSha: raw.merge_commit_sha ?? raw.squash_commit_sha ?? undefined, raw };
   }
 
+  public async deleteBranch(project: VcsProjectRef, branchName: string): Promise<void> {
+    try {
+      await this.client.deleteBranch(projectRef(project), branchName);
+    } catch (error) {
+      if (isStatus(error, 404)) {
+        return;
+      }
+      throw error;
+    }
+  }
+
   public async getProjectVariables(project: VcsProjectRef): Promise<VcsProjectVariable[]> {
     try {
       const result = await this.client.listVariables(projectRef(project), EVERYTHING);

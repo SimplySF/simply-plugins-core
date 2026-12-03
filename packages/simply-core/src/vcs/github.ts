@@ -167,6 +167,9 @@ function repoPath(project: VcsProjectRef): string {
   return `/repos/${owner}/${repo}`;
 }
 
+/** A full commit SHA, which `createBranch` uses without looking it up. */
+const FULL_SHA = /^[0-9a-f]{40}$/i;
+
 /** Encodes a file path for the contents API, preserving its directory separators. */
 function encodeFilePath(filePath: string): string {
   return filePath.split('/').map(encodeURIComponent).join('/');
@@ -280,14 +283,16 @@ export class GitHubProvider implements VcsProvider {
   }
 
   public async createBranch(project: VcsProjectRef, branchName: string, ref: string): Promise<VcsBranch> {
-    // GitHub creates refs by SHA, so the source branch has to be resolved first.
-    const sourceRef = (await this.getJson(
-      `${repoPath(project)}/git/ref/heads/${encodeURIComponent(ref)}`,
-    )) as GitHubRefResponse;
+    // GitHub creates refs by SHA, so a source branch has to be resolved first. A full SHA is
+    // used as it is.
+    const sha = FULL_SHA.test(ref)
+      ? ref
+      : ((await this.getJson(`${repoPath(project)}/git/ref/heads/${encodeURIComponent(ref)}`)) as GitHubRefResponse)
+          .object.sha;
 
     const response = await this.request(`${repoPath(project)}/git/refs`, {
       method: 'POST',
-      body: { ref: `refs/heads/${branchName}`, sha: sourceRef.object.sha },
+      body: { ref: `refs/heads/${branchName}`, sha },
     });
     const raw: unknown = await response.json();
     return { name: branchName, raw };
@@ -463,6 +468,21 @@ export class GitHubProvider implements VcsProvider {
       throw new Error(`GitHub API error: ${raw.message ?? 'the pull request was not merged'}`);
     }
     return { mergeCommitSha: raw.sha, raw };
+  }
+
+  public async deleteBranch(project: VcsProjectRef, branchName: string): Promise<void> {
+    try {
+      await this.request(`${repoPath(project)}/git/refs/heads/${encodeFilePath(branchName)}`, { method: 'DELETE' });
+    } catch (error) {
+      // GitHub answers a ref that's already gone with 422 "Reference does not exist", or with 404.
+      const message = error instanceof Error ? error.message : String(error);
+      const alreadyGone =
+        /GitHub API error: 404\b/.test(message) || /GitHub API error: 422\b.*Reference does not exist/s.test(message);
+      if (alreadyGone) {
+        return;
+      }
+      throw error;
+    }
   }
 
   public async getProjectVariables(project: VcsProjectRef): Promise<VcsProjectVariable[]> {
