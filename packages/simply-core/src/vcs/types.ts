@@ -225,7 +225,10 @@ export interface VcsProvider {
   /** Returns whether a branch exists in a project. */
   branchExists(project: VcsProjectRef, branchName: string): Promise<boolean>;
 
-  /** Creates a branch from a reference point (usually the project's default branch). */
+  /**
+   * Creates a branch from a reference point (usually the project's default branch): a branch name,
+   * or a full 40-character commit SHA.
+   */
   createBranch(project: VcsProjectRef, branchName: string, ref: string): Promise<VcsBranch>;
 
   /** Commits new content for a single file to a branch. */
@@ -316,6 +319,11 @@ export interface VcsProvider {
     mergeRequest: VcsMergeRequest,
     options?: VcsMergeOptions,
   ): Promise<VcsMergeResult>;
+
+  // Branch sync. See docs/design/0072-happy-soup-branch-sync.md.
+
+  /** Deletes a branch. Resolves without error when the branch doesn't exist. */
+  deleteBranch?(project: VcsProjectRef, branchName: string): Promise<void>;
 }
 
 /** Constructs a provider for one instance of a platform. */

@@ -16,6 +16,7 @@
 
 import type { VcsMergeability, VcsMergeRequest, VcsProvider } from '../vcs/index.js';
 import type { HappySoupReleaseVcs } from './createReleaseBranch.js';
+import { changeRequestLabel, DEFAULT_MERGE_WAIT_MINUTES, waitForMergeability } from './mergeability.js';
 
 // See docs/design/0065-happy-soup-merge-release.md.
 
@@ -31,9 +32,7 @@ export const CLOSE_OUT_COMMIT_MESSAGES = {
 const CLOSE_OUT_SUBJECTS: ReadonlySet<string> = new Set(Object.values(CLOSE_OUT_COMMIT_MESSAGES));
 
 /** The default for {@link MergeReleaseMergeRequestOptions.waitMinutes}. */
-export const DEFAULT_MERGE_WAIT_MINUTES = 10;
-
-const DEFAULT_POLL_INTERVAL_MS = 10_000;
+export { DEFAULT_MERGE_WAIT_MINUTES } from './mergeability.js';
 
 export type MergeReleaseMergeRequestStatus = 'Merged' | 'Would merge' | 'Already merged';
 
@@ -94,8 +93,7 @@ function assertMergingProvider(provider: VcsProvider): asserts provider is Mergi
   }
 }
 
-const label = (provider: VcsProvider, mergeRequest: Pick<VcsMergeRequest, 'iid' | 'webUrl'>): string =>
-  `${provider.terminology.changeRequestShort} ${provider.kind === 'github' ? '#' : '!'}${mergeRequest.iid}${mergeRequest.webUrl ? ` (${mergeRequest.webUrl})` : ''}`;
+const label = changeRequestLabel;
 
 const subject = (message: string): string => message.split(/\r?\n/, 1)[0].trim();
 
@@ -198,37 +196,23 @@ function blockedMessage(
   }
 }
 
-/** Polls until the platform has decided, or the wait runs out. */
-async function waitForMergeability(
+/** Polls until the platform has decided, or fails when the wait runs out. */
+async function waitUntilDecided(
   provider: MergingProvider,
   options: MergeReleaseMergeRequestOptions,
   mergeRequest: VcsMergeRequest,
   justMarkedReady: boolean,
 ): Promise<VcsMergeability> {
-  const sleep = options.sleep ?? ((ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)));
-  const now = options.now ?? Date.now;
-  const waitMinutes = options.waitMinutes ?? DEFAULT_MERGE_WAIT_MINUTES;
-  const interval = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const deadline = now() + waitMinutes * 60_000;
-
-  for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- polling is inherently sequential
-    const mergeability = await provider.getMergeability(options.vcs.project, mergeRequest);
-    // Right after it's marked ready, the platform can still report the draft it just cleared.
-    const settling =
-      mergeability.state === 'checking' ||
-      (justMarkedReady && mergeability.state === 'blocked' && mergeability.reason === 'draft');
-    if (!settling) {
-      return mergeability;
-    }
-    if (now() + interval > deadline) {
-      throw new Error(
-        `${provider.kind} was still working out whether ${label(provider, mergeRequest)} can merge after ${waitMinutes} minute(s) (last status "${mergeability.detail}"). Retry the job, or raise --wait.`,
-      );
-    }
-    // eslint-disable-next-line no-await-in-loop
-    await sleep(interval);
+  const { mergeability, timedOut } = await waitForMergeability(provider, options.vcs.project, mergeRequest, {
+    ...options,
+    justMarkedReady,
+  });
+  if (timedOut) {
+    throw new Error(
+      `${provider.kind} was still working out whether ${label(provider, mergeRequest)} can merge after ${options.waitMinutes ?? DEFAULT_MERGE_WAIT_MINUTES} minute(s) (last status "${mergeability.detail}"). Retry the job, or raise --wait.`,
+    );
   }
+  return mergeability;
 }
 
 /**
@@ -289,7 +273,7 @@ export async function mergeReleaseMergeRequest(
     mergeRequest = await provider.markMergeRequestReady(options.vcs.project, mergeRequest);
   }
 
-  const mergeability = await waitForMergeability(provider, options, mergeRequest, wasDraft);
+  const mergeability = await waitUntilDecided(provider, options, mergeRequest, wasDraft);
   if (mergeability.state === 'blocked') {
     throw new Error(blockedMessage(provider, mergeRequest, mergeability, options));
   }

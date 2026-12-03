@@ -192,6 +192,24 @@ describe('GitLabProvider projects, files, and branches', () => {
     await expect(provider().branchExists('123', 'forbidden')).rejects.toMatchObject({ status: 400 });
   });
 
+  it('deleteBranch sends DELETE on the encoded branch, and treats a 404 as done', async () => {
+    server.route(`${API}/projects/123/repository/branches/branch-sync%2Fenvironment%2Fuat`, (_req, res) => {
+      res.writeHead(204);
+      res.end();
+    });
+    server.route(`${API}/projects/123/repository/branches/gone`, (_req, res) =>
+      respondJson(res, 404, { message: '404 Branch Not Found' }),
+    );
+    server.route(`${API}/projects/123/repository/branches/protected`, (_req, res) =>
+      respondJson(res, 403, { message: '403 Forbidden' }),
+    );
+
+    await expect(provider().deleteBranch('123', 'branch-sync/environment/uat')).resolves.toBeUndefined();
+    expect(server.requests[0]?.method).toBe('DELETE');
+    await expect(provider().deleteBranch('123', 'gone')).resolves.toBeUndefined();
+    await expect(provider().deleteBranch('123', 'protected')).rejects.toMatchObject({ status: 403 });
+  });
+
   it('commits a file once, and does not resend it after a 502', async () => {
     let calls = 0;
     server.route(`${API}/projects/123/repository/commits`, (_req, res) => {

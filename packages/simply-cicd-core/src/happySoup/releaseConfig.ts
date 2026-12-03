@@ -41,6 +41,15 @@ export type ReleaseTeam = {
   applications: ReleaseApplication[];
 };
 
+/**
+ * One `branchSync` rule: pushes to `source` are merged into each of `targets`, in order. See
+ * docs/design/0072-happy-soup-branch-sync.md.
+ */
+export type BranchSyncRule = {
+  source: string;
+  targets: string[];
+};
+
 /** `config/release.json`, with defaults applied and every accepted shape normalized. */
 export type HappySoupReleaseConfig = {
   teams: ReleaseTeam[];
@@ -49,6 +58,8 @@ export type HappySoupReleaseConfig = {
   productionBranch: string;
   deploymentStepsTemplate: string;
   deploymentConfigsTemplate: string;
+  /** Each rule's `source` defaults to `productionBranch`. */
+  branchSync: BranchSyncRule[];
 };
 
 const applicationObjectSchema = z.looseObject({
@@ -117,7 +128,74 @@ const releaseConfigSchema = z.looseObject({
   productionBranch: z.string().min(1).optional(),
   deploymentStepsTemplate: z.string().min(1).optional(),
   deploymentConfigsTemplate: z.string().min(1).optional(),
+  branchSync: z
+    .array(
+      z.looseObject({
+        source: z.string().min(1).optional(),
+        targets: z.array(z.string().min(1)).min(1),
+      }),
+    )
+    .optional(),
 });
+
+/**
+ * Checks the rules against each other: no target is its own source, no target appears in two
+ * rules (each target has one sync branch), and no rules form a cycle (each sync would trigger the
+ * other).
+ *
+ * @returns One message per problem, empty when the rules are sound.
+ */
+function branchSyncProblems(rules: BranchSyncRule[]): string[] {
+  const problems: string[] = [];
+  const ruleOf = new Map<string, number>();
+  rules.forEach((rule, index) => {
+    for (const target of rule.targets) {
+      if (target === rule.source) {
+        problems.push(`branchSync.${index}.targets: ${target} is the rule's own source.`);
+        continue;
+      }
+      const earlier = ruleOf.get(target);
+      if (earlier === undefined) {
+        ruleOf.set(target, index);
+      } else {
+        problems.push(
+          `branchSync.${index}.targets: ${target} is already a target of branchSync.${earlier}; each branch can follow only one source.`,
+        );
+      }
+    }
+  });
+
+  // Each target has one source, so walking up from any branch either ends or comes back round.
+  const sourceOf = new Map<string, string>();
+  for (const rule of rules) {
+    for (const target of rule.targets) {
+      if (target !== rule.source && !sourceOf.has(target)) {
+        sourceOf.set(target, rule.source);
+      }
+    }
+  }
+  const reported = new Set<string>();
+  for (const start of sourceOf.keys()) {
+    // From a target up through its sources.
+    const chain = [start];
+    let current = sourceOf.get(start);
+    while (current !== undefined && !chain.includes(current)) {
+      chain.push(current);
+      current = sourceOf.get(current);
+    }
+    if (current === start) {
+      const key = [...chain].sort().join(',');
+      if (!reported.has(key)) {
+        reported.add(key);
+        // Read in the direction the syncs run, back to where it started.
+        const cycle = [...chain].reverse();
+        cycle.push(cycle[0]);
+        problems.push(`branchSync: ${cycle.join(' → ')} is a cycle; each sync would trigger the next.`);
+      }
+    }
+  }
+  return problems;
+}
 
 function toApplication(entry: { name: string; label?: string; description?: string }): ReleaseApplication {
   return {
@@ -176,12 +254,22 @@ export function parseReleaseConfig(raw: unknown, source = 'release configuration
     throw new Error(`${source} is invalid:\n${issues}`);
   }
   const config = parsed.data;
+  const productionBranch = config.productionBranch ?? DEFAULT_PRODUCTION_BRANCH;
+  const branchSync = (config.branchSync ?? []).map((rule) => ({
+    source: rule.source ?? productionBranch,
+    targets: rule.targets,
+  }));
+  const problems = branchSyncProblems(branchSync);
+  if (problems.length > 0) {
+    throw new Error(`${source} is invalid:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+  }
   return {
     teams: config.teams ?? [],
     applications: config.applications ?? [],
-    productionBranch: config.productionBranch ?? DEFAULT_PRODUCTION_BRANCH,
+    productionBranch,
     deploymentStepsTemplate: config.deploymentStepsTemplate ?? DEFAULT_DEPLOYMENT_STEPS_TEMPLATE,
     deploymentConfigsTemplate: config.deploymentConfigsTemplate ?? DEFAULT_DEPLOYMENT_CONFIGS_TEMPLATE,
+    branchSync,
   };
 }
 

@@ -247,8 +247,8 @@ importers:
         specifier: ^3.2.6
         version: 3.2.6
       '@simplysf/simply-gitlab-core':
-        specifier: ^0.13.0
-        version: 0.13.0
+        specifier: ^0.15.0
+        version: 0.15.0
       csv-parse:
         specifier: ^7.0.2
         version: 7.0.2
@@ -2590,12 +2590,12 @@ packages:
     resolution: {integrity: sha512-fCTuZK4QBa+39Oz9l4OGfJfz+GpwCp3AqO7Zch3to99xHPgstVsRFpeQ8LNd2o1Gv8raL2mCFwiaHh7bFSp5DQ==}
     engines: {node: '>=22'}
 
-  '@simplysf/simply-gitlab-core@0.13.0':
-    resolution: {integrity: sha512-u7Htnduo1SL47MQl2BDHT7ovrFSIaJH6Ca8NH1aZtx8D8205WGbuTWT5bzmMSgH/TOnjiBenZ78kVvN2w16lzQ==}
-    engines: {node: '>=22.0.0'}
-
   '@simplysf/simply-gitlab-core@0.14.0':
     resolution: {integrity: sha512-/WIy9BmO38CJ+GDmFJUSOp4YY1XvJhG0PySfAs1RlaFHbdtWLCiq0p6NwEDhJG0ZTmIToo75o3q8cib24p+9bw==}
+    engines: {node: '>=22.0.0'}
+
+  '@simplysf/simply-gitlab-core@0.15.0':
+    resolution: {integrity: sha512-2/zSfZBVpShm5Q2wxZLpXjEd58LhQlZPxFPa+Qg09vBnSel6LHdvsTW8YvAZ9x1SFIiOkoHfp2SSrrtA0zRBIg==}
     engines: {node: '>=22.0.0'}
 
   '@sindresorhus/base62@1.0.0':
@@ -9751,9 +9751,9 @@ snapshots:
 
   '@simple-libs/stream-utils@2.0.0': {}
 
-  '@simplysf/simply-gitlab-core@0.13.0': {}
-
   '@simplysf/simply-gitlab-core@0.14.0': {}
+
+  '@simplysf/simply-gitlab-core@0.15.0': {}
 
   '@sindresorhus/base62@1.0.0': {}
 

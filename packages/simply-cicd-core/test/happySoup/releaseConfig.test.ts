@@ -51,7 +51,60 @@ describe('parseReleaseConfig', () => {
       productionBranch: 'environment/production',
       deploymentStepsTemplate: 'xdocs/deployment-steps-template.md',
       deploymentConfigsTemplate: 'xdocs/deployment-configs-template.json',
+      branchSync: [],
     });
+  });
+
+  it("defaults a branchSync rule's source to the production branch", () => {
+    const config = parseReleaseConfig({
+      productionBranch: 'environment/prod',
+      branchSync: [
+        { targets: ['environment/ldvtest', 'environment/uat'] },
+        { source: 'environment/uat', targets: ['environment/training'] },
+      ],
+    });
+
+    expect(config.branchSync).toEqual([
+      { source: 'environment/prod', targets: ['environment/ldvtest', 'environment/uat'] },
+      { source: 'environment/uat', targets: ['environment/training'] },
+    ]);
+  });
+
+  it('refuses a branchSync target that is its own source', () => {
+    expect(() =>
+      parseReleaseConfig({ branchSync: [{ targets: ['environment/production'] }] }, 'config/release.json'),
+    ).toThrow(
+      /config\/release\.json is invalid:\n {2}- branchSync\.0\.targets: environment\/production is the rule's own source/,
+    );
+  });
+
+  it('refuses a branch that is a target of two rules', () => {
+    expect(() =>
+      parseReleaseConfig({
+        branchSync: [{ targets: ['environment/uat'] }, { source: 'environment/ldvtest', targets: ['environment/uat'] }],
+      }),
+    ).toThrow(/branchSync\.1\.targets: environment\/uat is already a target of branchSync\.0/);
+  });
+
+  it('refuses rules that form a cycle, naming it once', () => {
+    let message = '';
+    try {
+      parseReleaseConfig({
+        branchSync: [
+          { source: 'a', targets: ['b'] },
+          { source: 'b', targets: ['a'] },
+        ],
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    expect(message).toMatch(/branchSync: (a → b → a|b → a → b) is a cycle/);
+    expect(message.match(/is a cycle/g)).toHaveLength(1);
+  });
+
+  it('refuses a branchSync rule without targets', () => {
+    expect(() => parseReleaseConfig({ branchSync: [{ targets: [] }] })).toThrow(/branchSync\.0\.targets/);
   });
 
   it('accepts teams and applications as arrays of names or objects', () => {

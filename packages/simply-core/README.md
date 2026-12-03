@@ -215,6 +215,11 @@ Both built-in providers implement these members:
 - `mergeMergeRequest(project, mergeRequest, { sha, squash, removeSourceBranch })` merges. Pass `sha`
   so the platform refuses the merge if the branch has moved.
 
+`deleteBranch(project, branchName)` is optional as well (see
+[design doc 0072](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0072-happy-soup-branch-sync.md)).
+It resolves without error when the branch is already gone. `createBranch`'s `ref` can be a branch
+name or a full 40-character commit SHA on both platforms.
+
 ```ts
 import { createVcsProvider, loadSfDevRc, resolveVcsSettings } from '@simplysf/simply-core';
 

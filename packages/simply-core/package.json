@@ -32,7 +32,7 @@
     "@jsforce/jsforce-node": "^3.13.1",
     "@salesforce/core": "^8.30.0",
     "@salesforce/kit": "^3.2.6",
-    "@simplysf/simply-gitlab-core": "^0.13.0",
+    "@simplysf/simply-gitlab-core": "^0.15.0",
     "csv-parse": "^7.0.2",
     "csv-stringify": "^6.9.0",
     "fast-xml-parser": "^5.12.1",
