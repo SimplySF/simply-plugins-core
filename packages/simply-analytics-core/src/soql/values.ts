@@ -23,12 +23,13 @@ const NUMERIC_TYPES = new Set(['int', 'double', 'currency', 'percent', 'long']);
 const DATE_LITERAL = /^[A-Z][A-Z_]*(?::\d+)?$/;
 
 /** Escapes a SOQL string literal's contents. */
-export const escapeString = (value: string): string => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+export const escapeString = (value: string): string => value.replace(/[\\']/g, (char) => `\\${char}`);
 
 const quote = (value: string): string => `'${escapeString(value)}'`;
 
-// Inside LIKE, % and _ are wildcards and must be escaped to match themselves.
-const escapeLike = (value: string): string => escapeString(value).replace(/%/g, '\\%').replace(/_/g, '\\_');
+// Inside LIKE, % and _ are wildcards and must be escaped to match themselves. One pass over every
+// special character, so no escape is ever escaped again.
+const escapeLike = (value: string): string => value.replace(/[\\'%_]/g, (char) => `\\${char}`);
 
 /** Converts a date as reports store it (`M/D/YYYY`, or already `YYYY-MM-DD`) to `YYYY-MM-DD`. */
 export function isoDate(value: string): string | undefined {

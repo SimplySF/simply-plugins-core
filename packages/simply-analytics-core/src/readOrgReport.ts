@@ -16,14 +16,13 @@
 
 import { SfError, type Connection } from '@salesforce/core';
 import { reportFromMetadata } from './parse.js';
+import { escapeString } from './soql/values.js';
 import type { ReportDefinition } from './model.js';
 
 const REPORT_ID = /^00O[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/;
 
 /** Whether `value` looks like a report ID (`00O`, 15 or 18 characters). */
 export const isReportId = (value: string): boolean => REPORT_ID.test(value);
-
-const escapeSoql = (value: string): string => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 function notFound(what: string, hint?: string): SfError {
   return new SfError(`Report ${what} wasn't found.`, 'ReportNotFound', hint ? [hint] : undefined);
@@ -36,7 +35,7 @@ const PERSONAL_FOLDER_HINT =
 async function fullNameForId(connection: Connection, id: string): Promise<string> {
   const report = (
     await connection.query<{ DeveloperName: string; OwnerId: string }>(
-      `SELECT DeveloperName, OwnerId FROM Report WHERE Id = '${escapeSoql(id)}'`,
+      `SELECT DeveloperName, OwnerId FROM Report WHERE Id = '${escapeString(id)}'`,
     )
   ).records[0];
   if (!report) throw notFound(id);
@@ -47,7 +46,7 @@ async function fullNameForId(connection: Connection, id: string): Promise<string
   if (owner.startsWith('00D')) return `unfiled$public/${report.DeveloperName}`;
   const folder = (
     await connection.query<{ DeveloperName: string | null }>(
-      `SELECT DeveloperName FROM Folder WHERE Id = '${escapeSoql(owner)}'`,
+      `SELECT DeveloperName FROM Folder WHERE Id = '${escapeString(owner)}'`,
     )
   ).records[0];
   if (!folder?.DeveloperName) throw notFound(id, PERSONAL_FOLDER_HINT);

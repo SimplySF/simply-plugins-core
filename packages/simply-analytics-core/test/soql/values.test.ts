@@ -74,6 +74,8 @@ describe('filterCondition', () => {
   it('escapes text, and LIKE wildcards inside LIKE', () => {
     expect(condition('Name', 'string', 'equals', "O'Brien\\")).toBe("Name = 'O\\'Brien\\\\'");
     expect(condition('Name', 'string', 'contains', '50%_off')).toBe("Name LIKE '%50\\%\\_off%'");
+    // A backslash before a wildcard: both are escaped once each, so the wildcard stays literal.
+    expect(condition('Name', 'string', 'contains', "a\\%b'")).toBe("Name LIKE '%a\\\\\\%b\\'%'");
     expect(condition('Name', 'string', 'startsWith', 'A,B')).toBe("(Name LIKE 'A%' OR Name LIKE 'B%')");
     expect(condition('Name', 'string', 'notContain', 'x,y')).toBe("((NOT Name LIKE '%x%') AND (NOT Name LIKE '%y%'))");
   });

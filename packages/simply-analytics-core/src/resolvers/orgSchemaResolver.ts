@@ -16,10 +16,9 @@
 
 import type { Connection } from '@salesforce/core';
 import { reportTypeFromMetadata } from '../parse.js';
+import { escapeString } from '../soql/values.js';
 import type { ReportTypeDefinition } from '../model.js';
 import type { ObjectInfo, RunningUser, SchemaResolver } from '../schema.js';
-
-const escapeSoql = (value: string): string => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 /**
  * A resolver backed by an org: `describeSObject` for objects, `readMetadata('ReportType', …)` for
@@ -77,7 +76,7 @@ export function orgSchemaResolver(connection: Connection): SchemaResolver {
         const username = connection.getUsername();
         if (!username) return undefined;
         const result = await connection.query<{ Id: string }>(
-          `SELECT Id FROM User WHERE Username = '${escapeSoql(username)}' LIMIT 1`,
+          `SELECT Id FROM User WHERE Username = '${escapeString(username)}' LIMIT 1`,
         );
         const id = result.records[0]?.Id;
         return id ? { id, username } : undefined;
