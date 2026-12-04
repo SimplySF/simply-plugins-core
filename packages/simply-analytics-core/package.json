@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-analytics-core",
   "description": "Salesforce report conversion (a report, from source or an org, into the equivalent SOQL query) — the library layer behind @simplysf/simply-analytics, published separately for direct use without the CLI framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
