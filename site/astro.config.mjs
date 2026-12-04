@@ -25,6 +25,7 @@ const [simplyCicdCore, simplyCicdCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplySettingsCore, simplySettingsCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyFlowCore, simplyFlowCoreSidebar] = createStarlightTypeDocPlugin();
 const [simplyProjectCore, simplyProjectCoreSidebar] = createStarlightTypeDocPlugin();
+const [simplyAnalyticsCore, simplyAnalyticsCoreSidebar] = createStarlightTypeDocPlugin();
 
 function typeDocOptions(pkg) {
   return {
@@ -84,6 +85,7 @@ export default defineConfig({
         simplySettingsCore(typeDocOptions('simply-settings-core')),
         simplyFlowCore(typeDocOptions('simply-flow-core')),
         simplyProjectCore(typeDocOptions('simply-project-core')),
+        simplyAnalyticsCore(typeDocOptions('simply-analytics-core')),
       ],
       sidebar: [
         { label: 'Get Started', slug: 'getting-started' },
@@ -107,6 +109,7 @@ export default defineConfig({
             { label: 'simply-settings-core', slug: 'guides/simply-settings-core' },
             { label: 'simply-flow-core', slug: 'guides/simply-flow-core' },
             { label: 'simply-project-core', slug: 'guides/simply-project-core' },
+            { label: 'simply-analytics-core', slug: 'guides/simply-analytics-core' },
           ],
         },
         {
@@ -129,6 +132,7 @@ export default defineConfig({
             simplySettingsCoreSidebar,
             simplyFlowCoreSidebar,
             simplyProjectCoreSidebar,
+            simplyAnalyticsCoreSidebar,
           ],
         },
       ],

@@ -27,12 +27,13 @@ This repository is a monorepo. Fourteen packages are published independently to 
 | [`@simplysf/simply-settings-core`](packages/simply-settings-core)           | State and Country/Territory picklist automation: create states through Setup and activate them via AddressSettings                                                                                     |
 | [`@simplysf/simply-flow-core`](packages/simply-flow-core)                   | Flow deactivation/deletion and obsolete Flow version pruning                                                                                                                                           |
 | [`@simplysf/simply-project-core`](packages/simply-project-core)             | Release-branch roll-forward: merges each release branch into the next with a real merge commit, keeping the target's `sfdx-project.json` package identity                                              |
+| [`@simplysf/simply-analytics-core`](packages/simply-analytics-core)         | Report-to-SOQL conversion: turns a report, from source or an org, into the query for the same records                                                                                                  |
 
-See each package's README for its full API reference and usage examples, or browse the [documentation site](https://simplysf.github.io/simply-plugins-core/) for API docs and code snippets across all fifteen.
+See each package's README for its full API reference and usage examples, or browse the [documentation site](https://simplysf.github.io/simply-plugins-core/) for API docs and code snippets across all eighteen.
 
 ## Installation
 
-Install whichever package(s) you need — they're independent, so there's no need to install all fifteen:
+Install whichever package(s) you need — they're independent, so there's no need to install all eighteen:
 
 ```sh
 npm install @simplysf/simply-core
@@ -52,6 +53,7 @@ npm install @simplysf/simply-cicd-core
 npm install @simplysf/simply-settings-core
 npm install @simplysf/simply-flow-core
 npm install @simplysf/simply-project-core
+npm install @simplysf/simply-analytics-core
 ```
 
 ## Contributing

@@ -33,6 +33,7 @@ npm install @simplysf/simply-cicd-core
 npm install @simplysf/simply-settings-core
 npm install @simplysf/simply-flow-core
 npm install @simplysf/simply-project-core
+npm install @simplysf/simply-analytics-core
 ```
 
 | Package                     | What it's for                                                                                                                                                                                          |
@@ -54,6 +55,7 @@ npm install @simplysf/simply-project-core
 | `simply-settings-core`      | State and Country/Territory picklist automation: create states through Setup and activate them via AddressSettings                                                                                     |
 | `simply-flow-core`          | Flow deactivation/deletion and obsolete Flow version pruning                                                                                                                                           |
 | `simply-project-core`       | Release-branch roll-forward: merges each release branch into the next with a real merge commit, keeping the target's `sfdx-project.json` package identity                                              |
+| `simply-analytics-core`     | Report-to-SOQL conversion: turns a report, from source or an org, into the query for the same records                                                                                                  |
 
 ## Next steps
 
@@ -76,3 +78,4 @@ TypeScript source:
 - [simply-settings-core guide](/guides/simply-settings-core/) · [API](/api/simply-settings-core/readme/)
 - [simply-flow-core guide](/guides/simply-flow-core/) · [API](/api/simply-flow-core/readme/)
 - [simply-project-core guide](/guides/simply-project-core/) · [API](/api/simply-project-core/readme/)
+- [simply-analytics-core guide](/guides/simply-analytics-core/) · [API](/api/simply-analytics-core/readme/)
