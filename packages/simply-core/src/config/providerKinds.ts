@@ -15,9 +15,9 @@
  */
 
 /**
- * The source-control-hosting platforms the SimplySF tooling knows how to talk to. The provider
- * implementations and their registry live in `@simplysf/simply-cicd-core`; only the names live here,
- * so a config file can be validated without depending on those implementations.
+ * The source-control-hosting platforms the SimplySF tooling knows how to talk to. The names live in
+ * this module, apart from the provider implementations and their registry (`../vcs/`), so a config
+ * file can be validated without loading those implementations.
  */
 export const VCS_PROVIDER_KINDS = ['gitlab', 'github'] as const;
 
@@ -26,7 +26,7 @@ export type VcsProviderKind = (typeof VCS_PROVIDER_KINDS)[number];
 
 /**
  * The application-lifecycle-management tools (issue trackers) the SimplySF tooling knows how to
- * reference. Implementations live in `@simplysf/simply-cicd-core`, as with {@link VCS_PROVIDER_KINDS}.
+ * reference. The ALM implementations live in `@simplysf/simply-cicd-core`.
  */
 export const ALM_PROVIDER_KINDS = ['jira', 'gitlab-issues'] as const;
 

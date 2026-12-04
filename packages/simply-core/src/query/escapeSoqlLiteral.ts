@@ -14,7 +14,16 @@
  * limitations under the License.
  */
 
-/** Escape a value for use inside a single-quoted SOQL string literal. */
+/**
+ * Escape a value for use inside a single-quoted SOQL string literal: backslashes and single quotes.
+ *
+ * The caller still writes the surrounding quotes. The `LIKE` wildcards `%` and `_` are left alone,
+ * so for a literal `LIKE` match, escape them afterwards:
+ * `escapeSoqlLiteral(term).replaceAll('%', '\\%').replaceAll('_', '\\_')`.
+ *
+ * @param value - The raw value.
+ * @returns The value, safe to place between single quotes in a SOQL statement.
+ */
 export function escapeSoqlLiteral(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
 }
