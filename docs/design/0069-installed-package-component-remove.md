@@ -82,6 +82,7 @@ removeInstalledPackageComponents(options: {
   components: string[];         // see "Component selection"
   session?: SetupPageClient;
   dryRun?: boolean;
+  concurrency?: number;         // Remove requests in flight at once; default 5
   onProgress?: (result: RemoveComponentResult, index: number, total: number) => void;
 }): Promise<{ package: InstalledPackageInfo; results: RemoveComponentResult[] }>;
 
@@ -149,15 +150,30 @@ its prompt and output without a second query.
 
 ### Removal
 
-The components are removed sequentially. The components page
-(`?pkgComp=show&isdtp=p1&rowsperlist=5000`) is loaded once, and then for each component:
+The components page (`?pkgComp=show&isdtp=p1&rowsperlist=5000`) is loaded once, and then:
 
-1. Find the row whose `p15` matches on the latest copy of the page. If it isn't there, report
+1. For each component, find the row whose `p15` matches. If it isn't there, report
    `not-in-package`.
-2. GET that row's Remove URL, with its own token.
-3. Load the page again. The row must be gone: `removed`. If it isn't: `failed`, with the page's
-   error message when it shows one, and the run continues with the next component. This copy of
-   the page also holds the next component's fresh token, so N removals cost N + 1 page loads.
+2. GET every remaining row's Remove URL, each with its own token from that one page load, at most
+   `concurrency` (default 5) at a time.
+3. Load the page again. Each removed row must be gone: `removed`. A row that is still listed is
+   tried once more on its own, with the token from the latest page, followed by another reload. If
+   it is still there: `failed`, with the error message its Remove response showed, if any. The run
+   continues with the other components.
+
+So N removals cost N Remove requests and 2 page loads, plus a Remove and a reload for each retry.
+Before this, components were removed one at a time with a reload after each (N + 1 page loads).
+Each page load takes 1.3–5 s in a scratch org and each Remove 1.2–2 s, so that came to about 3–7 s
+per component. Measured in a scratch org: 21 components removed in 13.9 s end to end, including
+package resolution and opening the session.
+
+A token stays valid while other members of the package are removed. This was checked in a scratch
+org: 4 and then 10 Remove requests sent at once with tokens from one page load all took. The retry
+in step 3 covers an org where that doesn't hold.
+
+`onProgress` is called once per component, in result order, as soon as that result and every
+result before it are known. During step 2 nothing new is known, so progress stops there and then
+catches up after the reload.
 
 With `dryRun`, step 1 runs for every component (so `not-in-package` is still accurate), and the
 rest report `would-remove`.
@@ -167,8 +183,12 @@ rest report `would-remove`.
 - The components table is found by structure, not by its header text, which follows the user's
   language: it is the `class="list"` table whose rows link to `remove_package_member`. (The page
   has other related lists; an empty one renders "No records to display".) Columns are read by
-  position. With no such table, the run fails with `ComponentsPageNotRecognizedError`. That also
-  covers a package with nothing removable, which can't be told apart from a changed page.
+  position. With no such table, the run fails with `ComponentsPageNotRecognizedError`, unless the
+  page shows an empty list: a package with no components left renders its list as a single
+  `noRowsHeader` header row ("No package components defined", in the user's language). A page
+  where some list shows `noRowsHeader` and no list has a `dataRow` is read as no components.
+  Without this, removing a package's last component reported an error even though the removal had
+  worked.
 - The page is untrusted input, so it is parsed with forward `indexOf` scans, not regular expressions
   over the whole document. Parsing stays linear on any input. CodeQL flagged the first, regex-based
   version on #321 for polynomial backtracking. Tags are dropped from cell text in one pass before
@@ -216,9 +236,11 @@ simply package component remove --target-org <org> --package <pkg>
 - **`simply-package-core` depending on `simply-settings-core` for `SetupSession`.** That would make
   the package library depend on the settings library just for an HTTP session. `SetupSession` isn't
   about settings, so it moves to `simply-core`.
-- **Removing in parallel.** Each removal needs a token from a page load, and has to be verified by
-  another one. Package member counts are small, so running sequentially keeps failure reporting
-  exact at little cost.
+- **Removing one at a time, reloading after each.** This was the first version. It assumed that each
+  removal needed a token from a page loaded after the previous removal. It didn't: tokens from one
+  load all stay valid (see "Removal"). At 3–7 s per component, packages with dozens of members were
+  slow to clean up. Results stay exact without it, because each component is still checked against
+  the reloaded page.
 
 ## Implementation plan
 
@@ -247,8 +269,10 @@ simply package component remove --target-org <org> --package <pkg>
   `not-in-package`.
 - **Removal unit tests**, with an `undici` `MockAgent`. They cover: page → Remove → page, ending in
   `removed`. A row that is still there afterwards ends in `failed`, and the run continues. With
-  `dryRun`, no Remove URL is requested. A fresh token is used for every component. The token never
-  appears in an error message.
+  `dryRun`, no Remove URL is requested. Every Remove uses a token from the first page load, one
+  reload verifies them all, no more than `concurrency` removals are in flight, and a removal that
+  didn't take is retried with a token from the reload. A page with an empty components list reads as
+  no components. The token never appears in an error message.
 - **NUT**, with the command in `simply-plugins`, which is where this workspace's NUTs live: create a
   scratch org and install `steampunk-force-di` (it has no dependencies). Remove one Apex class, one
   custom field, and one validation rule by `Type:FullName`. Assert that `listMetadata` now shows
