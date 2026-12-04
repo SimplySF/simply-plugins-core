@@ -114,9 +114,12 @@ clear a field.
 
 JSON output (`--json`): `{ jobIds, api, operation, processed, successCount, errorCount, successFile, errorFile }`.
 
-**Exit code.** If any record failed, the command exits with code 1 after writing both files, and the
-JSON result still carries the counts, so a CI step fails on a partial load. (Check during
-implementation how `sf data import bulk` exits on failure, and match it if it differs.)
+**Exit code.** If any record failed, the command exits with code 1 after writing both files, so a CI
+step fails on a partial load, as it does with `sf data import bulk`. `sf` gets there by throwing an
+error carrying only the job ID and state. This command instead sets the exit code and returns its
+normal result, so the `--json` envelope has `status: 1` and still carries the counts and file paths.
+A Bulk API 2.0 job that doesn't finish within `--wait` is still an error, since there are no results
+to write.
 
 **Validation, before anything is sent:** the incompatible combinations in the flag table
 (`--batch-size` with `bulk2`, `--serial` without `bulk`, `--external-id` without `upsert`,
@@ -136,7 +139,7 @@ sf simply data export --query "SELECT Id, Name FROM Account" --output-file accou
 | `--output-file`                       | (required) |                                                                                                                |
 | `--api`                               | `auto`     | `auto`: REST at or under 2,000 rows, otherwise Bulk API v2 (`queryRecords`'s rule). `rest`, `bulk2` force one. |
 | `--all-rows`                          | off        | Include deleted and archived records.                                                                          |
-| `--column-delimiter`, `--line-ending` | as `sf`    | Apply to the output file.                                                                                      |
+| `--column-delimiter`, `--line-ending` | as `sf`    | Apply to the output file. `--line-ending` has no declared default; unset means the OS's (see below).           |
 | `-w, --wait`                          | 30         | Bulk only.                                                                                                     |
 
 Forcing `rest` is for queries Bulk API v2 can't run (aggregate functions, `OFFSET`), and for small
@@ -224,6 +227,9 @@ is on npm.
 **`simply-plugins` / `simply-data`:**
 
 1. `src/common/csvFormatFlags.ts`: `--column-delimiter` (both commands) and `--line-ending` (export).
+   The OS default for `--line-ending` is applied at run time (`resolveLineEnding`), not as the flag's
+   `default`: a declared default is evaluated where the README is generated, so a release cut on
+   Windows would document `[default: CRLF]` for everyone.
 2. `src/commands/simply/data/import.ts` and `export.ts`, with `messages/simply.data.import.md` and `.export.md`.
    The import description includes the symptom table above.
 3. Bump the `@simplysf/simply-data-core` range and add the `minimumReleaseAgeExclude` entry.
