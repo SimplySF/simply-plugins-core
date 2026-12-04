@@ -113,6 +113,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0071](0071-permissions-build-explain.md)                            | `simply permissions build --explain`; warn on untracked deciding metadata             | In progress                                                           |
 | [0072](0072-happy-soup-branch-sync.md)                               | Syncing environment branches after a merge into production                            | In progress                                                           |
 | [0073](0073-report-to-soql.md)                                       | `simply analytics report soql`: convert a report into SOQL                            | Implemented (core); plugin pending                                    |
+| [0074](0074-data-export-import.md)                                   | `simply data export`/`import`: choose the API and batch size                          | Implemented (core); plugin pending                                    |
 
 ## Template
 

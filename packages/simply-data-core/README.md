@@ -16,28 +16,80 @@ Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` â€
 
 Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
 
-| Export                                                                                                                                                       | Description                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `uploadContentVersion(connection, filePath, title?, firstPublishLocationId?)`                                                                                | Uploads a local file as a new `ContentVersion`, re-queried to include `ContentDocumentId`.                         |
-| `downloadContentVersion(connection, contentVersionDownload, downloadDirectory)`                                                                              | Downloads a `ContentVersion`'s file data to a local directory.                                                     |
-| `countCsvRows(filePath)`                                                                                                                                     | Counts the data rows in a CSV, excluding its header.                                                               |
-| `requestsForQuery(recordCount)`                                                                                                                              | Estimates the API requests a record query costs, including its `queryMore` round trips.                            |
-| `REQUESTS_PER_UPLOAD`                                                                                                                                        | API requests consumed per file uploaded (`2`).                                                                     |
-| `REQUESTS_PER_DOWNLOAD`                                                                                                                                      | API requests consumed per file downloaded (`1`).                                                                   |
-| `QUERY_BATCH_SIZE`                                                                                                                                           | Records jsforce returns per query round trip.                                                                      |
-| `createBoundary()`                                                                                                                                           | Generates a multipart boundary string.                                                                             |
-| `escapeHeaderFilename(filename)`                                                                                                                             | Escapes a filename for inclusion in a `Content-Disposition` header.                                                |
-| `contentVersionMultipart(options)`                                                                                                                           | Builds the `multipart/form-data` body for a `ContentVersion` create request.                                       |
-| `createContentNote(connection, input, linkedEntityId)`                                                                                                       | Creates one `ContentNote` and links it to a record via `ContentDocumentLink`.                                      |
-| `uploadContentNotes(connection, inputs, linkedEntityIdsByExternalId, options?)`                                                                              | Creates a stream of `ContentNote`s with bounded concurrency, resolving each one's parent record from a lookup map. |
-| `ContentVersion`, `ContentVersionCreateRequest`, `ContentVersionCreateResult`, `ContentVersionDownload`, `ContentVersionToUpload`, `ContentVersionMultipart` | Types for the `ContentVersion` upload/download functions and the multipart body builder.                           |
-| `ContentNoteInput`, `ContentNoteResult`, `ContentNoteSuccessResult`, `ContentNoteErrorResult`, `UploadContentNotesOptions`                                   | Input, per-note result, and option types for `createContentNote`/`uploadContentNotes`.                             |
+| Export                                                                                                                                                                                                   | Description                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uploadContentVersion(connection, filePath, title?, firstPublishLocationId?)`                                                                                                                            | Uploads a local file as a new `ContentVersion`, re-queried to include `ContentDocumentId`.                                                        |
+| `downloadContentVersion(connection, contentVersionDownload, downloadDirectory)`                                                                                                                          | Downloads a `ContentVersion`'s file data to a local directory.                                                                                    |
+| `countCsvRows(filePath, options?)`                                                                                                                                                                       | Counts the data rows in a CSV, excluding its header. `options.columnDelimiter` as for `readCsvRecords`.                                           |
+| `readCsvRecords(filePath, options?)`                                                                                                                                                                     | Streams a CSV's rows as string-valued records keyed by the header. Strips a BOM; detects line endings.                                            |
+| `importRecords(connection, records, options)`                                                                                                                                                            | Writes records through REST, Bulk API v1, or Bulk API 2.0, with a batch size and serial mode where the API has them. Yields each record's result. |
+| `validateImportOptions(options)` / `validateImportColumns(options, columns)`                                                                                                                             | The checks `importRecords` makes before any request, for callers that want to fail earlier.                                                       |
+| `estimateImportRequests(api, rowCount, batchSize?)`                                                                                                                                                      | Estimates an import's API requests, for a budget check. Polling isn't counted.                                                                    |
+| `exportRecords(connection, soql, outputPath, options?)`                                                                                                                                                  | Runs a query through REST, Bulk API 2.0, or the automatic choice, and writes a CSV with the chosen delimiter and line ending.                     |
+| `selectColumns(soql)`                                                                                                                                                                                    | The CSV columns a query produces, named as Salesforce names them. Rejects subqueries and `TYPEOF`.                                                |
+| `toRestRecord(record)`                                                                                                                                                                                   | Turns a CSV row into an sObject Collections record: dotted relationship columns nested, blank cells dropped.                                      |
+| `IMPORT_APIS`, `IMPORT_OPERATIONS`, `MAX_BATCH_SIZE`, `EXPORT_APIS`, `COLUMN_DELIMITERS`                                                                                                                 | The allowed values, for flag `options`.                                                                                                           |
+| `ImportApi`, `ImportOperation`, `ImportRecordsOptions`, `ImportRecordResult`, `ExportApi`, `ExportRecordsOptions`, `ExportRecordsResult`, `ColumnDelimiter`, `LineEnding`, `CsvRecord`, `CsvReadOptions` | Types for the import and export functions.                                                                                                        |
+| `requestsForQuery(recordCount)`                                                                                                                                                                          | Estimates the API requests a record query costs, including its `queryMore` round trips.                                                           |
+| `REQUESTS_PER_UPLOAD`                                                                                                                                                                                    | API requests consumed per file uploaded (`2`).                                                                                                    |
+| `REQUESTS_PER_DOWNLOAD`                                                                                                                                                                                  | API requests consumed per file downloaded (`1`).                                                                                                  |
+| `QUERY_BATCH_SIZE`                                                                                                                                                                                       | Records jsforce returns per query round trip.                                                                                                     |
+| `createBoundary()`                                                                                                                                                                                       | Generates a multipart boundary string.                                                                                                            |
+| `escapeHeaderFilename(filename)`                                                                                                                                                                         | Escapes a filename for inclusion in a `Content-Disposition` header.                                                                               |
+| `contentVersionMultipart(options)`                                                                                                                                                                       | Builds the `multipart/form-data` body for a `ContentVersion` create request.                                                                      |
+| `createContentNote(connection, input, linkedEntityId)`                                                                                                                                                   | Creates one `ContentNote` and links it to a record via `ContentDocumentLink`.                                                                     |
+| `uploadContentNotes(connection, inputs, linkedEntityIdsByExternalId, options?)`                                                                                                                          | Creates a stream of `ContentNote`s with bounded concurrency, resolving each one's parent record from a lookup map.                                |
+| `ContentVersion`, `ContentVersionCreateRequest`, `ContentVersionCreateResult`, `ContentVersionDownload`, `ContentVersionToUpload`, `ContentVersionMultipart`                                             | Types for the `ContentVersion` upload/download functions and the multipart body builder.                                                          |
+| `ContentNoteInput`, `ContentNoteResult`, `ContentNoteSuccessResult`, `ContentNoteErrorResult`, `UploadContentNotesOptions`                                                                               | Input, per-note result, and option types for `createContentNote`/`uploadContentNotes`.                                                            |
 
 ```ts
 import { uploadContentVersion, downloadContentVersion } from '@simplysf/simply-data-core';
 
 const contentVersion = await uploadContentVersion(connection, './report.pdf');
 const filePath = await downloadContentVersion(connection, contentVersionDownload, './downloads');
+```
+
+### Importing and exporting records
+
+`importRecords` exists for the loads Bulk API 2.0 can't tune. Which API to pick depends on the
+failure:
+
+| Symptom                                        | Use                                  | Why                                                                                     |
+| ---------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| CPU, SOQL, or DML limit errors from automation | `api: 'rest'`, `batchSize` below 200 | Each REST request is one transaction. Bulk APIs always run automation in chunks of 200. |
+| `UNABLE_TO_LOCK_ROW`                           | `api: 'bulk'`, `serial: true`        | Batches run one after another, so they don't compete for a parent's lock.               |
+| A batch exceeds the 10-minute processing limit | `api: 'bulk'`, a smaller `batchSize` | Smaller batches each finish in time.                                                    |
+| Nothing is failing                             | `api: 'bulk2'`                       | Fewest requests, no tuning.                                                             |
+
+```ts
+import { importRecords, readCsvRecords } from '@simplysf/simply-data-core';
+
+for await (const result of importRecords(connection, readCsvRecords('./contacts.csv'), {
+  sobject: 'Contact',
+  operation: 'upsert',
+  externalIdField: 'Legacy_Id__c',
+  api: 'rest',
+  batchSize: 50,
+})) {
+  if (!result.success) console.error(result.record.Legacy_Id__c, result.error);
+}
+```
+
+Per-record failures are results, not exceptions. A whole REST request or Bulk API v1 batch that fails
+marks each of its records failed and the import continues. A Bulk API 2.0 job that doesn't finish
+throws `BulkJobIncompleteError`, naming the job. REST and Bulk API v1 yield results in input order;
+Bulk API 2.0 doesn't, and each result's `record` is the row as the API returns it (only `Id`, for
+deletes). Relationship columns like `Account.External__c` work on every API; blank cells are ignored
+on every API, so they can't clear a field.
+
+```ts
+import { exportRecords } from '@simplysf/simply-data-core';
+
+const { recordCount } = await exportRecords(connection, 'SELECT Id, Name, Owner.Name FROM Account', './accounts.csv', {
+  api: 'rest', // or 'auto' (the default) or 'bulk2'
+  columnDelimiter: 'SEMICOLON',
+  lineEnding: 'CRLF',
+});
 ```
 
 ```ts

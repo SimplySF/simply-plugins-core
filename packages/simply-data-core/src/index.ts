@@ -38,6 +38,38 @@ export {
 export { createContentNote, uploadContentNotes, type UploadContentNotesOptions } from './contentNoteUtils.js';
 export { countCsvRows } from './countCsvRows.js';
 export {
+  COLUMN_DELIMITERS,
+  readCsvRecords,
+  type ColumnDelimiter,
+  type CsvReadOptions,
+  type CsvRecord,
+  type LineEnding,
+} from './csvFormat.js';
+export {
+  IMPORT_APIS,
+  IMPORT_OPERATIONS,
+  MAX_BATCH_SIZE,
+  type ImportApi,
+  type ImportOperation,
+  type ImportRecordResult,
+  type ImportRecordsOptions,
+} from './importTypes.js';
+export {
+  estimateImportRequests,
+  importRecords,
+  validateImportColumns,
+  validateImportOptions,
+} from './importRecords.js';
+export { toRestRecord } from './restImport.js';
+export {
+  EXPORT_APIS,
+  exportRecords,
+  selectColumns,
+  type ExportApi,
+  type ExportRecordsOptions,
+  type ExportRecordsResult,
+} from './exportRecords.js';
+export {
   createBoundary,
   escapeHeaderFilename,
   contentVersionMultipart,
