@@ -52,6 +52,7 @@ const compat = new FlatCompat({
 // the CLI plugins out to simply-plugins - see docs/design/0026-split-simply-node-simply-plugins-repos.md.
 const allPackages = [
   'packages/simply-aep-core',
+  'packages/simply-analytics-core',
   'packages/simply-apex-core',
   'packages/simply-cicd-core',
   'packages/simply-community-core',
@@ -73,6 +74,7 @@ const allPackages = [
 // The shared libraries: plain packages consumed by the plugins, with no oclif commands of their own.
 const libraryPackages = [
   'packages/simply-aep-core',
+  'packages/simply-analytics-core',
   'packages/simply-apex-core',
   'packages/simply-cicd-core',
   'packages/simply-community-core',
