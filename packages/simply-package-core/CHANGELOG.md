@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.2](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.7.1...%40simplysf%2Fsimply-package-core%400.7.2) (2026-12-04)
+
+### Performance Improvements
+
+- **simply-package-core:** remove installed package components concurrently ([#327](https://github.com/SimplySF/simply-plugins-core/issues/327)) ([9f865b0](https://github.com/SimplySF/simply-plugins-core/commit/9f865b08df3713d7df12883717e92a99270a1d18))
+
 ## [0.7.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.7.0...%40simplysf%2Fsimply-package-core%400.7.1) (2026-12-03)
 
 **Note:** Version bump only for package @simplysf/simply-package-core
