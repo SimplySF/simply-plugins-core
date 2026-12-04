@@ -14,7 +14,8 @@ npm install @simplysf/simply-core
 
 ## API
 
-Everything below is exported from the package root.
+Everything below is exported from the package root. For worked examples, when to use each helper,
+and the gotchas, see the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
 
 ### Authentication
 
@@ -46,6 +47,43 @@ The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes
 | `chunkedInQuery(conn, values, buildSoql, options)` | Runs a query once per chunk of `values`, splicing each chunk into a quoted `IN (...)` clause, and returns every record from every chunk. Use when an `IN` list would otherwise exceed SOQL's length limit.                                                                                     |
 | `escapeSoqlLiteral(value)`                         | Escapes a value for use inside a single-quoted SOQL string literal.                                                                                                                                                                                                                            |
 | `ChunkedInQueryOptions`, `QueryRecordsOptions`     | Option types for the two query helpers.                                                                                                                                                                                                                                                        |
+
+`queryRecords` yields the same record shape on both transports, the shape of Bulk API v2's CSV:
+every value is a string, `null` is `''`, and relationship fields are flat keys (`record['Owner.Name']`).
+To decide on a transport it first runs a `SELECT COUNT()` version of the query, which is one extra API request.
+
+```ts
+import { queryRecords, writeRecordsToCsvFile } from '@simplysf/simply-core';
+
+for await (const account of queryRecords(connection, 'SELECT Id, Name, Owner.Name FROM Account')) {
+  console.log(account.Id, account['Owner.Name']);
+}
+
+// Or straight to a file: `columns` sets the header and order, and unlisted keys are dropped.
+const { recordCount } = await writeRecordsToCsvFile(
+  queryRecords(connection, 'SELECT Id, Name, Owner.Name FROM Account'),
+  './accounts.csv',
+  ['Id', 'Name', 'Owner.Name'],
+);
+```
+
+Pass `chunkedInQuery` **raw** values: it escapes and quotes each one itself. Chunks run one after
+another. The records are the raw REST shape, typed as the `T` you pass but not checked.
+`tolerateFailure: true` skips failing chunks silently, so use it only for optional enrichment.
+
+```ts
+import { chunkedInQuery } from '@simplysf/simply-core';
+
+const contacts = await chunkedInQuery<{ Id: string; AccountId: string }>(
+  connection,
+  accountIds,
+  (inClause) => `SELECT Id, AccountId FROM Contact WHERE AccountId IN (${inClause})`,
+  { chunkSize: 300 },
+);
+```
+
+`escapeSoqlLiteral` doesn't add the surrounding quotes, and doesn't escape the `LIKE` wildcards `%` and
+`_`. For a literal `LIKE` match, follow it with `.replaceAll('%', '\\%').replaceAll('_', '\\_')`.
 
 ### Bulk API v2 streaming export
 
@@ -88,15 +126,19 @@ const result = await streamBulkQueryToFile(connection, 'SELECT Id, Name FROM Acc
 | `writeRecordsToCsvFile(records, outputPath, columns)` | Pipes an `AsyncIterable` of records — e.g. `queryRecords()` — straight to a CSV file. Resolves to `{ recordCount }`. |
 | `CsvFileWriter`                                       | The writer handle returned by `createCsvFileWriter`.                                                                 |
 
+Use `writeRecordsToCsvFile` when every record goes to one file. Use `createCsvFileWriter` to route records
+between files or write from concurrent tasks: `await` each `write()` (it respects backpressure) and always
+`await end()`, ideally in a `finally`. Both write booleans as `true`/`false`.
+
 ### `sfdx-project.json`
 
-| Export                                                                  | Description                                                                                                                                 |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readSfdxProject(dir?)`                                                 | Reads and parses the project file.                                                                                                          |
-| `getDefaultPackageDirectory(project)`                                   | Returns the entry flagged `default: true`.                                                                                                  |
-| `getPluginConfig(source, keyPath)`                                      | Walks a dot-delimited path (e.g. `plugins.simply.dependencies.ignore`) through any object, returning `undefined` if any segment is missing. |
-| `SFDX_PROJECT_FILE_NAME`                                                | `'sfdx-project.json'`.                                                                                                                      |
-| `SfdxProject`, `SfdxPackageDirectory`, `SfdxPackageDirectoryDependency` | Types for the parsed file.                                                                                                                  |
+| Export                                                                  | Description                                                                                                                                          |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readSfdxProject(dir?)`                                                 | Reads and parses the project file (default: `process.cwd()`). Throws `ENOENT` if it's missing, and `SfError` if `packageDirectories` isn't an array. |
+| `getDefaultPackageDirectory(project)`                                   | Returns the entry flagged `default: true`.                                                                                                           |
+| `getPluginConfig(source, keyPath)`                                      | Walks a dot-delimited path (e.g. `plugins.simply.dependencies.ignore`) through any object, returning `undefined` if any segment is missing.          |
+| `SFDX_PROJECT_FILE_NAME`                                                | `'sfdx-project.json'`.                                                                                                                               |
+| `SfdxProject`, `SfdxPackageDirectory`, `SfdxPackageDirectoryDependency` | Types for the parsed file.                                                                                                                           |
 
 ### Package IDs
 
@@ -107,13 +149,13 @@ const result = await streamBulkQueryToFile(connection, 'SELECT Id, Name FROM Acc
 
 ### Metadata package attribution
 
-| Export                                                              | Description                                                                               |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `resolvePackageNamesByApiName(conn, apiNames, options?)`            | Maps metadata API names to the installed package that owns them.                          |
-| `resolvePackageNamesBySubjectId(conn, subjectIds, options?)`        | The same, keyed by subject ID.                                                            |
-| `normalizePublisherName(publisherName, fallbackLabel)`              | Normalizes a publisher name for display, falling back to `fallbackLabel` when absent.     |
-| `LOCAL_PACKAGE_LABEL`, `LOCAL_PUBLISHER_NAME`                       | Labels used for metadata that belongs to the org itself rather than an installed package. |
-| `ResolvePackageNamesByApiNameOptions`, `ResolvePackageNamesOptions` | Option types.                                                                             |
+| Export                                                              | Description                                                                                                                                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `resolvePackageNamesByApiName(conn, apiNames, options?)`            | Maps metadata API names to the installed package that owns them.                                                                                 |
+| `resolvePackageNamesBySubjectId(conn, subjectIds, options?)`        | Maps component IDs to their unlocked (2GP) package via `Package2Member`. Map keys are **15-character** IDs; components in no package are absent. |
+| `normalizePublisherName(publisherName, fallbackLabel)`              | Normalizes a publisher name for display, falling back to `fallbackLabel` when absent.                                                            |
+| `LOCAL_PACKAGE_LABEL`, `LOCAL_PUBLISHER_NAME`                       | Labels used for metadata that belongs to the org itself rather than an installed package.                                                        |
+| `ResolvePackageNamesByApiNameOptions`, `ResolvePackageNamesOptions` | Option types.                                                                                                                                    |
 
 ### Config files
 
@@ -122,6 +164,21 @@ const result = await streamBulkQueryToFile(connection, 'SELECT Id, Name FROM Acc
 | `loadJsonConfig(path, schema)` / `loadJsonConfigSync` | Reads a JSON config file and validates it against a schema. |
 | `parseJsonConfig(contents, schema)`                   | The same, from an already-read string.                      |
 | `ConfigSchema`, `JsonConfigResult`                    | Schema and result types.                                    |
+
+A schema failure is **returned** as `{ success: false, message }`, so you can report it in your own error.
+A missing file or invalid JSON still throws. Any zod schema works as the `schema`.
+
+```ts
+import { z } from 'zod';
+import { loadJsonConfig } from '@simplysf/simply-core';
+
+const result = await loadJsonConfig(
+  './dedupe.json',
+  z.object({ sobject: z.string(), matchFields: z.array(z.string()) }),
+);
+if (!result.success) throw new Error(`Invalid config: ${result.message}`);
+const { sobject, matchFields } = result.data;
+```
 
 ### `.sfdevrc.json`
 
@@ -229,8 +286,14 @@ const vcs = createVcsProvider(kind, { host, token: process.env.SIMPLY_VCS_TOKEN!
 await vcs.createRelease?.(projectId!, { tagName: 'v1.2.0.13', name: 'v1.2.0' });
 ```
 
-Types: `VcsProvider`, `VcsProviderFactory`, `VcsProviderOptions`, `VcsProject`, `VcsProjectRef`,
-`VcsBranch`, `VcsCommit`, `VcsCommitLogEntry`, `VcsMergeRequest`, `VcsMergeRequestOptions`, `VcsProjectVariable`, `VcsRelease`,
+`getMergeability` returns `checking` while the platform is still working it out after a push, so poll
+until it settles. In a GitLab CI job that authenticates with `CI_JOB_TOKEN`, pass `tokenKind: 'job'` to
+`createVcsProvider`. For user-facing text, use `vcs.terminology`, which says "merge request" or
+"pull request" to match the platform.
+
+Types: `VcsProvider`, `VcsProviderFactory`, `VcsProviderKind`, `VcsProviderOptions`, `VcsProject`, `VcsProjectRef`,
+`VcsBranch`, `VcsCommit`, `VcsCommitLogEntry`, `VcsMergeRequest`, `VcsMergeRequestOptions`, `VcsMergeRequestState`,
+`VcsMergeability`, `VcsMergeBlockReason`, `VcsMergeOptions`, `VcsMergeResult`, `VcsProjectVariable`, `VcsRelease`,
 `VcsReleaseInput`, `VcsTerminology`, `VcsCiContext`.
 
 ### Collections and paths
@@ -241,23 +304,52 @@ Types: `VcsProvider`, `VcsProviderFactory`, `VcsProviderOptions`, `VcsProject`, 
 | `mapChunked(items, size, mapper)`            | Maps an async `mapper` over an array one chunk at a time, awaiting each chunk before the next.                                                                                                                           |
 | `mapConcurrent(source, concurrency, mapper)` | Maps an async `mapper` over an `AsyncIterable`/`Iterable` source with a fixed-size worker pool — the next item starts as soon as a slot frees, instead of waiting for a whole chunk. Yields results in completion order. |
 | `ensureDirectory(path)`                      | Creates a directory (and parents) if it doesn't already exist.                                                                                                                                                           |
-| `timestampForFileName(date?)`                | A filesystem-safe timestamp, for generated output file names.                                                                                                                                                            |
+| `timestampForFileName(date?)`                | A filesystem-safe `YYYYMMDD_HHMMSS` timestamp in local time, for generated output file names.                                                                                                                            |
+
+`mapChunked` takes an array and returns its results in **input** order. It waits for each batch to finish
+before starting the next. `mapConcurrent` reads any iterable lazily and keeps every slot busy, but yields
+results in **completion** order. A rejection there ends the loop, so catch errors inside the mapper if
+the run should continue past failures.
+
+```ts
+import { mapChunked, mapConcurrent } from '@simplysf/simply-core';
+
+const describes = await mapChunked(objectNames, 10, (name) => connection.describe(name)); // describes[i] ↔ objectNames[i]
+
+for await (const outcome of mapConcurrent(rows, 10, async (row) => {
+  try {
+    return { row, result: await connection.sobject('Account').create(row) };
+  } catch (error) {
+    return { row, error };
+  }
+})) {
+  // completion order
+}
+```
 
 ### Resilience
 
-| Export                          | Description                                                                                                                                                                                                                                                                 |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `retryWithBackoff(fn, options)` | Calls `fn`, retrying on failure up to `options.retryAttempts` more times with an exponentially growing delay (`backoffFactor` × `initialDelay`, default 1s), before rethrowing the last error. `shouldRetry` can veto a retry per error; `onRetry` fires before each delay. |
-| `RetryWithBackoffOptions`       | Option type.                                                                                                                                                                                                                                                                |
+| Export                          | Description                                                                                                                                                                                                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `retryWithBackoff(fn, options)` | Calls `fn`, retrying on failure up to `options.retryAttempts` more times before rethrowing the last error. Retry _n_ waits `initialDelay × backoffFactor^(n-1)` (`initialDelay` defaults to 1s). `shouldRetry` can veto a retry per error; `onRetry` fires before each delay. |
+| `RetryAttemptTimeoutError`      | What an attempt fails with when it outlives `options.attemptTimeout`. It is then retried like any other failure.                                                                                                                                                              |
+| `RetryWithBackoffOptions`       | Option type.                                                                                                                                                                                                                                                                  |
 
 ```ts
+import { Duration } from '@salesforce/kit';
 import { retryWithBackoff } from '@simplysf/simply-core';
 
-const result = await retryWithBackoff(() => connection.query('SELECT Id FROM Account LIMIT 1'), {
-  retryAttempts: 3,
+// `fn` must return a real Promise. jsforce's query() returns a thenable `Query`, so wrap it in `async`.
+const result = await retryWithBackoff(async () => connection.query('SELECT Id FROM Account LIMIT 1'), {
+  retryAttempts: 3, // up to 4 calls in total; waits 1s, 2s, 4s
   backoffFactor: 2,
+  attemptTimeout: Duration.seconds(30),
+  shouldRetry: (error) => !(error instanceof Error && error.name === 'MALFORMED_QUERY'),
 });
 ```
+
+`attemptTimeout` doesn't cancel the timed-out attempt, which keeps running in the background. Only use it
+for calls that are safe to repeat.
 
 ### API budget
 
@@ -274,7 +366,14 @@ const result = await checkApiBudget(connection, /* plannedRequests */ 500, { max
 if (result.status === 'exceeded') {
   throw apiBudgetError(result, 80);
 }
+if (result.status === 'unavailable') {
+  console.warn(`Skipping the API budget check: ${result.reason}`);
+}
 ```
+
+The budget is a share of the requests **remaining** today, not of the daily maximum. The `/limits`
+fallback needs the "View Setup and Configuration" permission. Without it you get `unavailable`, never
+an exception, so decide what that means for your command.
 
 ### Metadata manifests
 
@@ -294,6 +393,16 @@ See `docs/design/0042-settings-address-states.md` and `0069-installed-package-co
 | `isLoginPage(response)` / `isIdentityVerificationPage(response)` / `scriptRedirectTarget(body, base)` | The checks `SetupSession` makes, for callers that classify pages themselves.                                                                                                                                                                                                                                                                                   |
 | `SetupTransportError`, `IDENTITY_VERIFICATION_MESSAGE`, `DEFAULT_PROBE_PATH`, `NEW_STATE_FORM_PATH`   | A retryable transport failure (5xx, redirect loop), the identity-check message, and the default probe page.                                                                                                                                                                                                                                                    |
 | `OpenSetupSessionOptions`, `SetupResponse`                                                            | Option and response types.                                                                                                                                                                                                                                                                                                                                     |
+
+Pass the page your feature is about to load as `probePath`. Then a user who can use the feature is never
+refused because they can't open the default probe page, which belongs to the address-states feature.
+
+```ts
+import { openSetupSession } from '@simplysf/simply-core';
+
+const session = await openSetupSession({ connection, probePath: pagePath });
+const page = await session.get(pagePath);
+```
 
 ## Issues
 

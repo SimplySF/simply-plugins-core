@@ -73,7 +73,11 @@ async function withAttemptTimeout<T>(fn: () => Promise<T>, timeout?: Duration): 
  * Calls `fn`, retrying on failure up to `options.retryAttempts` additional times with an
  * exponentially growing delay between attempts, before rethrowing the last error.
  *
- * @param fn - The operation to attempt.
+ * Retry _n_ waits `initialDelay × backoffFactor^(n-1)`: with the default 1s and a factor of 2,
+ * that's 1s, 2s, 4s, and so on.
+ *
+ * @param fn - The operation to attempt. Must return a real `Promise`: wrap a promise-like value such
+ * as jsforce's `Query` in an `async` arrow (`async () => connection.query(soql)`).
  * @param options - Retry attempt count, backoff configuration, and optional retry hooks.
  * @param attempt - The current attempt number, `0`-indexed. Used internally for recursion.
  * @returns The result of `fn` once it succeeds.
