@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'node:fs';
-import { parse } from 'csv-parse';
+import { readCsvRecords, type CsvReadOptions } from './csvFormat.js';
 
 /**
  * Count the data rows in a CSV, excluding its header.
@@ -29,13 +28,13 @@ import { parse } from 'csv-parse';
  * budget matters most.
  *
  * @param filePath - Path to the CSV.
+ * @param options - The column delimiter, if not a comma. Pass the same options the work itself reads
+ * the file with.
  * @returns The number of data rows.
  */
-export async function countCsvRows(filePath: string): Promise<number> {
-  const parser = fs.createReadStream(filePath).pipe(parse({ bom: true, columns: true }));
-
+export async function countCsvRows(filePath: string, options: CsvReadOptions = {}): Promise<number> {
   let rows = 0;
-  for await (const record of parser) {
+  for await (const record of readCsvRecords(filePath, options)) {
     // The record itself is not needed, only that the parser produced one.
     void record;
     rows++;

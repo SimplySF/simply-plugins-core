@@ -28,6 +28,11 @@ import * as api from '../src/index.js';
  */
 it('exports the expected set of runtime values', () => {
   expect(Object.keys(api).sort()).toStrictEqual([
+    'COLUMN_DELIMITERS',
+    'EXPORT_APIS',
+    'IMPORT_APIS',
+    'IMPORT_OPERATIONS',
+    'MAX_BATCH_SIZE',
     'QUERY_BATCH_SIZE',
     'REQUESTS_PER_DOWNLOAD',
     'REQUESTS_PER_UPLOAD',
@@ -37,8 +42,16 @@ it('exports the expected set of runtime values', () => {
     'createContentNote',
     'downloadContentVersion',
     'escapeHeaderFilename',
+    'estimateImportRequests',
+    'exportRecords',
+    'importRecords',
+    'readCsvRecords',
     'requestsForQuery',
+    'selectColumns',
+    'toRestRecord',
     'uploadContentNotes',
     'uploadContentVersion',
+    'validateImportColumns',
+    'validateImportOptions',
   ]);
 });

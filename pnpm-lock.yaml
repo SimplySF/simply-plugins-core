@@ -302,6 +302,9 @@ importers:
       csv-parse:
         specifier: ^7.0.2
         version: 7.0.2
+      csv-stringify:
+        specifier: ^6.9.0
+        version: 6.9.0
     devDependencies:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
