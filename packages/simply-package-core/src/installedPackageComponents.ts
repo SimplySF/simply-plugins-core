@@ -28,6 +28,8 @@ const SUBSCRIBER_PACKAGE_PREFIX = '033';
 const RECORD_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
 /** `listMetadata` takes at most three types per call. */
 const LIST_METADATA_BATCH = 3;
+/** Remove requests in flight at once by default. Ten at once removed cleanly in a scratch org. */
+const DEFAULT_REMOVE_CONCURRENCY = 5;
 
 /** The part of a `SetupSession` this module uses; a test can pass a fake. */
 export type SetupPageClient = Pick<SetupSession, 'get'>;
@@ -77,7 +79,9 @@ export type RemoveInstalledPackageComponentsOptions = InstalledPackageComponents
   components: string[];
   /** Resolve everything and report what would be removed, without removing anything. */
   dryRun?: boolean;
-  /** Called after each component is handled. */
+  /** How many Remove requests run at once. Default 5. */
+  concurrency?: number;
+  /** Called once per component when its result is known, in the order the results are returned. */
   onProgress?: (result: RemoveComponentResult, index: number, total: number) => void;
 };
 
@@ -353,6 +357,9 @@ export function parseInstalledPackageComponentsPage(
     ({ openTag, inner }) => hasClass(openTag, 'list') && inner.includes('remove_package_member'),
   );
   if (table === undefined) {
+    // A package with no components left shows its list as one `noRowsHeader` header row, whose
+    // text is in the user's language. Only a page with no data rows in any list counts as empty.
+    if (isEmptyComponentsPage(html)) return [];
     throw new SfError(
       "Couldn't find a list of removable components on the installed package's components page.",
       'ComponentsPageNotRecognizedError',
@@ -389,6 +396,16 @@ export function parseInstalledPackageComponentsPage(
     });
   }
   return rows;
+}
+
+/** Whether the page's lists are all empty: some list shows `noRowsHeader`, and no list has a data row. */
+function isEmptyComponentsPage(html: string): boolean {
+  const lists = elementsOf(html, ['table']).filter(({ openTag }) => hasClass(openTag, 'list'));
+  const rows = lists.flatMap(({ inner }) => elementsOf(inner, ['tr']));
+  return (
+    rows.every((row) => !hasClass(row.openTag, 'dataRow')) &&
+    rows.some((row) => elementsOf(row.inner, ['th']).some((cell) => hasClass(cell.openTag, 'noRowsHeader')))
+  );
 }
 
 /** Whether an opening tag's `class` attribute lists `className`. */
@@ -582,8 +599,10 @@ export async function listInstalledPackageComponents(
  * Setup's Remove link on the package's View Components page does.
  *
  * Every selector is resolved before anything is removed, so one bad selector removes nothing.
- * Components are then removed one at a time, each with the CSRF token from a fresh copy of the
- * page, and each removal is checked by reloading the page. A component that isn't in the package
+ * The page is then loaded once, and the components are removed concurrently (`concurrency` at a
+ * time), each with the CSRF token its row on that page carries. One reload of the page verifies
+ * every removal; a component still listed is tried once more on its own with a fresh token before
+ * it is reported `failed`. A component that isn't in the package
  * reports `not-in-package` rather than failing, so running the same removal again is harmless.
  *
  * @param options - The org connection, the package, the components, and `dryRun`.
@@ -601,8 +620,22 @@ export async function removeInstalledPackageComponents(
 
   const { installed, session, path } = await openComponentsPage(options);
   let rows = await loadRows(session, path);
-  const results: RemoveComponentResult[] = [];
 
+  // Results are reported in order: each one as soon as it and every result before it are known.
+  const results: Array<RemoveComponentResult | undefined> = new Array<RemoveComponentResult | undefined>(
+    targets.length,
+  );
+  let reported = 0;
+  const settle = (index: number, result: RemoveComponentResult): void => {
+    results[index] = result;
+    for (let next = results[reported]; next !== undefined && reported < targets.length; next = results[reported]) {
+      options.onProgress?.(next, reported, targets.length);
+      reported++;
+    }
+  };
+
+  type PendingRemoval = { index: number; id: string; base: Omit<RemoveComponentResult, 'status'>; removePath: string };
+  const pending: PendingRemoval[] = [];
   for (const [index, target] of targets.entries()) {
     const row = rows.find((candidate) => candidate.id === target.id);
     const base: Omit<RemoveComponentResult, 'status'> = {
@@ -611,33 +644,75 @@ export async function removeInstalledPackageComponents(
       ...(target.type ? { type: target.type, fullName: target.fullName } : {}),
       ...(row ? { component: publicRow(row) } : {}),
     };
-
-    let result: RemoveComponentResult;
     if (!row) {
-      result = { ...base, status: 'not-in-package' };
+      settle(index, { ...base, status: 'not-in-package' });
     } else if (!row.removePath) {
-      result = { ...base, status: 'failed', error: 'Setup offers no Remove link for this component.' };
+      settle(index, { ...base, status: 'failed', error: 'Setup offers no Remove link for this component.' });
     } else if (options.dryRun) {
-      result = { ...base, status: 'would-remove' };
+      settle(index, { ...base, status: 'would-remove' });
     } else {
-      // eslint-disable-next-line no-await-in-loop -- each removal needs the token from the page the previous one left
-      const response = await session.get(row.removePath);
+      pending.push({ index, id: target.id, base, removePath: row.removePath });
+    }
+  }
+  if (pending.length === 0) return { package: installed, results: results as RemoveComponentResult[] };
+
+  // Each link's token stays valid while other components are removed, so the removals run side by
+  // side with the tokens from the one page load, and a single reload verifies them all.
+  const responses = new Map<number, SetupResponse>();
+  await forEachConcurrently(pending, options.concurrency ?? DEFAULT_REMOVE_CONCURRENCY, async (removal) => {
+    const response = await session.get(removal.removePath);
+    assertSetupPage(response);
+    responses.set(removal.index, response);
+  });
+  rows = await loadRows(session, path);
+
+  for (const removal of pending) {
+    let response = responses.get(removal.index)!;
+    const row = rows.find((candidate) => candidate.id === removal.id);
+    if (row?.removePath) {
+      // Still listed: try once more on its own, with a token from the latest page, in case it lost
+      // out to a removal that ran beside it. The reload verifies it.
+      // eslint-disable-next-line no-await-in-loop -- retries are rare, and each needs the page the last one left
+      response = await session.get(row.removePath);
       assertSetupPage(response);
-      // eslint-disable-next-line no-await-in-loop -- the reload verifies this removal and holds the next one's token
+      // eslint-disable-next-line no-await-in-loop -- see above
       rows = await loadRows(session, path);
-      const stillListed = rows.some((candidate) => candidate.id === target.id);
-      result = stillListed
+    }
+    const stillListed = rows.some((candidate) => candidate.id === removal.id);
+    settle(
+      removal.index,
+      stillListed
         ? {
-            ...base,
+            ...removal.base,
             status: 'failed',
             error: pageErrorMessage(response.body) ?? 'The component is still listed in the package after removal.',
           }
-        : { ...base, status: 'removed' };
-    }
-
-    results.push(result);
-    options.onProgress?.(result, index, targets.length);
+        : { ...removal.base, status: 'removed' },
+    );
   }
 
-  return { package: installed, results };
+  return { package: installed, results: results as RemoveComponentResult[] };
+}
+
+/**
+ * Runs `task` on every item, at most `limit` at a time. After a task fails no new task starts; the
+ * ones already running finish, then the first failure is thrown.
+ */
+async function forEachConcurrently<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failure: { error: unknown } | undefined;
+  const worker = async (): Promise<void> => {
+    while (failure === undefined && next < items.length) {
+      const item = items[next++];
+      try {
+        // eslint-disable-next-line no-await-in-loop -- each worker takes its items one at a time
+        await task(item);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  const workers = Math.max(1, Math.min(Math.floor(limit) || 1, items.length));
+  await Promise.all(Array.from({ length: workers }, worker));
+  if (failure) throw failure.error;
 }

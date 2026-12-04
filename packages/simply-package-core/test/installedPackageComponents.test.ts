@@ -210,6 +210,22 @@ describe('parseInstalledPackageComponentsPage', () => {
       ),
     ).toThrow(expect.objectContaining({ name: 'ComponentsPageNotRecognizedError' }));
   });
+
+  // Trimmed from a real org's page once its last component was removed.
+  const EMPTY_LIST =
+    '<h3>Metadata Components Included in Package</h3><table class="list" border="0" cellspacing="0" cellpadding="0"><tr class="headerRow"><th scope="col" class="noRowsHeader">No package components defined</th></tr> </table>';
+
+  it('reads a package with no components left as no rows', () => {
+    expect(parseInstalledPackageComponentsPage(`<html>${EMPTY_LIST}</html>`)).toEqual([]);
+  });
+
+  it('fails when a list has data rows but none of them can be removed', () => {
+    const otherList =
+      '<table class="list"><tr class="dataRow"><th scope="row"><a href="/0Ho000000000001">Remote</a></th><td>x</td><td>y</td><td>z</td></tr></table>';
+    expect(() => parseInstalledPackageComponentsPage(`<html>${EMPTY_LIST}${otherList}</html>`)).toThrow(
+      expect.objectContaining({ name: 'ComponentsPageNotRecognizedError' }),
+    );
+  });
 });
 
 describe('parseInstalledPackageComponentsPage on hostile input', () => {
@@ -314,7 +330,7 @@ describe('listInstalledPackageComponents', () => {
 });
 
 describe('removeInstalledPackageComponents', () => {
-  it('removes components named by Type:FullName or id, each with a fresh token, and verifies each', async () => {
+  it('removes components named by Type:FullName or id concurrently, and verifies them with one reload', async () => {
     const { connection } = fakeConnection();
     const { session, requests, members } = fakeSession();
 
@@ -339,11 +355,68 @@ describe('removeInstalledPackageComponents', () => {
     expect(members.has(IDS.customField)).toBe(false);
     expect(members.has(IDS.apexClass)).toBe(false);
 
-    // page, remove, page (verifies the first and holds the second's token), remove, page.
+    // page, both removes with that page's tokens, then one page to verify both.
     const removals = removeRequests(requests);
-    expect(requests).toHaveLength(5);
-    expect(removals[0]).toMatch(/FAKE-TOKEN-\d+-LOAD1\b/);
-    expect(removals[1]).toMatch(/FAKE-TOKEN-\d+-LOAD2\b/);
+    expect(requests).toHaveLength(4);
+    expect(removals).toHaveLength(2);
+    for (const removal of removals) expect(removal).toMatch(/FAKE-TOKEN-\d+-LOAD1\b/);
+  });
+
+  it('keeps at most `concurrency` removals in flight', async () => {
+    const { connection } = fakeConnection();
+    const { session, get } = fakeSession();
+    const render = get.getMockImplementation()!;
+    let inFlight = 0;
+    let peak = 0;
+    get.mockImplementation(async (path: string) => {
+      if (!path.includes('remove_package_member')) return render(path);
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      return render(path);
+    });
+
+    const { results } = await removeInstalledPackageComponents({
+      connection,
+      package: 'steampunk-force-di',
+      session,
+      concurrency: 2,
+      components: [IDS.apexClass, IDS.customField, IDS.validationRule, IDS.auraBundle],
+    });
+
+    expect(results.map(({ status }) => status)).toEqual(Array(4).fill('removed'));
+    expect(peak).toBe(2);
+  });
+
+  it('retries a removal that did not take on its own, with a fresh token', async () => {
+    const { connection } = fakeConnection();
+    const { session, get } = fakeSession();
+    const render = get.getMockImplementation()!;
+    let dropped = false;
+    get.mockImplementation(async (path: string) => {
+      // The first Remove request for the Apex class is ignored, as if it lost a race.
+      if (!dropped && path.includes(`p15=${IDS.apexClass}`)) {
+        dropped = true;
+        return { status: 200, url: `${INSTANCE}${path}`, body: '<html>package detail</html>' };
+      }
+      return render(path);
+    });
+
+    const { results } = await removeInstalledPackageComponents({
+      connection,
+      package: 'steampunk-force-di',
+      session,
+      components: [IDS.apexClass, IDS.customField],
+    });
+
+    expect(dropped).toBe(true);
+    expect(results.map(({ status }) => status)).toEqual(['removed', 'removed']);
+    const apexRemovals = removeRequests(get.mock.calls.map(([path]) => path)).filter((path) =>
+      path.includes(`p15=${IDS.apexClass}`),
+    );
+    expect(apexRemovals).toHaveLength(2);
+    expect(apexRemovals[1]).toMatch(/FAKE-TOKEN-\d+-LOAD2\b/);
   });
 
   it('matches the full name without regard to case', async () => {

@@ -183,8 +183,10 @@ const { results } = await removeInstalledPackageComponents({
 ```
 
 Every selector is resolved before anything is removed: one that names nothing in the org fails the
-run with `ComponentNotFoundError`, and nothing is removed. Each removal is then checked by reloading
-the page, and a component that is no longer in the package reports `not-in-package`, so the same
+run with `ComponentNotFoundError`, and nothing is removed. The removals then run concurrently (five
+at a time; set `concurrency` to change that), and one reload of the page checks them all. A component
+still listed is retried on its own before it reports `failed`. A component that is no longer in the
+package reports `not-in-package`, so the same
 call can run again safely, for example in every org of a pipeline.
 
 Removing an object doesn't remove its fields, validation rules, or list views from the package: name
