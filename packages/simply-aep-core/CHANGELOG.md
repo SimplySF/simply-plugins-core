@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.15.4](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-aep-core%400.15.3...%40simplysf%2Fsimply-aep-core%400.15.4) (2026-12-07)
+
+**Note:** Version bump only for package @simplysf/simply-aep-core
+
 ## [0.15.3](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-aep-core%400.15.2...%40simplysf%2Fsimply-aep-core%400.15.3) (2026-11-02)
 
 ### Bug Fixes

@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-permissions-core",
   "description": "Permission set generation, permission set XML, and permissions report rendering — the library layer behind @simplysf/simply-permissions, published separately for direct consumption (e.g. editor tooling, CI scripts) without the CLI framework",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -38,8 +38,8 @@
   "type": "module",
   "dependencies": {
     "@salesforce/source-deploy-retrieve": "^12.37.2",
-    "@simplysf/simply-core": "workspace:^1.13.1",
-    "@simplysf/simply-report": "workspace:^1.0.8",
+    "@simplysf/simply-core": "workspace:^1.13.2",
+    "@simplysf/simply-report": "workspace:^1.0.9",
     "fast-xml-parser": "^5.12.1",
     "xmlbuilder2": "^4.0.3",
     "zod": "^4.6.7"
