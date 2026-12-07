@@ -124,6 +124,7 @@ const { results } = await removeInstalledPackageComponents({
   package: 'billing-app',
   components: ['ApexClass:InvoiceService', 'CustomField:Invoice__c.Region__c'],
   // dryRun: true, // resolve and report, remove nothing
+  onRemoveSent: (sent, total) => console.log(`${sent}/${total} Remove requests done`),
 });
 const failed = results.filter((result) => result.status === 'failed');
 ```

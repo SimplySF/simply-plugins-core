@@ -389,6 +389,38 @@ describe('removeInstalledPackageComponents', () => {
     expect(peak).toBe(2);
   });
 
+  it('reports each Remove request with onRemoveSent, before the reload that verifies them', async () => {
+    const { connection } = fakeConnection();
+    const { session, loads } = fakeSession();
+    const sent: Array<[number, number, number]> = [];
+
+    await removeInstalledPackageComponents({
+      connection,
+      package: 'steampunk-force-di',
+      session,
+      components: [IDS.apexClass, IDS.customField, IDS.validationRule],
+      // How many page loads had happened when each request was reported: only the first.
+      onRemoveSent: (count, total) => sent.push([count, total, loads()]),
+    });
+
+    expect(sent).toEqual([
+      [1, 3, 1],
+      [2, 3, 1],
+      [3, 3, 1],
+    ]);
+
+    const dryRunSent = vi.fn();
+    await removeInstalledPackageComponents({
+      connection,
+      package: 'steampunk-force-di',
+      session: fakeSession().session,
+      components: [IDS.auraBundle],
+      dryRun: true,
+      onRemoveSent: dryRunSent,
+    });
+    expect(dryRunSent).not.toHaveBeenCalled();
+  });
+
   it('retries a removal that did not take on its own, with a fresh token', async () => {
     const { connection } = fakeConnection();
     const { session, get } = fakeSession();

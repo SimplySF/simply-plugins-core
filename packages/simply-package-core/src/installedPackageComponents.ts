@@ -83,6 +83,13 @@ export type RemoveInstalledPackageComponentsOptions = InstalledPackageComponents
   concurrency?: number;
   /** Called once per component when its result is known, in the order the results are returned. */
   onProgress?: (result: RemoveComponentResult, index: number, total: number) => void;
+  /**
+   * Called each time a Remove request returns, before the reload that verifies them: `sent` of
+   * `total` requests are done. A removal isn't known to have worked until `onProgress` reports it,
+   * but `onProgress` can't move while the requests run, so this is what a progress bar follows.
+   * Not called for a dry run, nor when there is nothing to remove.
+   */
+  onRemoveSent?: (sent: number, total: number) => void;
 };
 
 export type RemoveComponentStatus = 'removed' | 'would-remove' | 'not-in-package' | 'failed';
@@ -663,6 +670,7 @@ export async function removeInstalledPackageComponents(
     const response = await session.get(removal.removePath);
     assertSetupPage(response);
     responses.set(removal.index, response);
+    options.onRemoveSent?.(responses.size, pending.length);
   });
   rows = await loadRows(session, path);
 
