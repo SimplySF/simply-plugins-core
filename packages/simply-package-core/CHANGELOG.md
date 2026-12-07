@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.7.4...%40simplysf%2Fsimply-package-core%400.8.0) (2026-12-07)
+
+### Features
+
+- **simply-package-core:** report each Remove request with onRemoveSent ([#336](https://github.com/SimplySF/simply-plugins-core/issues/336)) ([719f7fc](https://github.com/SimplySF/simply-plugins-core/commit/719f7fcbd15c54e463fc57e35a888e2ca30f2980))
+
 ## [0.7.4](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-package-core%400.7.3...%40simplysf%2Fsimply-package-core%400.7.4) (2026-12-07)
 
 **Note:** Version bump only for package @simplysf/simply-package-core

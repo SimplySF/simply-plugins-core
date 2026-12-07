@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-cicd-core",
   "description": "The library layer behind @simplysf/simply-cicd: build/deploy/notify pipeline stages, sfdx-dependabot, ALM issue linking (Jira, GitLab Issues) and VCS API clients (GitHub, GitLab) — published separately for direct consumption (e.g. a bot or script) without the CLI framework",
-  "version": "0.21.3",
+  "version": "0.21.4",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -44,7 +44,7 @@
     "@salesforce/source-tracking": "^7.8.20",
     "@simplysf/simply-apex-core": "workspace:^0.4.16",
     "@simplysf/simply-core": "workspace:^1.13.2",
-    "@simplysf/simply-package-core": "workspace:^0.7.4",
+    "@simplysf/simply-package-core": "workspace:^0.8.0",
     "@simplysf/simply-permissions-core": "workspace:^0.11.3",
     "chalk": "^5.6.2",
     "execa": "^8.0.1",
