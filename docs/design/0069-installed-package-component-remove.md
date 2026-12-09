@@ -84,6 +84,7 @@ removeInstalledPackageComponents(options: {
   dryRun?: boolean;
   concurrency?: number;         // Remove requests in flight at once; default 5
   onProgress?: (result: RemoveComponentResult, index: number, total: number) => void;
+  onRemoveSent?: (sent: number, total: number) => void; // each Remove request in step 2 returning
 }): Promise<{ package: InstalledPackageInfo; results: RemoveComponentResult[] }>;
 
 type InstalledPackageInfo = { id: string /* 0A3 */; subscriberPackageId: string /* 033 */; name: string };
@@ -174,6 +175,13 @@ in step 3 covers an org where that doesn't hold.
 `onProgress` is called once per component, in result order, as soon as that result and every
 result before it are known. During step 2 nothing new is known, so progress stops there and then
 catches up after the reload.
+
+`onRemoveSent(sent, total)` is called each time a step 2 Remove request returns, so a caller can
+show progress while the requests run, which is most of the time a removal takes (the command shows
+a progress bar; `simply-plugins` 0072). `total` is the number of Remove requests in step 2, which
+leaves out `not-in-package` components. A request that returns isn't yet a removal that worked: only
+the reload in step 3 says that, so the callback reports requests, not results, and retries in step 3
+don't call it. It isn't called with `dryRun`, or when there is nothing to remove.
 
 With `dryRun`, step 1 runs for every component (so `not-in-package` is still accurate), and the
 rest report `would-remove`.
@@ -270,8 +278,9 @@ simply package component remove --target-org <org> --package <pkg>
 - **Removal unit tests**, with an `undici` `MockAgent`. They cover: page → Remove → page, ending in
   `removed`. A row that is still there afterwards ends in `failed`, and the run continues. With
   `dryRun`, no Remove URL is requested. Every Remove uses a token from the first page load, one
-  reload verifies them all, no more than `concurrency` removals are in flight, and a removal that
-  didn't take is retried with a token from the reload. A page with an empty components list reads as
+  reload verifies them all, no more than `concurrency` removals are in flight, `onRemoveSent`
+  counts each Remove request up to the total before the reload, and a removal that didn't take is
+  retried with a token from the reload. A page with an empty components list reads as
   no components. The token never appears in an error message.
 - **NUT**, with the command in `simply-plugins`, which is where this workspace's NUTs live: create a
   scratch org and install `steampunk-force-di` (it has no dependencies). Remove one Apex class, one

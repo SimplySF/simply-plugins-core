@@ -31,7 +31,7 @@
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
     "@types/debug": "^4.1.12",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/sinon": "^22.0.2",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
@@ -50,7 +50,7 @@
     "sinon": "^22.1.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.1",
+    "typescript-eslint": "^8.74.0",
     "wireit": "^0.14.13"
   }
 }

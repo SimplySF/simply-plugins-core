@@ -189,5 +189,9 @@ still listed is retried on its own before it reports `failed`. A component that 
 package reports `not-in-package`, so the same
 call can run again safely, for example in every org of a pipeline.
 
+`onProgress` reports each result, but results are only known after that reload, so it can't move
+while the removals run. To show progress during them, pass `onRemoveSent(sent, total)`, which is
+called as each Remove request returns.
+
 Removing an object doesn't remove its fields, validation rules, or list views from the package: name
 those too.

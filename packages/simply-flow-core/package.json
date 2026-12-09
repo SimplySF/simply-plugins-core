@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-flow-core",
   "description": "Flow deactivation/deletion and obsolete Flow version pruning logic — the library layer behind @simplysf/simply-flow, published separately for direct consumption (e.g. an MCP server, CI scripts) without the CLI framework",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -38,12 +38,12 @@
   "type": "module",
   "dependencies": {
     "@salesforce/core": "^8.30.0",
-    "@simplysf/simply-core": "workspace:^1.13.1",
+    "@simplysf/simply-core": "workspace:^1.13.2",
     "glob": "^14.0.7"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   },
   "publishConfig": {
     "access": "public"
