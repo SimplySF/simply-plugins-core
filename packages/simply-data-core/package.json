@@ -40,7 +40,8 @@
   "dependencies": {
     "@salesforce/core": "^8.30.0",
     "@simplysf/simply-core": "workspace:^1.13.2",
-    "csv-parse": "^7.0.2"
+    "csv-parse": "^7.0.2",
+    "csv-stringify": "^6.9.0"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
