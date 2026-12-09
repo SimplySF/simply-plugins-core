@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-data-core%400.3.27...%40simplysf%2Fsimply-data-core%400.4.0) (2026-12-09)
+
+### Features
+
+- **simply-data-core:** import and export records with a choice of API ([#329](https://github.com/SimplySF/simply-plugins-core/issues/329)) ([d33de09](https://github.com/SimplySF/simply-plugins-core/commit/d33de096cb72e7c5d86e261a36604850927eb5b9))
+
 ## [0.3.27](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-data-core%400.3.26...%40simplysf%2Fsimply-data-core%400.3.27) (2026-12-07)
 
 **Note:** Version bump only for package @simplysf/simply-data-core
