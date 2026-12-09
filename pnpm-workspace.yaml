@@ -2,7 +2,10 @@ packages:
   - 'packages/*'
   - 'site'
 overrides:
-  '@jsforce/jsforce-node': ^3.13.1
+  # One jsforce for the whole workspace: simply-core passes @salesforce/core's
+  # Connection to jsforce's own classes, so two copies break the types. The
+  # value comes from the root package.json, which Dependabot bumps.
+  '@jsforce/jsforce-node': $@jsforce/jsforce-node
 onlyBuiltDependencies:
   - nx
 minimumReleaseAgeExclude:
