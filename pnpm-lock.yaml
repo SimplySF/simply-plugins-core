@@ -26,6 +26,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.15.0(jiti@2.6.1)(supports-color@8.1.1))
+      '@jsforce/jsforce-node':
+        specifier: ^3.13.1
+        version: 3.13.1
       '@types/debug':
         specifier: ^4.1.12
         version: 4.1.13
