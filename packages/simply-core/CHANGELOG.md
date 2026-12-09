@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.13.3](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.2...%40simplysf%2Fsimply-core%401.13.3) (2026-12-09)
+
+### Bug Fixes
+
+- **deps:** bump @jsforce/jsforce-node from 3.13.1 to 3.13.4 ([#330](https://github.com/SimplySF/simply-plugins-core/issues/330)) ([22bd4c5](https://github.com/SimplySF/simply-plugins-core/commit/22bd4c5d2090ba86f6beac76473d1eaf3a0f35e6))
+
 ## [1.13.2](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.1...%40simplysf%2Fsimply-core%401.13.2) (2026-12-07)
 
 **Note:** Version bump only for package @simplysf/simply-core
