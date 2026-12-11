@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildEntityRelationshipModel,
   splitEntityRelationshipModel,
+  partitionErdRelationships,
   renderMermaidErDiagram,
   buildEntityRelationshipDiagramMarkdown,
   type ObjectItem,
@@ -160,6 +161,69 @@ describe('renderMermaidErDiagram', () => {
       required: false,
     });
   });
+
+  it('lists back-pointer lookups as fields and merges same-cardinality lines', () => {
+    const objects: ObjectItem[] = [
+      {
+        name: 'Plan__c',
+        customFields: [
+          lookup('Active_Review__c', 'Review__c'),
+          lookup('Final_Review__c', 'Review__c'),
+          lookup('Owner__c', 'User'),
+          lookup('Rater__c', 'User'),
+        ],
+      },
+      {
+        name: 'Review__c',
+        customFields: [
+          { fullName: 'Plan__c', type: 'MasterDetail', referenceTo: 'Plan__c' },
+          lookup('Reviewer__c', 'User', 'true'),
+        ],
+      },
+    ];
+    const { diagrams, markdown } = buildEntityRelationshipDiagramMarkdown(objects);
+    expect(renderMermaidErDiagram(diagrams[0])).toBe(
+      'erDiagram\n' +
+        '  Plan__c ||--o{ Review__c : "Plan__c"\n' +
+        '  User |o..o{ Plan__c : "Owner__c, Rater__c"\n' +
+        '  User ||..o{ Review__c : "Reviewer__c"\n' +
+        '  Plan__c {\n' +
+        '    Lookup Active_Review__c FK "Review__c"\n' +
+        '    Lookup Final_Review__c FK "Review__c"\n' +
+        '  }',
+    );
+    expect(markdown).toContain('Lookups that point back up the hierarchy are listed as FK fields');
+    expect(markdown).toContain('(3 objects, 6 relationships)');
+  });
+
+  it('breaks lookup-only cycles deterministically and keeps self-relationships drawn', () => {
+    const edge = (parent: string, child: string, field: string): ErdRelationship => ({
+      parent,
+      child,
+      field,
+      kind: 'Lookup',
+      required: false,
+    });
+    const relationships = [
+      edge('A', 'B', 'A__c'),
+      edge('B', 'C', 'B__c'),
+      edge('C', 'A', 'C__c'),
+      edge('A', 'A', 'Self'),
+    ];
+    const { edges, fields } = partitionErdRelationships(relationships);
+    expect(edges.map((e) => e.field)).toEqual(['Self', 'A__c', 'B__c']);
+    expect(fields.map((e) => `${e.child}.${e.field}`)).toEqual(['A.C__c']);
+    expect(partitionErdRelationships([...relationships].reverse())).toEqual({ edges, fields });
+    const required = { ...edge('C', 'A', 'C__c'), required: true };
+    // The required lookup is kept first, so the cycle breaks at the last optional lookup instead.
+    expect(partitionErdRelationships([edge('A', 'B', 'A__c'), edge('B', 'C', 'B__c'), required]).fields).toEqual([
+      edge('B', 'C', 'B__c'),
+    ]);
+  });
+
+  it('omits the fields note when nothing is listed as a field', () => {
+    expect(buildEntityRelationshipDiagramMarkdown(clusters).markdown).not.toContain('FK fields');
+  });
 });
 
 describe('splitEntityRelationshipModel', () => {
@@ -255,11 +319,7 @@ describe('splitEntityRelationshipModel', () => {
     ];
     const { diagrams } = split(objects, { maxObjects: 2, hubs: ['User', 'Account'] });
     const group = diagrams.find((diagram) => diagram.relationships.some((edge) => edge.child === 'B'));
-    expect(group?.relationships.map((edge) => `${edge.child}.${edge.field}`)).toEqual([
-      'A.Acct',
-      'B.Acct',
-      'A.Owner',
-    ]);
+    expect(group?.relationships.map((edge) => `${edge.child}.${edge.field}`)).toEqual(['A.Acct', 'B.Acct', 'A.Owner']);
     expect(diagrams.filter((diagram) => diagram.relationships.some((edge) => edge.child === 'A'))).toHaveLength(1);
   });
 

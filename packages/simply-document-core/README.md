@@ -29,6 +29,7 @@ Everything below is exported from the package root. Removing or renaming an expo
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `buildEntityRelationshipModel(objects)`                                                                      | Builds sorted entities, relationship edges, and `skippedFields` from `ObjectItem[]`.             |
 | `splitEntityRelationshipModel(model, options?)`                                                              | Returns `{ diagrams, unrelatedObjects }`, splitting connected clusters above the size threshold. |
+| `partitionErdRelationships(relationships)`                                                                   | Returns `{ edges, fields }`: relationships to draw, and cycle-closing ones to list as fields.    |
 | `renderMermaidErDiagram(diagram)`                                                                            | Renders sorted Mermaid `erDiagram` source without a code fence or trailing newline.              |
 | `buildEntityRelationshipDiagramMarkdown(objects, options?)`                                                  | Returns `{ markdown, model, diagrams, unrelatedObjects }`, ready to save as Markdown.            |
 | `EntityRelationshipModel`, `ErdEntity`, `ErdRelationship`, `ErdRelationshipKind`, `ErdDiagram`, `ErdOptions` | Types for graph construction, splitting, and rendering.                                          |
@@ -80,8 +81,11 @@ const { markdown, model, diagrams } = buildEntityRelationshipDiagramMarkdown(obj
 // model.skippedFields reports relationship fields missing referenceTo.
 ```
 
-Only raw `Lookup`, `MasterDetail`, and `Hierarchy` types become edges; nodes have no field
-attributes. `CustomFieldItem.fieldType` preserves the raw metadata type when `type` is a display
+Only raw `Lookup`, `MasterDetail`, and `Hierarchy` types become edges. A relationship that would
+close a cycle (such as `Plan__c.Active_Review__c` pointing back at a Master-Detail child) is listed
+as an `FK` field in its object's box instead of drawn, strongest relationships kept first, so the
+diagram's layout has no cycles. Relationships between the same two objects with the same cardinality
+share one line labelled with all their fields. `CustomFieldItem.fieldType` preserves the raw metadata type when `type` is a display
 string such as `Lookup(Account)`. Raw `type: 'Lookup'` also works. `referenceTo` accepts a string or
 an array of target names. Hierarchy fields are self relationships. Standard relationships absent
 from DX metadata cannot be inferred.

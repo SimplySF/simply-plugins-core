@@ -57,6 +57,7 @@ export {
 export {
   buildEntityRelationshipModel,
   splitEntityRelationshipModel,
+  partitionErdRelationships,
   renderMermaidErDiagram,
   buildEntityRelationshipDiagramMarkdown,
   type EntityRelationshipModel,
