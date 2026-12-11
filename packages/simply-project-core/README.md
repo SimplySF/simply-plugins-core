@@ -95,6 +95,7 @@ await createRelease({
 | `createRelease`              | `false`                            | Publish a platform release for the source's version first. Needs `vcs`. |
 | `releaseTag`                 | latest pushed build tag            | The tag to publish from. Implies `createRelease`.                       |
 | `setDefault`                 | `false`                            | Make the new branch the project's default after pushing. Needs `vcs`.   |
+| `deleteSource`               | `false`                            | Then delete the source branch on the remote. Needs `setDefault`.        |
 | `vcs`                        | none                               | `{ provider, project }`, usually from `resolveReleaseVcs`.              |
 | `dryRun`                     | `false`                            | Plan only.                                                              |
 | `confirm`                    | none                               | Called once with the planned result; returning `false` changes nothing. |
@@ -107,6 +108,13 @@ tag that is reachable from the source and on the remote, skipping fallback tags.
 `status` is `Created`, `Would create`, `Commit rejected`, or `Declined`. If a hook rejects the commit,
 nothing is pushed: commit by hand on the new branch, then call `createRelease` again from there to
 finish.
+
+With `deleteSource`, the source branch is deleted on the remote once the new branch is the default.
+It is left alone if anyone pushed to it during the run. `sourceBranch` in the result reports
+`Deleted`, `Would delete`, or `Not deleted`, with the tip `commit` it had, so it can be restored with
+`git push <remote> <commit>:refs/heads/<source>`. A platform that refuses the delete (a protected
+branch, say) is reported as `Not deleted` with a warning, not thrown, since the new branch is already
+in place. The local source branch is never touched.
 
 ### Pre-commit hooks that change files
 

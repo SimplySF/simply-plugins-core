@@ -88,6 +88,7 @@ function fakeVcs(): CreateReleaseVcs & {
     findRelease: ReturnType<typeof vi.fn>;
     createRelease: ReturnType<typeof vi.fn>;
     setDefaultBranch: ReturnType<typeof vi.fn>;
+    deleteBranch: ReturnType<typeof vi.fn>;
   };
 } {
   const spies = {
@@ -98,6 +99,11 @@ function fakeVcs(): CreateReleaseVcs & {
         Promise.resolve({ ...release, webUrl: `https://example.com/releases/${release.tagName}`, raw: {} }),
       ),
     setDefaultBranch: vi.fn().mockResolvedValue(undefined),
+    // Deletes the branch in the bare remote, as the platform would.
+    deleteBranch: vi.fn().mockImplementation((_project: unknown, branch: string) => {
+      git(remote, 'branch', '-D', branch);
+      return Promise.resolve();
+    }),
   };
   return { provider: { kind: 'gitlab', ...spies } as unknown as VcsProvider, project: '123', spies };
 }
@@ -402,6 +408,96 @@ describe('createRelease', () => {
         "doesn't support creating releases",
       );
       expect(remoteBranches()).not.toContain('release/v1.3.0');
+    });
+  });
+
+  describe('deleting the source', () => {
+    it('deletes the source on the remote once the new branch is the default', async () => {
+      const vcs = fakeVcs();
+      const sourceTip = git(remote, 'rev-parse', 'release/v1.2.0');
+
+      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+
+      expect(vcs.spies.deleteBranch).toHaveBeenCalledWith('123', 'release/v1.2.0');
+      expect(vcs.spies.setDefaultBranch.mock.invocationCallOrder[0]).toBeLessThan(
+        vcs.spies.deleteBranch.mock.invocationCallOrder[0],
+      );
+      expect(result.sourceBranch).toEqual({ status: 'Deleted', commit: sourceTip });
+      expect(remoteBranches()).toEqual(['release/v1.3.0']);
+      expect(git(lead, 'for-each-ref', 'refs/remotes/origin/release/v1.2.0')).toBe('');
+      // The local branch the lead started on stays, and they're back on it.
+      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.2.0');
+    });
+
+    it('leaves the source alone when someone pushed to it during the run', async () => {
+      const vcs = fakeVcs();
+      // Another developer pushes a fix to the old release while the default is being set.
+      const other = path.join(root, 'other');
+      git(root, 'clone', '-q', '-b', 'release/v1.2.0', remote, other);
+      vcs.spies.setDefaultBranch.mockImplementation(() => {
+        git(other, 'config', 'user.email', 'dev@example.com');
+        git(other, 'config', 'user.name', 'Dev');
+        git(other, 'config', 'commit.gpgsign', 'false');
+        commit(other, 'hotfix.txt', 'late fix');
+        git(other, 'push', '-q', 'origin', 'release/v1.2.0');
+      });
+
+      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+
+      expect(result.status).toBe('Created');
+      expect(result.sourceBranch?.status).toBe('Not deleted');
+      expect(vcs.spies.deleteBranch).not.toHaveBeenCalled();
+      expect(remoteBranches()).toContain('release/v1.2.0');
+    });
+
+    it('reports a refused delete without throwing, and still goes back to the start branch', async () => {
+      const vcs = fakeVcs();
+      vcs.spies.deleteBranch.mockRejectedValue(new Error('GitLab API error: 403 Forbidden'));
+
+      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+
+      expect(result).toMatchObject({ status: 'Created', defaultBranch: { status: 'Set' } });
+      expect(result.sourceBranch?.status).toBe('Not deleted');
+      expect(remoteBranches()).toContain('release/v1.2.0');
+      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.2.0');
+    });
+
+    it('reports Would delete on a dry run, and deletes nothing on a dry run or a declined confirmation', async () => {
+      const vcs = fakeVcs();
+      const options = { type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead } as const;
+
+      const planned = await createRelease({ ...options, dryRun: true });
+      await createRelease({ ...options, confirm: vi.fn().mockResolvedValue(false) });
+
+      expect(planned.sourceBranch).toEqual({
+        status: 'Would delete',
+        commit: git(remote, 'rev-parse', 'release/v1.2.0'),
+      });
+      expect(vcs.spies.deleteBranch).not.toHaveBeenCalled();
+      expect(remoteBranches()).toEqual(['release/v1.2.0']);
+    });
+
+    it('reports Not deleted when a hook rejects the commit', async () => {
+      installHook(lead, 'commit-msg', 'exit 1');
+      const vcs = fakeVcs();
+
+      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+
+      expect(result.status).toBe('Commit rejected');
+      expect(result.sourceBranch?.status).toBe('Not deleted');
+      expect(vcs.spies.deleteBranch).not.toHaveBeenCalled();
+    });
+
+    it('fails before anything runs without setDefault, or with a provider that cannot delete branches', async () => {
+      await expect(createRelease({ type: 'minor', deleteSource: true, vcs: fakeVcs(), cwd: lead })).rejects.toThrow(
+        'needs setDefault',
+      );
+      const spies = { ...fakeVcs().spies, deleteBranch: undefined };
+      const noDelete = { provider: { kind: 'gitlab', ...spies } as unknown as VcsProvider, project: '123' };
+      await expect(
+        createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs: noDelete, cwd: lead }),
+      ).rejects.toThrow("doesn't support deleting branches");
+      expect(remoteBranches()).toEqual(['release/v1.2.0']);
     });
   });
 });

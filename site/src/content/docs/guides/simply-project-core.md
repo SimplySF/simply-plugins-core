@@ -126,6 +126,21 @@ const result = await createRelease({
 console.log(result.release?.status, result.release?.webUrl); // 'Created' or 'Already exists'
 ```
 
+### Deleting the source branch
+
+With `deleteSource: true` (which needs `setDefault: true`), the source branch is deleted on the remote
+once the new branch is the default. It is left alone if anyone pushed to it during the run, since
+those commits aren't on the new branch. `result.sourceBranch` reports `Deleted`, `Would delete`, or
+`Not deleted`, with the `commit` the branch was at, so it can be put back:
+
+```sh
+git push origin <commit>:refs/heads/release/v1.2.0
+```
+
+If the platform refuses (usually because release branches are protected), the run still returns
+`Created` with `sourceBranch.status` `Not deleted`, and logs a warning. The local source branch is
+never deleted.
+
 ### When a hook rejects the commit
 
 Nothing is pushed. The result's status is `Commit rejected`, with the hook's output in `commitError`,
