@@ -73,6 +73,11 @@ export type CreateReleaseResult = {
   release?: { tagName: string; name: string; status: 'Created' | 'Already exists' | 'Would create'; webUrl?: string };
   /** Whether the new branch became the project's default, when that was asked for. */
   defaultBranch?: { status: 'Set' | 'Would set' | 'Not set' };
+  /**
+   * The source branch on the remote, when deleting it was asked for. `commit` is the tip it had, so a
+   * deleted branch can be put back.
+   */
+  sourceBranch?: { status: 'Deleted' | 'Would delete' | 'Not deleted'; commit: string };
   /** The hook's output, when `status` is `Commit rejected`. */
   commitError?: string;
 };
@@ -96,6 +101,11 @@ export type CreateReleaseOptions = {
   releaseTag?: string;
   /** Make the new branch the project's default after pushing. Needs `vcs`. */
   setDefault?: boolean;
+  /**
+   * Once the new branch is the default, delete the source branch on the remote. Needs `setDefault`.
+   * It is left alone if anyone pushed to it during the run.
+   */
+  deleteSource?: boolean;
   vcs?: CreateReleaseVcs;
   dryRun?: boolean;
   /** Asked once before anything is changed, with the planned result. */
@@ -133,7 +143,11 @@ function assertOptions(options: CreateReleaseOptions, message: string): void {
       `Invalid ${options.type} increment ${String(options.increment)}. Use a whole number of at least 1.`,
     );
   }
+  assertPlatformSteps(options);
+}
 
+/** Checks that each platform step asked for has a provider that can do it. */
+function assertPlatformSteps(options: CreateReleaseOptions): void {
   const wantsRelease = wantsPlatformRelease(options);
   if ((wantsRelease || options.setDefault) && !options.vcs) {
     throw new Error('Creating a release or setting the default branch needs a VCS provider and project.');
@@ -144,6 +158,12 @@ function assertOptions(options: CreateReleaseOptions, message: string): void {
   }
   if (options.setDefault && !provider?.setDefaultBranch) {
     throw new Error(`The ${String(provider?.kind)} provider doesn't support setting the default branch.`);
+  }
+  if (options.deleteSource && !options.setDefault) {
+    throw new Error('Deleting the source branch needs setDefault, so it is no longer the default branch when it goes.');
+  }
+  if (options.deleteSource && !provider?.deleteBranch) {
+    throw new Error(`The ${String(provider?.kind)} provider doesn't support deleting branches.`);
   }
 }
 
@@ -315,6 +335,40 @@ async function cutBranch(plan: Plan, project: JsonObject): Promise<string | unde
   return commitError;
 }
 
+/**
+ * Deletes the source branch on the remote, once the new branch has been promoted. The branch is left
+ * alone if its tip moved during the run, since those commits aren't on the new branch, and a refusal
+ * from the platform is reported rather than thrown, because the new branch is already in place.
+ */
+async function deleteSourceBranch(
+  plan: Plan,
+  vcs: CreateReleaseVcs,
+  commit: string,
+): Promise<'Deleted' | 'Not deleted'> {
+  const { cwd, remote, source } = plan;
+  const restore = `git push ${remote} ${commit}:refs/heads/${source.name}`;
+  const heads = await runGit(cwd, ['ls-remote', '--heads', '--', remote, `refs/heads/${source.name}`]);
+  const tip = heads.split('\t')[0];
+  if (tip && tip !== commit) {
+    logger.warn(
+      `${source.name} moved on ${remote} during this run (it is now at ${tip}, not ${commit}), so it wasn't deleted. Move any new commits onto the new release, then delete it by hand.`,
+    );
+    return 'Not deleted';
+  }
+  try {
+    // Checked to exist in `assertOptions`.
+    await vcs.provider.deleteBranch?.(vcs.project, source.name);
+  } catch (error) {
+    logger.warn(
+      `${remote} refused to delete ${source.name}, so it is still there. Delete it by hand once that's allowed (a protected branch must be unprotected first). If it does go, restore it with \`${restore}\`.\n${error instanceof Error ? error.message : String(error)}`,
+    );
+    return 'Not deleted';
+  }
+  // So nothing sees the stale branch before the next `fetch --prune`.
+  await gitSucceeds(cwd, ['update-ref', '-d', `refs/remotes/${remote}/${source.name}`]);
+  return 'Deleted';
+}
+
 async function buildPlan(options: CreateReleaseOptions, message: string): Promise<{ plan: Plan; project: JsonObject }> {
   const remote = options.remote ?? 'origin';
   const prefix = options.packageReleaseBranchPrefix ?? 'release/';
@@ -356,6 +410,9 @@ async function buildPlan(options: CreateReleaseOptions, message: string): Promis
   }
   if (options.setDefault) {
     result.defaultBranch = { status: 'Would set' };
+  }
+  if (options.deleteSource) {
+    result.sourceBranch = { status: 'Would delete', commit: await runGit(cwd, ['rev-parse', remoteSource]) };
   }
   return { plan, project };
 }
@@ -401,6 +458,7 @@ export async function createRelease(options: CreateReleaseOptions): Promise<Crea
         status: 'Commit rejected',
         commitError,
         ...(result.defaultBranch ? { defaultBranch: { status: 'Not set' } } : {}),
+        ...(result.sourceBranch ? { sourceBranch: { ...result.sourceBranch, status: 'Not deleted' } } : {}),
       };
     }
   }
@@ -412,6 +470,9 @@ export async function createRelease(options: CreateReleaseOptions): Promise<Crea
   if (result.defaultBranch && vcs) {
     await vcs.provider.setDefaultBranch?.(vcs.project, target.name);
     result.defaultBranch = { status: 'Set' };
+  }
+  if (result.sourceBranch && vcs) {
+    result.sourceBranch.status = await deleteSourceBranch(plan, vcs, result.sourceBranch.commit);
   }
 
   await restoreStart(cwd, startBranch, startCommit);
