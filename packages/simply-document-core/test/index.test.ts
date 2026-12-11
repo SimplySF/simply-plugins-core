@@ -32,6 +32,7 @@ it('exports the expected set of runtime values', () => {
     'buildEntityRelationshipDiagramMarkdown',
     'buildEntityRelationshipModel',
     'buildTechnicalDesignDocumentHtml',
+    'partitionErdRelationships',
     'renderMermaidErDiagram',
     'splitEntityRelationshipModel',
   ]);

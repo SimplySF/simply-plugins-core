@@ -77,7 +77,8 @@ is on. A field that's a Lookup or Master-Detail with no `referenceTo` (missing, 
 
 Two fields between the same pair of objects produce two edges, each with its own label. That's
 intended: `Invoice__c.Billing_Account__c` and `Invoice__c.Shipping_Account__c` are different
-relationships.
+relationships. _(Amended by [0076](0076-erd-cycle-free-layout.md): they stay two relationships in the
+model, but render as one line labelled `"Billing_Account__c, Shipping_Account__c"`.)_
 
 **External objects.** A `referenceTo` that names an object not in the scan (typically `Account`,
 `User`, or a managed package's object) still gets a node, so the edge has somewhere to go. These are
@@ -94,6 +95,9 @@ Mermaid's `Name["Label"]` alias syntax may not be supported by the Mermaid versi
 
 **No attributes.** No fields appear inside the object boxes, not even the relationship fields. The
 edge label already names the field, and empty boxes are what keep a 30-object diagram readable.
+_Amended by [0076](0076-erd-cycle-free-layout.md): a relationship that would close a cycle is listed
+as an `FK` field in its object's box, and same-cardinality relationships between one pair of objects
+share a line._
 
 ### Known gap: standard relationships
 

@@ -81,8 +81,10 @@ const { markdown, model, diagrams, unrelatedObjects } = buildEntityRelationshipD
 ```
 
 Save `markdown` to a file, or paste each Mermaid block into Gliffy using **Create from code → Mermaid**.
-The diagram shows objects and Lookup, Master-Detail, and Hierarchy fields without field attributes.
-Pass raw metadata in `fieldType` (or `type` if it hasn't been formatted for display) and parents in
+The diagram shows objects and Lookup, Master-Detail, and Hierarchy fields as lines. A relationship
+that would close a cycle, such as a lookup from a parent to one specific Master-Detail child, is
+listed as an `FK` field inside its object's box instead, so the layout stays top-down. Several fields
+between the same two objects with the same cardinality share one line. Pass raw metadata in `fieldType` (or `type` if it hasn't been formatted for display) and parents in
 `referenceTo`. Missing parents are reported in `model.skippedFields`. Standard relationships absent
 from DX source aren't inferred. External parents are listed beside each diagram; unrelated objects
 are listed at the end.
@@ -94,4 +96,4 @@ removal. Non-hub objects connected only to hubs (including external ones) share 
 endpoint; any edge still unplaced gets its own diagram so every relationship appears somewhere.
 `oversized` counts in-project objects after splitting, while Markdown heading counts include
 external nodes. Use `buildEntityRelationshipModel`,
-`splitEntityRelationshipModel`, and `renderMermaidErDiagram` separately for other output workflows.
+`splitEntityRelationshipModel`, `partitionErdRelationships`, and `renderMermaidErDiagram` separately for other output workflows.
