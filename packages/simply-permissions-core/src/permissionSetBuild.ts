@@ -114,7 +114,10 @@ export type SourceFile = { path: string; git: GitFileStatus };
 export type ObjectAccessDecision = {
   object: string;
   fieldAccess: FieldAccess;
-  /** How many field permissions the permission set grants on this object (0 under `viewAllFields`). */
+  /**
+   * How many field permissions the permission set grants on this object. Under `viewAllFields`, only
+   * the fields the overrides name.
+   */
   fieldPermissionCount: number;
   reason: FieldAccessReason;
   /** The object's `.object-meta.xml`, when the scan found one. Its presence alone creates the object permission. */
@@ -281,7 +284,8 @@ export async function scanPermissionSetSource(directory: string): Promise<Permis
  * assembles the permission set's template data with every permission list sorted by API name.
  *
  * Baselines: every type grants read on each scanned object and tab visibility; `read-only` and
- * `view-all` also grant View All Fields (so no field permissions are emitted), `view-all` adds View
+ * `view-all` also grant View All Fields (so no field permissions are emitted, except for fields the
+ * overrides name, which are always emitted), `view-all` adds View
  * All Records, and `modify-all` grants full CRUD, Modify All Records, and edit on every field.
  */
 export function compilePermissionSet(
@@ -448,11 +452,20 @@ function compileWithDecisions(
     userPermissions: [],
   };
 
-  for (const [objectName, fields] of fieldPermissions.entries()) {
-    if (objectPermissions.get(objectName)?.viewAllFields) {
-      continue;
-    }
-    templateData.fieldPermissions.push(...fields.values());
+  /**
+   * The field permissions emitted for `objectName`. Under View All Fields, scanned fields are covered
+   * and dropped, but a field the overrides name is always kept: it's there on purpose, and View All
+   * Fields grants read, never edit.
+   */
+  const emittedFields = (objectName: string): FieldPermission[] => {
+    const fields = [...(fieldPermissions.get(objectName)?.values() ?? [])];
+    return objectPermissions.get(objectName)?.viewAllFields
+      ? fields.filter(({ field }) => config?.fieldPermissions?.[field] !== undefined)
+      : fields;
+  };
+
+  for (const objectName of fieldPermissions.keys()) {
+    templateData.fieldPermissions.push(...emittedFields(objectName));
   }
 
   for (const recordTypes of recordTypeVisibilities.values()) {
@@ -481,7 +494,7 @@ function compileWithDecisions(
     .map((object): ObjectAccessDecision => {
       const objectPermission = objectPermissions.get(object);
       const viewAllFields = objectPermission?.viewAllFields === true;
-      const fields = viewAllFields ? [] : [...(fieldPermissions.get(object)?.values() ?? [])];
+      const fields = emittedFields(object);
 
       let reason: FieldAccessReason;
       if (config?.objectPermissions?.[object]?.viewAllFields !== undefined) {
@@ -500,7 +513,8 @@ function compileWithDecisions(
         fieldPermissionCount: fields.length,
         reason,
         objectFile: scannedObjects.has(object) ? sourceFile(scan.sources?.objects[object]) : undefined,
-        fieldFiles: fields
+        // Under View All Fields the overrides, not field files, decide which fields get a permission.
+        fieldFiles: (viewAllFields ? [] : fields)
           .map(({ field }) => sourceFile(scan.sources?.fields[field]))
           .filter((file): file is SourceFile => file !== undefined)
           .sort((a, b) => a.path.localeCompare(b.path)),

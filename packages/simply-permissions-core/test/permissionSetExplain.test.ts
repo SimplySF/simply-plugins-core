@@ -168,6 +168,22 @@ describe('explainPermissionSets', () => {
     ]);
   });
 
+  it('counts fields the overrides name under View All Fields', async () => {
+    const config: PermissionSetBuildConfig = {
+      fieldPermissions: { 'Widget__c.Color__c': { readable: true } },
+      hasActivationRequired: false,
+    };
+
+    const { objects: decisions, fieldPermissionCount } = await explainOne('read-only', config);
+
+    expect(decisions.find(({ object }) => object === 'Widget__c')).toMatchObject({
+      fieldAccess: 'view-all-fields',
+      fieldPermissionCount: 1,
+      fieldFiles: [],
+    });
+    expect(fieldPermissionCount).toBe(2);
+  });
+
   it('attributes an object only the overrides name to config-only, with no files', async () => {
     const config: PermissionSetBuildConfig = {
       objectPermissions: { Contact: { allowRead: true } },
