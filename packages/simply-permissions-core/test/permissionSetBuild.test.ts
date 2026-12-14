@@ -227,6 +227,49 @@ describe('compilePermissionSet', () => {
 
     expect(data.fieldPermissions.map((f) => f.field)).toStrictEqual(['Account.Rating__c']);
   });
+
+  it('always keeps fields the overrides name, even under View All Fields', () => {
+    const data = compilePermissionSet(scan, {
+      type: 'read-only',
+      name: 'PS',
+      includeRecordTypes: false,
+      config: {
+        fieldPermissions: {
+          'Widget__c.Color__c': { editable: true },
+          'Widget__c.Size__c': { readable: true, editable: true },
+          'Widget__c.Shape__c': { readable: true },
+        },
+        hasActivationRequired: false,
+      },
+    });
+
+    expect(data.objectPermissions[0]).toMatchObject({ object: 'Widget__c', viewAllFields: true });
+    expect(data.fieldPermissions).toStrictEqual([
+      { field: 'Account.Rating__c', readable: true, editable: false },
+      { field: 'Widget__c.Color__c', readable: true, editable: true },
+      { field: 'Widget__c.Shape__c', readable: true, editable: false },
+      { field: 'Widget__c.Size__c', readable: true, editable: true },
+    ]);
+  });
+
+  it('keeps a field the overrides name on an object an override grants View All Fields', () => {
+    const data = compilePermissionSet(scan, {
+      type: 'modify-all',
+      name: 'PS',
+      includeRecordTypes: false,
+      config: {
+        objectPermissions: { Widget__c: { viewAllFields: true } },
+        fieldPermissions: { 'Widget__c.Color__c': { readable: true } },
+        hasActivationRequired: false,
+      },
+    });
+
+    expect(data.fieldPermissions).toStrictEqual([
+      { field: 'Account.Rating__c', readable: true, editable: true },
+      // The scanned field keeps its modify-all baseline; only the override's keys are layered on.
+      { field: 'Widget__c.Color__c', readable: true, editable: true },
+    ]);
+  });
 });
 
 describe('permission set build files', () => {
