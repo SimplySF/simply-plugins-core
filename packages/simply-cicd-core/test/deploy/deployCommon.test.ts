@@ -19,6 +19,7 @@ import chalk from 'chalk';
 import { execa } from 'execa';
 import { z } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
 import { cloneRepo } from '../../src/git.js';
 import { createVcsProvider } from '../../src/vcs/index.js';
 
@@ -65,6 +66,16 @@ vi.mock('../../src/logger.js', () => ({
     debug: vi.fn(),
   },
 }));
+// No sfdx-project.json by default; a test that needs one sets it.
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return {
+    ...actual,
+    readSfdxProject: vi.fn(async () => {
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    }),
+  };
+});
 vi.mock('../../src/sfApex.js', () => ({ runApexTests: vi.fn() }));
 vi.mock('../../src/sfPackages.js', () => ({ installPackageDependencies: vi.fn() }));
 vi.mock('../../src/sfPlugins.js', () => ({ installDeploymentPlugins: vi.fn() }));
@@ -79,7 +90,9 @@ const baseRunConfig = {
   vcsProvider: 'gitlab' as const,
 };
 
-function mockDeployFiles(overrides: { deployConfig?: unknown; progress?: unknown; rulesEnoent?: boolean } = {}): void {
+function mockDeployFiles(
+  overrides: { deployConfig?: unknown; progress?: unknown; rulesEnoent?: boolean; rules?: unknown } = {},
+): void {
   vi.mocked(fsPromises.readFile).mockImplementation(async (filePath) => {
     const p = filePath as string;
     if (p.includes('PROGRESS.json')) {
@@ -90,7 +103,7 @@ function mockDeployFiles(overrides: { deployConfig?: unknown; progress?: unknown
         const err = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
         throw err;
       }
-      return JSON.stringify({ rules: [] });
+      return JSON.stringify(overrides.rules ?? { rules: [] });
     }
     // Anything else is the deploy config file (default 'config/deploy.json', or overridden per-test).
     if (overrides.deployConfig === undefined) {
@@ -172,6 +185,90 @@ describe('deployCommon', () => {
       await expect(validateDeploymentRules(deploymentConfig, rulesFile)).rejects.toThrow(
         "Deployment with slug 'my-slug' is missing required stage 'postDeploy'.",
       );
+    });
+
+    describe('with sfdx-project.json dependencies', () => {
+      const projectWith = (...packages: string[]): SfdxProject => ({
+        packageDirectories: [
+          { path: 'force-app', default: true, dependencies: packages.map((pkg) => ({ package: pkg })) },
+        ],
+      });
+      const coreRule = { rules: [{ deploymentName: 'core', requireStages: ['postDeploy', 'unpackagedDeploy'] }] };
+      const missingCore =
+        "Deployment with name 'core' is a dependency in sfdx-project.json and is required by the deployment rules " +
+        "to run 'postDeploy', 'unpackagedDeploy', but it is missing from config/deploy.json.";
+
+      it.each(['core', 'core@2.20.2-4', 'core@2.20.2-4-somebranch'])(
+        'fails a rule for dependency %s that the config is missing',
+        async (pkg) => {
+          vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+
+          await expect(
+            validateDeploymentRules({ deployments: [] }, rulesFile, {
+              project: projectWith(pkg),
+              deployConfigFile: 'config/deploy.json',
+            }),
+          ).rejects.toThrow(missingCore);
+        },
+      );
+
+      it('reports a missing dependency together with a missing stage', async () => {
+        const rules = {
+          rules: [...coreRule.rules, { deploymentName: 'other', requireStages: ['postDeploy'] }],
+        };
+        vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(rules));
+
+        const result = validateDeploymentRules({ deployments: [{ name: 'other' }] }, rulesFile, {
+          project: projectWith('core@1.0.0-1'),
+          deployConfigFile: 'config/deploy.json',
+        });
+
+        await expect(result).rejects.toThrow(missingCore);
+        await expect(result).rejects.toThrow("Deployment with name 'other' is missing required stage 'postDeploy'.");
+      });
+
+      it('counts a dependency in a package directory that is not the default', async () => {
+        vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+        const project: SfdxProject = {
+          packageDirectories: [
+            { path: 'force-app', default: true },
+            { path: 'extras', dependencies: [{ package: 'core@1.0.0-1' }] },
+          ],
+        };
+
+        await expect(validateDeploymentRules({ deployments: [] }, rulesFile, { project })).rejects.toThrow(
+          'but it is missing from the deployment config.',
+        );
+      });
+
+      it.each([
+        ['a name that is not a dependency', coreRule, projectWith('fflib')],
+        ['a near-miss package name', coreRule, projectWith('core-extensions@1.0.0-1')],
+        [
+          'a slug-only rule',
+          { rules: [{ deploymentSlug: 'core', requireStages: ['postDeploy'] }] },
+          projectWith('core'),
+        ],
+        ['no sfdx-project.json', coreRule, undefined],
+      ])('skips a rule for a missing deployment with %s', async (_label, rules, project) => {
+        vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(rules));
+
+        await expect(validateDeploymentRules({ deployments: [] }, rulesFile, { project })).resolves.toBeUndefined();
+      });
+
+      it('checks the stages of a dependency the config does contain, as before', async () => {
+        vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+
+        await expect(
+          validateDeploymentRules(
+            { deployments: [{ name: 'core', postDeploy: true, unpackagedDeploy: true }] },
+            rulesFile,
+            {
+              project: projectWith('core'),
+            },
+          ),
+        ).resolves.toBeUndefined();
+      });
     });
   });
 
@@ -378,6 +475,24 @@ describe('deployCommon', () => {
       expect(cloneRepo).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Deployment config file not found'));
       expect(fsPromises.access).toHaveBeenCalledWith(expect.stringContaining('unpackagedDeploy.sh'));
+    });
+
+    it('fails before running anything when the config is missing a dependency a rule names', async () => {
+      mockDeployFiles({
+        rulesEnoent: false,
+        rules: { rules: [{ deploymentName: 'core', requireStages: ['unpackagedDeploy'] }] },
+      });
+      vi.mocked(readSfdxProject).mockResolvedValueOnce({
+        packageDirectories: [{ path: 'force-app', default: true, dependencies: [{ package: 'core@1.0.0-1' }] }],
+      });
+
+      await expect(
+        runDeploymentSteps({ ...baseRunConfig, stage: 'deploy-unpackaged', isProjectDeployment: true }),
+      ).rejects.toThrow(
+        "Deployment with name 'core' is a dependency in sfdx-project.json and is required by the deployment rules " +
+          "to run 'unpackagedDeploy', but it is missing from config/deploy.json.",
+      );
+      expect(execa).not.toHaveBeenCalled();
     });
 
     it("should process a deployment in the config file as local if name is 'local' or 'Local', skipping cloneRepo", async () => {
