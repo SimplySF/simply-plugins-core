@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.11.6](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.11.5...%40simplysf%2Fsimply-permissions-core%400.11.6) (2026-12-15)
+
+### Bug Fixes
+
+- **deps:** bump xmlbuilder2 from 4.0.3 to 4.1.0 ([#342](https://github.com/SimplySF/simply-plugins-core/issues/342)) ([92c3b26](https://github.com/SimplySF/simply-plugins-core/commit/92c3b26784beef59974a03af61d450effd5b80dd))
+- **simply-permissions-core:** keep a permission set file's line endings on rebuild ([#348](https://github.com/SimplySF/simply-plugins-core/issues/348)) ([4327809](https://github.com/SimplySF/simply-plugins-core/commit/432780932b5cb1d38458a8d6217c2fb44c61f71e))
+
 ## [0.11.5](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-permissions-core%400.11.4...%40simplysf%2Fsimply-permissions-core%400.11.5) (2026-12-14)
 
 ### Bug Fixes

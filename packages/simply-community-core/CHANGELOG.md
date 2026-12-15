@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.34](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-community-core%400.2.33...%40simplysf%2Fsimply-community-core%400.2.34) (2026-12-15)
+
+### Bug Fixes
+
+- **deps:** bump xmlbuilder2 from 4.0.3 to 4.1.0 ([#342](https://github.com/SimplySF/simply-plugins-core/issues/342)) ([92c3b26](https://github.com/SimplySF/simply-plugins-core/commit/92c3b26784beef59974a03af61d450effd5b80dd))
+
 ## [0.2.33](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-community-core%400.2.32...%40simplysf%2Fsimply-community-core%400.2.33) (2026-12-09)
 
 **Note:** Version bump only for package @simplysf/simply-community-core
