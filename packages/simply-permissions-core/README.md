@@ -75,7 +75,7 @@ This package is part of the [`@simplysf/simply`](https://github.com/SimplySF/sim
 Licensed under the [Apache-2.0](https://raw.githubusercontent.com/SimplySF/simply-plugins-core/main/LICENSE.txt) license.
 | `scanPermissionSetSource(directory)` | Scans a source directory for custom objects, permissionable fields, tabs, and record types, recording the file each object and field came from and the fields left out as required or master-detail. Like `sf project deploy start`, it honors `.forceignore` but not `.gitignore`. |
 | `compilePermissionSet(scan, options)` | Pure function: applies a `type` baseline (`read-only`/`view-all`/`modify-all`) and overrides to a scan, returning `PermissionSetTemplateData`. |
-| `writePermissionSet(data, name, output)` | Renders and writes `<output>/<name>.permissionset-meta.xml`. |
+| `writePermissionSet(data, name, output)` | Renders and writes `<output>/<name>.permissionset-meta.xml`. An existing file keeps its line endings (LF or CRLF) and final newline; a new one is LF. |
 | `loadPermissionSetBuildConfig(filePath)` | Loads and validates an overrides file (`PermissionSetBuildConfigSchema`). |
 | `loadPermissionSetBuildFile(filePath)` | Loads and validates a permission set build file (`PermissionSetBuildFileSchema`), which defines one permission set, into a `PermissionSetSpec`: a referenced overrides file loaded, the source directory checked. A file in the pre-0.7 `permissionSets` list format is rejected with `legacy-format`. |
 | `assertUniquePermissionSetNames(entries)` | Throws `duplicate-name` if two `{ file, spec }` entries declare the same permission set name, naming both files. |

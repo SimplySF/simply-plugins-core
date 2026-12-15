@@ -525,9 +525,32 @@ function compileWithDecisions(
   return { templateData, decisions };
 }
 
+/** The contents of `file`, or `undefined` when it doesn't exist. */
+async function readIfExists(file: string): Promise<string | undefined> {
+  try {
+    return await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/**
+ * `rendered` (LF line endings, no final newline) in `existing`'s formatting: its line endings, taken
+ * from its first line break, and its final newline or lack of one. Unchanged when there's no
+ * existing file or it has no line break, so a new file is LF, as before.
+ */
+function matchLineEndings(rendered: string, existing: string | undefined): string {
+  const eol = existing?.match(/\r?\n/)?.[0];
+  if (!existing || !eol) return rendered;
+  const lines = eol === '\n' ? rendered : rendered.replace(/\n/g, eol);
+  return /\r?\n$/.test(existing) ? `${lines}${eol}` : lines;
+}
+
 /**
  * Renders `templateData` to `<output>/<name>.permissionset-meta.xml`, creating `output` if needed
- * and overwriting any existing file.
+ * and overwriting any existing file. An existing file keeps its line endings (LF or CRLF) and its
+ * final newline, so a rebuild doesn't produce a whitespace-only diff.
  */
 export async function writePermissionSet(
   templateData: PermissionSetTemplateData,
@@ -536,7 +559,8 @@ export async function writePermissionSet(
 ): Promise<PermissionSetBuildResult> {
   const result = toBuildResult(templateData, name, output);
   await fs.mkdir(output, { recursive: true });
-  await fs.writeFile(result.path, buildPermissionSetXml(templateData));
+  const existing = await readIfExists(result.path);
+  await fs.writeFile(result.path, matchLineEndings(buildPermissionSetXml(templateData), existing));
 
   return result;
 }
@@ -587,14 +611,9 @@ async function checkPermissionSet(
 ): Promise<PermissionSetCheckResult> {
   const result = toBuildResult(templateData, name, output);
 
-  let existing: string;
-  try {
-    existing = await fs.readFile(result.path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { ...result, status: 'missing' };
-    }
-    throw error;
+  const existing = await readIfExists(result.path);
+  if (existing === undefined) {
+    return { ...result, status: 'missing' };
   }
 
   return { ...result, status: isSameXml(buildPermissionSetXml(templateData), existing) ? 'up-to-date' : 'drifted' };
