@@ -562,6 +562,63 @@ describe('permission set build files', () => {
       expect(admin).not.toContain('Widget__c.Widget__c');
       expect(fs.readFileSync(results[0].path, 'utf-8')).not.toContain('<recordTypeVisibilities>');
     });
+
+    describe('line endings', () => {
+      const spec = (output: string): PermissionSetSpec => ({
+        type: 'read-only',
+        name: 'Reader',
+        includeRecordTypes: false,
+        directory: source,
+        output,
+      });
+      const generate = async (existing?: string): Promise<string> => {
+        const output = path.join(root, 'out');
+        const file = path.join(output, 'Reader.permissionset-meta.xml');
+        if (existing !== undefined) {
+          fs.mkdirSync(output, { recursive: true });
+          fs.writeFileSync(file, existing);
+        }
+        await generatePermissionSets([spec(output)]);
+        return fs.readFileSync(file, 'utf-8');
+      };
+
+      it('writes a new file with LF line endings and no final newline, as before', async () => {
+        const written = await generate();
+
+        expect(written).toContain('\n');
+        expect(written).not.toContain('\r');
+        expect(written.endsWith('>')).toBe(true);
+      });
+
+      it.each([
+        ['CRLF with a final newline', '<?xml version="1.0"?>\r\n<PermissionSet>\r\n</PermissionSet>\r\n', '\r\n', true],
+        ['CRLF without a final newline', '<?xml version="1.0"?>\r\n<PermissionSet>\r\n</PermissionSet>', '\r\n', false],
+        ['LF with a final newline', '<?xml version="1.0"?>\n<PermissionSet>\n</PermissionSet>\n', '\n', true],
+        ['LF without a final newline', '<?xml version="1.0"?>\n<PermissionSet>\n</PermissionSet>', '\n', false],
+      ])('keeps an existing file %s', async (_label, existing, eol, finalNewline) => {
+        const written = await generate(existing);
+
+        const lines = written.split(eol);
+        expect(lines.length).toBeGreaterThan(3);
+        // Every line break is `eol`: no bare LF left in a CRLF file, no CR added to an LF file.
+        expect(lines.every((line) => !line.includes('\n') && !line.includes('\r'))).toBe(true);
+        expect(written.endsWith(eol)).toBe(finalNewline);
+      });
+
+      it('takes the line ending from the first line break of a mixed file', async () => {
+        const written = await generate('<?xml version="1.0"?>\r\n<PermissionSet>\n</PermissionSet>\n');
+
+        expect(written.split('\r\n').every((line) => !line.includes('\n'))).toBe(true);
+        expect(written.endsWith('\r\n')).toBe(true);
+      });
+
+      it('leaves an existing CRLF file up to date for --check', async () => {
+        const output = path.join(root, 'out');
+        await generate('<?xml version="1.0"?>\r\n<PermissionSet>\r\n</PermissionSet>\r\n');
+
+        expect((await checkPermissionSets([spec(output)]))[0].status).toBe('up-to-date');
+      });
+    });
   });
 
   describe('checkPermissionSets', () => {
