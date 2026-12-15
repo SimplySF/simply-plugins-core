@@ -18,7 +18,7 @@ import type { z } from 'zod';
 import { logger } from '../logger.js';
 import { deployConfigSchema } from '../schemas/deployConfig.js';
 import { deployRulesSchema } from '../schemas/deployRules.js';
-import { determineDeployConfigFile, loadValidatedJsonFile } from './deployCommon.js';
+import { determineDeployConfigFile, loadAndValidateDeployConfig, loadValidatedJsonFile } from './deployCommon.js';
 
 export type ValidateDeployFilesOptions = {
   deployConfigFile?: string;
@@ -41,9 +41,11 @@ async function validateFile<T>(filePath: string, schema: z.ZodType<T>): Promise<
 }
 
 /**
- * Validates the deployment config and deployment rules files against their JSON schemas.
- * Each is validated independently: a missing file is skipped (warned, not fatal), but a malformed
- * or schema-invalid file throws.
+ * Validates the deployment config and deployment rules files against their JSON schemas, then the
+ * config against the rules as a deploy would (see `validateDeploymentRules`), including a rule for
+ * an `sfdx-project.json` dependency the config is missing. Each schema is validated independently:
+ * a missing file is skipped (warned, not fatal), but a malformed or schema-invalid file throws. A
+ * missing config is checked against the rules as an empty one.
  */
 export async function validateDeployFiles(options: ValidateDeployFilesOptions): Promise<void> {
   const resolvedDeployConfigFile = determineDeployConfigFile(options.sourceBranchName, options.deployConfigFile);
@@ -58,5 +60,9 @@ export async function validateDeployFiles(options: ValidateDeployFilesOptions): 
     await validateFile(options.deployRulesFile, deployRulesSchema);
   } else {
     logger.warn('No deployment rules file specified. Skipping validation.');
+  }
+
+  if (resolvedDeployConfigFile && options.deployRulesFile) {
+    await loadAndValidateDeployConfig(resolvedDeployConfigFile, options.deployRulesFile);
   }
 }
