@@ -19,6 +19,7 @@ import path from 'node:path';
 import chalk from 'chalk';
 import { execa } from 'execa';
 import type { z } from 'zod';
+import { readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
 import { createVcsProvider, type VcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { cloneRepo } from '../git.js';
 import { logger } from '../logger.js';
@@ -84,8 +85,56 @@ export async function loadValidatedJsonFile<T>(filePath: string, schema: z.ZodTy
   return validateWithSchema(schema, JSON.parse(contents) as unknown, filePath);
 }
 
-/** Validates a deployment configuration against a set of deployment rules (e.g. "prod must run postDeploy"). */
-export async function validateDeploymentRules(deploymentConfig: DeployConfig, rulesFile: string): Promise<void> {
+/**
+ * `sfdx-project.json` in the working directory, or `undefined` when there isn't one (e.g. a
+ * happy-soup repository). An unreadable or invalid file still throws.
+ */
+async function readOptionalSfdxProject(): Promise<SfdxProject | undefined> {
+  try {
+    return await readSfdxProject();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      logger.debug('No sfdx-project.json in the working directory; deployment rules are not checked against it.');
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Whether `deploymentName` is a package dependency in any of `project`'s package directories: a
+ * dependency whose `package` is the name itself, or a version alias of it (`name@1.2.3-4`, and a 2GP
+ * branch version's `name@1.2.3-4-branch`). The same `name@` prefix `cloneRepo` resolves a ref from.
+ */
+function isSfdxDependency(project: SfdxProject, deploymentName: string): boolean {
+  return project.packageDirectories.some((directory) =>
+    (directory.dependencies ?? []).some(
+      ({ package: pkg }) => pkg === deploymentName || pkg?.startsWith(`${deploymentName}@`),
+    ),
+  );
+}
+
+export type ValidateDeploymentRulesOptions = {
+  /**
+   * The parsed `sfdx-project.json`. When given, a rule whose `deploymentName` is a dependency there
+   * but that matches no deployment in the config fails, instead of being skipped.
+   */
+  project?: SfdxProject;
+  /** The deployment config's path, named in that failure. */
+  deployConfigFile?: string;
+};
+
+/**
+ * Validates a deployment configuration against a set of deployment rules (e.g. "prod must run
+ * postDeploy"). A rule for a deployment the config doesn't contain is skipped, unless
+ * `options.project` lists that deployment as a package dependency: then it's a failure, since the
+ * package would never run its required stages.
+ */
+export async function validateDeploymentRules(
+  deploymentConfig: DeployConfig,
+  rulesFile: string,
+  options: ValidateDeploymentRulesOptions = {},
+): Promise<void> {
   let rulesConfig: DeployRules;
   try {
     rulesConfig = await loadValidatedJsonFile(rulesFile, deployRulesSchema);
@@ -120,6 +169,12 @@ export async function validateDeploymentRules(deploymentConfig: DeployConfig, ru
           errors.push(`Deployment with ${identifier} is missing required stage '${requiredStage}'.`);
         }
       }
+    } else if (rule.deploymentName && options.project && isSfdxDependency(options.project, rule.deploymentName)) {
+      const stages = rule.requireStages.map((stage) => `'${stage}'`).join(', ');
+      errors.push(
+        `Deployment with name '${rule.deploymentName}' is a dependency in sfdx-project.json and is required by ` +
+          `the deployment rules to run ${stages}, but it is missing from ${options.deployConfigFile ?? 'the deployment config'}.`,
+      );
     }
   }
 
@@ -321,21 +376,48 @@ export async function loadProgress(deployProgressFile: string): Promise<DeployPr
 
 type LoadDeployConfigResult = { found: true; config: DeployConfig } | { found: false };
 
-async function loadDeployConfig(deployConfigFile: string, deployRulesFile: string): Promise<LoadDeployConfigResult> {
+/**
+ * The deployment config at `deployConfigFile`, or `undefined` when the file doesn't exist.
+ *
+ * @throws {Error} If the file is malformed or schema-invalid.
+ */
+async function loadOptionalDeployConfig(deployConfigFile: string): Promise<DeployConfig | undefined> {
   try {
-    const deploymentConfig = await loadValidatedJsonFile(deployConfigFile, deployConfigSchema);
-    await validateDeploymentRules(deploymentConfig, deployRulesFile);
-    return { found: true, config: deploymentConfig };
+    return await loadValidatedJsonFile(deployConfigFile, deployConfigSchema);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      logger.warn(
-        `Deployment config file not found at ${deployConfigFile}. Skipping deployments from config for this stage.`,
-      );
-      return { found: false };
+      return undefined;
     }
     logger.error(`Failed to read or validate ${deployConfigFile}: ${(error as Error).message}`);
     throw error;
   }
+}
+
+/**
+ * Loads the deployment config and checks it against the deployment rules and `sfdx-project.json`'s
+ * dependencies. A missing config is checked as an empty one, so a rule for a dependency still fails.
+ */
+export async function loadAndValidateDeployConfig(
+  deployConfigFile: string,
+  deployRulesFile: string,
+): Promise<DeployConfig | undefined> {
+  const deploymentConfig = await loadOptionalDeployConfig(deployConfigFile);
+  await validateDeploymentRules(deploymentConfig ?? { deployments: [] }, deployRulesFile, {
+    project: await readOptionalSfdxProject(),
+    deployConfigFile,
+  });
+  return deploymentConfig;
+}
+
+async function loadDeployConfig(deployConfigFile: string, deployRulesFile: string): Promise<LoadDeployConfigResult> {
+  const deploymentConfig = await loadAndValidateDeployConfig(deployConfigFile, deployRulesFile);
+  if (!deploymentConfig) {
+    logger.warn(
+      `Deployment config file not found at ${deployConfigFile}. Skipping deployments from config for this stage.`,
+    );
+    return { found: false };
+  }
+  return { found: true, config: deploymentConfig };
 }
 
 function resolveStartFrom(

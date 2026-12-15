@@ -83,6 +83,17 @@ describe('toDependencyRef', () => {
     expect(toDependencyRef(pin, format)).toBe(ref);
   });
 
+  it.each([
+    ['2.20.2-4-somebranch', defaultFormat, 'v2.20.2.4-somebranch'],
+    ['2.20.2-4-feature-x', defaultFormat, 'v2.20.2.4-feature-x'],
+    ['2.20.2-4-somebranch', semverFormat, '2.20.2+4-somebranch'],
+  ])(
+    'should render a 2GP branch version alias %s through the format with its branch as the suffix',
+    (pin, format, ref) => {
+      expect(toDependencyRef(pin, format)).toBe(ref);
+    },
+  );
+
   it('should keep the v<pin> reading for a pin that is not a full version', () => {
     expect(toDependencyRef('1.2.3-LATEST', semverFormat)).toBe('v1.2.3-LATEST');
   });

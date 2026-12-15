@@ -158,6 +158,7 @@ it('exports the expected set of runtime values', () => {
     'listInstalledPackages',
     'listStagingBaseBranches',
     'listVcsProviderKinds',
+    'loadAndValidateDeployConfig',
     'loadCicdSfDevRc',
     'loadProgress',
     'loadReleaseConfig',

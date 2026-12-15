@@ -36,13 +36,15 @@ export type CloneRepoOptions = {
 /**
  * The git tag a dependency pinned at `versionPart` was recorded under. `1.2.3-4` and `1.2.3.4` are
  * rendered through the project's version tag format, on the assumption that dependencies share the
- * project's tag convention (a deployment's explicit `ref` covers one that doesn't). Anything else,
- * e.g. `1.2.3-LATEST`, keeps the original `v<pin>` reading.
+ * project's tag convention (a deployment's explicit `ref` covers one that doesn't). A 2GP branch
+ * version's alias, `1.2.3-4-<branch>`, renders the same way with `-<branch>` appended, as
+ * `createPackageVersion` tagged it. Anything else, e.g. `1.2.3-LATEST`, keeps the original `v<pin>`
+ * reading.
  */
 export function toDependencyRef(versionPart: string, versionTagFormat: VersionTagFormat): string {
-  const match = /^(?<version>\d+\.\d+\.\d+)[-.](?<build>\d+)$/.exec(versionPart);
+  const match = /^(?<version>\d+\.\d+\.\d+)[-.](?<build>\d+)(?:-(?<branch>.+))?$/.exec(versionPart);
   if (match?.groups) {
-    return versionTagFormat.render(`${match.groups.version}.${match.groups.build}`);
+    return versionTagFormat.render(`${match.groups.version}.${match.groups.build}`, match.groups.branch);
   }
   return `v${versionPart}`;
 }

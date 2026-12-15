@@ -16,6 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSfdxProject } from '@simplysf/simply-core';
 import { logger } from '../../src/logger.js';
 import { validateDeployFiles } from '../../src/deploy/validate.js';
 
@@ -24,8 +25,18 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, promises: { ...actual.promises, readFile: vi.fn() } };
 });
 vi.mock('../../src/logger.js', () => ({
-  logger: { success: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  logger: { success: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+// No sfdx-project.json by default; a test that needs one sets it.
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return {
+    ...actual,
+    readSfdxProject: vi.fn(async () => {
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    }),
+  };
+});
 
 const VALID_CONFIG = JSON.stringify({ deployments: [{ name: 'local', unpackagedDeploy: true }] });
 const VALID_RULES = JSON.stringify({ rules: [] });
@@ -138,5 +149,56 @@ describe('validateDeployFiles', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('No deployment config file'));
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('No deployment rules file'));
     expect(fs.readFile).not.toHaveBeenCalled();
+  });
+
+  describe('checking the config against the rules', () => {
+    const CORE_RULE = JSON.stringify({ rules: [{ deploymentName: 'core', requireStages: ['postDeploy'] }] });
+    const missingCore = (file: string): string =>
+      "Deployment with name 'core' is a dependency in sfdx-project.json and is required by the deployment rules " +
+      `to run 'postDeploy', but it is missing from ${file}.`;
+
+    beforeEach(() => {
+      vi.mocked(readSfdxProject).mockResolvedValueOnce({
+        packageDirectories: [{ path: 'force-app', default: true, dependencies: [{ package: 'core@2.20.2-4' }] }],
+      });
+    });
+
+    it('fails a rule for an sfdx-project.json dependency the config is missing', async () => {
+      mockFiles({ 'deploy.json': VALID_CONFIG, 'deploy-rules.json': CORE_RULE });
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).rejects.toThrow(missingCore('deploy.json'));
+    });
+
+    it('fails the same rule when the config file is missing altogether', async () => {
+      mockFiles({ 'deploy.json': notFound, 'deploy-rules.json': CORE_RULE });
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).rejects.toThrow(missingCore('deploy.json'));
+    });
+
+    it('fails a deployment that is missing a required stage, as a deploy would', async () => {
+      mockFiles({
+        'deploy.json': JSON.stringify({ deployments: [{ name: 'core', slug: 'group/core', unpackagedDeploy: true }] }),
+        'deploy-rules.json': CORE_RULE,
+      });
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).rejects.toThrow("Deployment with name 'core' is missing required stage 'postDeploy'.");
+    });
+
+    it('passes when the config has the dependency with its required stages', async () => {
+      mockFiles({
+        'deploy.json': JSON.stringify({ deployments: [{ name: 'core', slug: 'group/core', postDeploy: true }] }),
+        'deploy-rules.json': CORE_RULE,
+      });
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).resolves.toBeUndefined();
+    });
   });
 });

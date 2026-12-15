@@ -116,6 +116,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0074](0074-data-export-import.md)                                   | `simply data export`/`import`: choose the API and batch size                          | Implemented (core); plugin pending                                    |
 | [0075](0075-release-create-delete-source.md)                         | Deleting the source branch after `release create` promotes the new one                | Implemented (core); plugin pending                                    |
 | [0076](0076-erd-cycle-free-layout.md)                                | `simply document erd`: cycle-closing relationships as fields, merged lines            | Implemented (core); plugin pending                                    |
+| [0077](0077-deploy-rules-sfdx-dependencies.md)                       | Deploy rules: fail on a dependency missing from the deploy config                     | Draft                                                                 |
 
 ## Template
 
