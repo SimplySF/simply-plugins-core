@@ -49,6 +49,11 @@ vi.mock('node:fs', async (importOriginal) => {
     promises: { ...actual.promises, access: vi.fn(), readFile: vi.fn(), writeFile: vi.fn(), rename: vi.fn() },
   };
 });
+// A merge request whose base can't be compared with, so every dependency counts as changed.
+vi.mock('../../src/deploy/mergeRequestBase.js', () => ({
+  detectMergeRequest: vi.fn(async () => ({ baseSha: 'base', baseIsBranchTip: false })),
+  readMergeRequestBaseProject: vi.fn(async () => undefined),
+}));
 vi.mock('../../src/git.js', () => ({ cloneRepo: vi.fn() }));
 // The real factory, wrapped so a test can see the options a provider was built with.
 vi.mock('../../src/vcs/index.js', async (importOriginal) => {
@@ -254,6 +259,66 @@ describe('deployCommon', () => {
         vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(rules));
 
         await expect(validateDeploymentRules({ deployments: [] }, rulesFile, { project })).resolves.toBeUndefined();
+      });
+
+      describe('compared with the merge request base', () => {
+        const validate = (project: SfdxProject, base: SfdxProject | undefined): Promise<void> => {
+          vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+          return validateDeploymentRules({ deployments: [] }, rulesFile, {
+            project,
+            loadBaseProject: async () => base,
+            deployConfigFile: 'config/deploy.json',
+          });
+        };
+
+        it('skips a dependency whose version is unchanged', async () => {
+          await expect(
+            validate(projectWith('core@1.0.0-1', 'other@2.0.0-1'), projectWith('core@1.0.0-1', 'other@1.0.0-1')),
+          ).resolves.toBeUndefined();
+        });
+
+        it.each<[string, SfdxProject, SfdxProject | undefined]>([
+          ['upgraded', projectWith('core@1.1.0-1'), projectWith('core@1.0.0-1')],
+          ['downgraded', projectWith('core@1.0.0-1'), projectWith('core@1.1.0-1')],
+          ['newly added', projectWith('core@1.0.0-1'), projectWith('other@1.0.0-1')],
+          ['not comparable, with no base project', projectWith('core@1.0.0-1'), undefined],
+          [
+            'repinned through versionNumber',
+            { packageDirectories: [{ dependencies: [{ package: 'core', versionNumber: '1.1.0.LATEST' }] }] },
+            { packageDirectories: [{ dependencies: [{ package: 'core', versionNumber: '1.0.0.LATEST' }] }] },
+          ],
+          [
+            'repointed to another ID under the same alias',
+            { ...projectWith('core'), packageAliases: { core: '04t000000000002' } },
+            { ...projectWith('core'), packageAliases: { core: '04t000000000001' } },
+          ],
+        ])('fails a dependency that is %s', async (_label, project, base) => {
+          await expect(validate(project, base)).rejects.toThrow(missingCore);
+        });
+
+        it('does not load the base when no rule would fail', async () => {
+          vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+          const loadBaseProject = vi.fn();
+
+          await validateDeploymentRules({ deployments: [] }, rulesFile, {
+            project: projectWith('other@1.0.0-1'),
+            loadBaseProject,
+          });
+
+          expect(loadBaseProject).not.toHaveBeenCalled();
+        });
+
+        it('still checks the stages of an unchanged dependency the config contains', async () => {
+          vi.mocked(fsPromises.readFile).mockResolvedValue(JSON.stringify(coreRule));
+          const project = projectWith('core@1.0.0-1');
+
+          await expect(
+            validateDeploymentRules({ deployments: [{ name: 'core', postDeploy: true }] }, rulesFile, {
+              project,
+              loadBaseProject: async () => project,
+            }),
+          ).rejects.toThrow("missing required stage 'unpackagedDeploy'");
+        });
       });
 
       it('checks the stages of a dependency the config does contain, as before', async () => {

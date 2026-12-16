@@ -3,6 +3,7 @@
 **Status:** Draft
 **Package:** `simply-cicd-core` (consumed by `simply-cicd` in `simply-plugins`)
 **Date:** 2026-12-15
+**Amended by:** [0078](0078-deploy-rules-changed-dependencies.md) (only a dependency the merge request changes fails)
 
 ## Problem
 

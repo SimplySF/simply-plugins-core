@@ -43,9 +43,10 @@ async function validateFile<T>(filePath: string, schema: z.ZodType<T>): Promise<
 /**
  * Validates the deployment config and deployment rules files against their JSON schemas, then the
  * config against the rules as a deploy would (see `validateDeploymentRules`), including a rule for
- * an `sfdx-project.json` dependency the config is missing. Each schema is validated independently:
- * a missing file is skipped (warned, not fatal), but a malformed or schema-invalid file throws. A
- * missing config is checked against the rules as an empty one.
+ * an `sfdx-project.json` dependency that the current merge request changes and the config is
+ * missing. Each schema is validated independently: a missing file is skipped (warned, not fatal),
+ * but a malformed or schema-invalid file throws. A missing config is checked against the rules as an
+ * empty one.
  */
 export async function validateDeployFiles(options: ValidateDeployFilesOptions): Promise<void> {
   const resolvedDeployConfigFile = determineDeployConfigFile(options.sourceBranchName, options.deployConfigFile);

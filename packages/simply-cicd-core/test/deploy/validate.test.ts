@@ -18,6 +18,7 @@ import { promises as fs } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSfdxProject } from '@simplysf/simply-core';
 import { logger } from '../../src/logger.js';
+import { detectMergeRequest, readMergeRequestBaseProject } from '../../src/deploy/mergeRequestBase.js';
 import { validateDeployFiles } from '../../src/deploy/validate.js';
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -26,6 +27,11 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 vi.mock('../../src/logger.js', () => ({
   logger: { success: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+// A merge request whose base can't be compared with by default, so every dependency counts as changed.
+vi.mock('../../src/deploy/mergeRequestBase.js', () => ({
+  detectMergeRequest: vi.fn(async () => ({ baseSha: 'base', baseIsBranchTip: false })),
+  readMergeRequestBaseProject: vi.fn(async () => undefined),
 }));
 // No sfdx-project.json by default; a test that needs one sets it.
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
@@ -169,6 +175,27 @@ describe('validateDeployFiles', () => {
       await expect(
         validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
       ).rejects.toThrow(missingCore('deploy.json'));
+    });
+
+    it('passes when the merge request does not change the dependency', async () => {
+      mockFiles({ 'deploy.json': notFound, 'deploy-rules.json': CORE_RULE });
+      vi.mocked(readMergeRequestBaseProject).mockResolvedValueOnce({
+        packageDirectories: [{ path: 'force-app', dependencies: [{ package: 'core@2.20.2-4' }] }],
+      });
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('passes outside a merge request', async () => {
+      mockFiles({ 'deploy.json': VALID_CONFIG, 'deploy-rules.json': CORE_RULE });
+      vi.mocked(detectMergeRequest).mockResolvedValueOnce(undefined);
+
+      await expect(
+        validateDeployFiles({ deployConfigFile: 'deploy.json', deployRulesFile: 'deploy-rules.json' }),
+      ).resolves.toBeUndefined();
+      expect(readMergeRequestBaseProject).not.toHaveBeenCalled();
     });
 
     it('fails the same rule when the config file is missing altogether', async () => {

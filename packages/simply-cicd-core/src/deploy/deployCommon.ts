@@ -29,6 +29,7 @@ import { installDeploymentPlugins } from '../sfPlugins.js';
 import { deployConfigSchema, type DeployConfig } from '../schemas/deployConfig.js';
 import { deployProgressSchema, type DeployProgress } from '../schemas/deployProgress.js';
 import { deployRulesSchema, type DeployRules } from '../schemas/deployRules.js';
+import { detectMergeRequest, readMergeRequestBaseProject } from './mergeRequestBase.js';
 
 /**
  * A Salesforce org this command operates on, referenced by an alias the calling pipeline has
@@ -102,15 +103,20 @@ async function readOptionalSfdxProject(): Promise<SfdxProject | undefined> {
 }
 
 /**
- * Whether `deploymentName` is a package dependency in any of `project`'s package directories: a
- * dependency whose `package` is the name itself, or a version alias of it (`name@1.2.3-4`, and a 2GP
- * branch version's `name@1.2.3-4-branch`). The same `name@` prefix `cloneRepo` resolves a ref from.
+ * The distinct versions of `deploymentName` that `project`'s package directories depend on, empty
+ * when none do. A dependency counts when its `package` is the name itself, or a version alias of it
+ * (`name@1.2.3-4`, and a 2GP branch version's `name@1.2.3-4-branch`): the same `name@` prefix
+ * `cloneRepo` resolves a ref from. Each version is a comparable key of everything that pins it,
+ * including the ID its alias points to.
  */
-function isSfdxDependency(project: SfdxProject, deploymentName: string): boolean {
-  return project.packageDirectories.some((directory) =>
-    (directory.dependencies ?? []).some(
-      ({ package: pkg }) => pkg === deploymentName || pkg?.startsWith(`${deploymentName}@`),
-    ),
+function getSfdxDependencyVersions(project: SfdxProject, deploymentName: string): Set<string> {
+  return new Set(
+    project.packageDirectories
+      .flatMap((directory) => directory.dependencies ?? [])
+      .filter(({ package: pkg }) => pkg === deploymentName || pkg?.startsWith(`${deploymentName}@`))
+      .map(({ package: pkg, versionNumber, branch }) =>
+        JSON.stringify([pkg, versionNumber, branch, project.packageAliases?.[pkg ?? '']]),
+      ),
   );
 }
 
@@ -120,15 +126,47 @@ export type ValidateDeploymentRulesOptions = {
    * but that matches no deployment in the config fails, instead of being skipped.
    */
   project?: SfdxProject;
+  /**
+   * Loads `sfdx-project.json` as it was before the change being validated, which limits that failure
+   * to a dependency whose version isn't in it. When it resolves to `undefined`, every dependency
+   * counts as changed. Only called when a rule would otherwise fail.
+   */
+  loadBaseProject?: () => Promise<SfdxProject | undefined>;
   /** The deployment config's path, named in that failure. */
   deployConfigFile?: string;
 };
+
+/** A dependency a rule names but the deployment config is missing, and the error that makes. */
+type MissingDependency = { name: string; versions: Set<string>; error: string };
+
+/** The errors of the `missing` dependencies with a version the base project doesn't have. */
+async function getChangedDependencyErrors(
+  missing: MissingDependency[],
+  loadBaseProject: ValidateDeploymentRulesOptions['loadBaseProject'],
+): Promise<string[]> {
+  if (missing.length === 0) {
+    return [];
+  }
+
+  const baseProject = await loadBaseProject?.();
+  const errors: string[] = [];
+  for (const { name, versions, error } of missing) {
+    const baseVersions = baseProject ? getSfdxDependencyVersions(baseProject, name) : new Set<string>();
+    if ([...versions].every((version) => baseVersions.has(version))) {
+      logger.info(`Dependency '${name}' is unchanged in this merge request, so it needs no deployment entry.`);
+    } else {
+      errors.push(error);
+    }
+  }
+  return errors;
+}
 
 /**
  * Validates a deployment configuration against a set of deployment rules (e.g. "prod must run
  * postDeploy"). A rule for a deployment the config doesn't contain is skipped, unless
  * `options.project` lists that deployment as a package dependency: then it's a failure, since the
- * package would never run its required stages.
+ * package would never run its required stages. `options.loadBaseProject` excuses a dependency whose
+ * version hasn't changed, since it has nothing new to deploy.
  */
 export async function validateDeploymentRules(
   deploymentConfig: DeployConfig,
@@ -148,6 +186,7 @@ export async function validateDeploymentRules(
   }
 
   const errors: string[] = [];
+  const missingDependencies: MissingDependency[] = [];
   for (const rule of rulesConfig.rules) {
     const deployment = deploymentConfig.deployments.find((d) => {
       const matchesName = Boolean(rule.deploymentName) && d.name === rule.deploymentName;
@@ -169,14 +208,22 @@ export async function validateDeploymentRules(
           errors.push(`Deployment with ${identifier} is missing required stage '${requiredStage}'.`);
         }
       }
-    } else if (rule.deploymentName && options.project && isSfdxDependency(options.project, rule.deploymentName)) {
-      const stages = rule.requireStages.map((stage) => `'${stage}'`).join(', ');
-      errors.push(
-        `Deployment with name '${rule.deploymentName}' is a dependency in sfdx-project.json and is required by ` +
-          `the deployment rules to run ${stages}, but it is missing from ${options.deployConfigFile ?? 'the deployment config'}.`,
-      );
+    } else if (rule.deploymentName && options.project) {
+      const versions = getSfdxDependencyVersions(options.project, rule.deploymentName);
+      if (versions.size > 0) {
+        const stages = rule.requireStages.map((stage) => `'${stage}'`).join(', ');
+        missingDependencies.push({
+          name: rule.deploymentName,
+          versions,
+          error:
+            `Deployment with name '${rule.deploymentName}' is a dependency in sfdx-project.json and is required by ` +
+            `the deployment rules to run ${stages}, but it is missing from ${options.deployConfigFile ?? 'the deployment config'}.`,
+        });
+      }
     }
   }
+
+  errors.push(...(await getChangedDependencyErrors(missingDependencies, options.loadBaseProject)));
 
   if (errors.length > 0) {
     throw new Error(`Deployment configuration failed validation against deployment rules:\n${errors.join('\n')}`);
@@ -394,16 +441,25 @@ async function loadOptionalDeployConfig(deployConfigFile: string): Promise<Deplo
 }
 
 /**
- * Loads the deployment config and checks it against the deployment rules and `sfdx-project.json`'s
- * dependencies. A missing config is checked as an empty one, so a rule for a dependency still fails.
+ * Loads the deployment config and checks it against the deployment rules. In a merge request
+ * pipeline, a rule also fails when it names an `sfdx-project.json` dependency whose version the merge
+ * request changes and the config is missing it. A missing config is checked as an empty one.
  */
 export async function loadAndValidateDeployConfig(
   deployConfigFile: string,
   deployRulesFile: string,
 ): Promise<DeployConfig | undefined> {
   const deploymentConfig = await loadOptionalDeployConfig(deployConfigFile);
+  const project = await readOptionalSfdxProject();
+  const mergeRequest = project && (await detectMergeRequest());
+  if (project && !mergeRequest) {
+    logger.debug('Not a merge request pipeline; deployment rules are not checked against sfdx-project.json.');
+  }
   await validateDeploymentRules(deploymentConfig ?? { deployments: [] }, deployRulesFile, {
-    project: await readOptionalSfdxProject(),
+    ...(mergeRequest && {
+      project,
+      loadBaseProject: async (): Promise<SfdxProject | undefined> => readMergeRequestBaseProject(mergeRequest),
+    }),
     deployConfigFile,
   });
   return deploymentConfig;
