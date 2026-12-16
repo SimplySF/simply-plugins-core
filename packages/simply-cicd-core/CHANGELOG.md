@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.23.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.22.1...%40simplysf%2Fsimply-cicd-core%400.23.0) (2026-12-16)
+
+### Features
+
+- **simply-cicd-core:** only require a deploy config entry for a dependency the MR changes ([#349](https://github.com/SimplySF/simply-plugins-core/issues/349)) ([f5ca956](https://github.com/SimplySF/simply-plugins-core/commit/f5ca956bda3ffd44ebbcdb0f209af5ef066bdec3))
+
 ## [0.22.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.22.0...%40simplysf%2Fsimply-cicd-core%400.22.1) (2026-12-15)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core
