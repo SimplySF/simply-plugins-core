@@ -114,7 +114,8 @@ It is left alone if anyone pushed to it during the run. `sourceBranch` in the re
 `Deleted`, `Would delete`, or `Not deleted`, with the tip `commit` it had, so it can be restored with
 `git push <remote> <commit>:refs/heads/<source>`. A platform that refuses the delete (a protected
 branch, say) is reported as `Not deleted` with a warning, not thrown, since the new branch is already
-in place. The local source branch is never touched.
+in place. If you were on the source branch when it was deleted, you end on the new branch; otherwise
+you are switched back to where you started. The local source branch is never deleted.
 
 ### Pre-commit hooks that change files
 

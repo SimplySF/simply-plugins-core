@@ -425,8 +425,26 @@ describe('createRelease', () => {
       expect(result.sourceBranch).toEqual({ status: 'Deleted', commit: sourceTip });
       expect(remoteBranches()).toEqual(['release/v1.3.0']);
       expect(git(lead, 'for-each-ref', 'refs/remotes/origin/release/v1.2.0')).toBe('');
-      // The local branch the lead started on stays, and they're back on it.
-      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.2.0');
+      // The lead started on the deleted branch, so they end on the new one. Their local copy stays.
+      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.3.0');
+      expect(git(lead, 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/release/v1.3.0');
+      expect(git(lead, 'rev-parse', 'release/v1.2.0')).toBe(sourceTip);
+    });
+
+    it('goes back to the start branch when it is not the deleted source', async () => {
+      git(lead, 'switch', '-qc', 'feature/x');
+
+      const result = await createRelease({
+        type: 'minor',
+        source: 'release/v1.2.0',
+        setDefault: true,
+        deleteSource: true,
+        vcs: fakeVcs(),
+        cwd: lead,
+      });
+
+      expect(result.sourceBranch?.status).toBe('Deleted');
+      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature/x');
     });
 
     it('leaves the source alone when someone pushed to it during the run', async () => {
@@ -448,6 +466,7 @@ describe('createRelease', () => {
       expect(result.sourceBranch?.status).toBe('Not deleted');
       expect(vcs.spies.deleteBranch).not.toHaveBeenCalled();
       expect(remoteBranches()).toContain('release/v1.2.0');
+      expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.2.0');
     });
 
     it('reports a refused delete without throwing, and still goes back to the start branch', async () => {
