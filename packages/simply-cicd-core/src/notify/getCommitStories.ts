@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
-import { resolveAlmProjectKeys } from '@simplysf/simply-core';
+import { defaultGitRunner, resolveAlmProjectKeys } from '@simplysf/simply-core';
 import { createAlmProvider, type AlmProvider, type AlmRepositoryRef } from '../alm/index.js';
 import { loadCicdSfDevRc } from '../sfConfig.js';
 import { logger } from '../logger.js';
@@ -93,7 +92,7 @@ export async function getCommitStories(
     }
 
     const versions = { previousVersion: resolvedPreviousVersion, targetVersion: resolvedTargetVersion };
-    const { stdout: commits } = await execa('git', [
+    const commits = await defaultGitRunner([
       'log',
       '--pretty=oneline',
       `${resolvedPreviousVersion}...${resolvedTargetVersion}`,
@@ -115,7 +114,7 @@ export async function getCommitStories(
 
 /** The first tag `git tag --points-at HEAD` prints, or `undefined` when HEAD is untagged. */
 export async function getTagAtHead(): Promise<string | undefined> {
-  const { stdout } = await execa('git', ['tag', '--points-at', 'HEAD']);
+  const stdout = await defaultGitRunner(['tag', '--points-at', 'HEAD']);
   const tag = stdout.trim().split(/\r?\n/)[0];
   return tag || undefined;
 }
@@ -127,7 +126,7 @@ function isKnownVersion(version: string | undefined): version is string {
 /** CI clones are shallow; the tag lookups and log range need the full history. A complete clone rejects `--unshallow`. */
 async function fetchFullHistory(debug?: boolean): Promise<void> {
   try {
-    await execa('git', ['fetch', '--unshallow', '--prune', '--tags', '--quiet']);
+    await defaultGitRunner(['fetch', '--unshallow', '--prune', '--tags', '--quiet']);
   } catch (error) {
     if (debug) {
       logger.debug(`git fetch --unshallow skipped: ${(error as Error).message}`);
@@ -144,7 +143,7 @@ async function resolveTargetFromGit(): Promise<string> {
 /** The nearest tag reachable from the target's parent, i.e. the release before the target. */
 async function resolvePreviousTagFromGit(targetVersion: string, debug?: boolean): Promise<string | undefined> {
   try {
-    const { stdout } = await execa('git', ['describe', '--tags', '--abbrev=0', `${targetVersion}^`]);
+    const stdout = await defaultGitRunner(['describe', '--tags', '--abbrev=0', `${targetVersion}^`]);
     const tag = stdout.trim();
     if (tag) {
       logger.info(`No previous version given; using git tag ${tag}.`);

@@ -21,6 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { execa } from 'execa';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { detectMergeRequest, readMergeRequestBaseProject } from '../../src/deploy/mergeRequestBase.js';
+import { realGitRunner } from '../happySoup/realGitRunner.js';
 import { logger } from '../../src/logger.js';
 
 vi.mock('../../src/logger.js', () => ({ logger: { warn: vi.fn() } }));
@@ -130,17 +131,17 @@ describe('mergeRequestBase', { timeout: 60_000 }, () => {
     it('fetches a GitLab base missing from a shallow clone', async () => {
       const cwd = await clone('gitlab', 'feature', '--depth=1');
 
-      await expect(readMergeRequestBaseProject({ baseSha: forkPoint, baseIsBranchTip: false }, cwd)).resolves.toEqual(
-        project('1.0.0-1'),
-      );
+      await expect(
+        readMergeRequestBaseProject({ baseSha: forkPoint, baseIsBranchTip: false }, cwd, realGitRunner),
+      ).resolves.toEqual(project('1.0.0-1'));
     });
 
     it('fetches a missing base without making a full clone shallow', async () => {
       const cwd = await clone('full', 'feature');
 
-      await expect(readMergeRequestBaseProject({ baseSha: targetTip, baseIsBranchTip: false }, cwd)).resolves.toEqual(
-        project('2.0.0-1'),
-      );
+      await expect(
+        readMergeRequestBaseProject({ baseSha: targetTip, baseIsBranchTip: false }, cwd, realGitRunner),
+      ).resolves.toEqual(project('2.0.0-1'));
       await expect(git(cwd, 'rev-parse', '--is-shallow-repository')).resolves.toBe('false');
     });
 
@@ -149,7 +150,11 @@ describe('mergeRequestBase', { timeout: 60_000 }, () => {
 
       // The event's base is older than the one that was merged, so only the parent is right.
       await expect(
-        readMergeRequestBaseProject({ baseSha: forkPoint, mergeSha: mergeCommit, baseIsBranchTip: true }, cwd),
+        readMergeRequestBaseProject(
+          { baseSha: forkPoint, mergeSha: mergeCommit, baseIsBranchTip: true },
+          cwd,
+          realGitRunner,
+        ),
       ).resolves.toEqual(project('2.0.0-1'));
     });
 
@@ -160,14 +165,18 @@ describe('mergeRequestBase', { timeout: 60_000 }, () => {
       const cwd = await clone(`head-${name}`, 'feature', ...args);
 
       await expect(
-        readMergeRequestBaseProject({ baseSha: targetTip, mergeSha: mergeCommit, baseIsBranchTip: true }, cwd),
+        readMergeRequestBaseProject(
+          { baseSha: targetTip, mergeSha: mergeCommit, baseIsBranchTip: true },
+          cwd,
+          realGitRunner,
+        ),
       ).resolves.toEqual(project('1.0.0-1'));
       await expect(git(cwd, 'rev-parse', 'HEAD')).resolves.toBe(sourceTip);
     });
 
     it('returns undefined without a warning when the base has no sfdx-project.json', async () => {
       await expect(
-        readMergeRequestBaseProject({ baseSha: beforeProject, baseIsBranchTip: false }, origin),
+        readMergeRequestBaseProject({ baseSha: beforeProject, baseIsBranchTip: false }, origin, realGitRunner),
       ).resolves.toBeUndefined();
       expect(logger.warn).not.toHaveBeenCalled();
     });
@@ -176,7 +185,9 @@ describe('mergeRequestBase', { timeout: 60_000 }, () => {
       ['does not exist', '1'.repeat(40)],
       ['is not known', undefined],
     ])('warns when the base %s', async (_label, baseSha) => {
-      await expect(readMergeRequestBaseProject({ baseSha, baseIsBranchTip: false }, origin)).resolves.toBeUndefined();
+      await expect(
+        readMergeRequestBaseProject({ baseSha, baseIsBranchTip: false }, origin, realGitRunner),
+      ).resolves.toBeUndefined();
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('treated as changed'));
     });
   });

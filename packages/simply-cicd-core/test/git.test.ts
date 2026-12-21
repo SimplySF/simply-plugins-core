@@ -14,22 +14,25 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import type { VcsProvider } from '../src/index.js';
 import { addGitRemote, toDependencyRef } from '../src/git.js';
 import { VersionTagFormat } from '../src/build/versionTagFormat.js';
 
-vi.mock('execa');
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return { ...actual, defaultGitRunner: vi.fn() };
+});
 
 const REMOTE_URL = 'https://oauth2:secret-token@gitlab.com/group/project.git';
 const vcsProvider = { buildAuthenticatedRemoteUrl: vi.fn(() => REMOTE_URL) } as unknown as VcsProvider;
 
 function mockExistingRemotes(stdout: string): void {
-  vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-    if (cmd === 'git' && args.length === 1 && args[0] === 'remote') return { stdout };
-    return { stdout: '' };
-  }) as never);
+  vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+    if (args.length === 1 && args[0] === 'remote') return stdout;
+    return '';
+  });
 }
 
 describe('addGitRemote', () => {
@@ -43,7 +46,7 @@ describe('addGitRemote', () => {
     const alias = await addGitRemote('999', 'secret-token', 'group/project', vcsProvider);
 
     expect(alias).toBe('GITREMOTE999');
-    expect(execa).toHaveBeenCalledWith('git', ['remote', 'add', 'GITREMOTE999', REMOTE_URL]);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['remote', 'add', 'GITREMOTE999', REMOTE_URL]);
   });
 
   it('overwrites the URL when a retried or reused job already added the remote', async () => {
@@ -52,8 +55,8 @@ describe('addGitRemote', () => {
     const alias = await addGitRemote('999', 'secret-token', 'group/project', vcsProvider);
 
     expect(alias).toBe('GITREMOTE999');
-    expect(execa).toHaveBeenCalledWith('git', ['remote', 'set-url', 'GITREMOTE999', REMOTE_URL]);
-    expect(execa).not.toHaveBeenCalledWith('git', expect.arrayContaining(['add']));
+    expect(defaultGitRunner).toHaveBeenCalledWith(['remote', 'set-url', 'GITREMOTE999', REMOTE_URL]);
+    expect(defaultGitRunner).not.toHaveBeenCalledWith(expect.arrayContaining(['add']));
   });
 
   it('does not mistake a remote whose name merely contains the alias for a match', async () => {
@@ -61,12 +64,12 @@ describe('addGitRemote', () => {
 
     await addGitRemote('999', 'secret-token', 'group/project', vcsProvider);
 
-    expect(execa).toHaveBeenCalledWith('git', ['remote', 'add', 'GITREMOTE999', REMOTE_URL]);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['remote', 'add', 'GITREMOTE999', REMOTE_URL]);
   });
 
   it('throws when no access token is provided', async () => {
     await expect(addGitRemote('999', '', 'group/project', vcsProvider)).rejects.toThrow('accessToken is required');
-    expect(execa).not.toHaveBeenCalled();
+    expect(defaultGitRunner).not.toHaveBeenCalled();
   });
 });
 

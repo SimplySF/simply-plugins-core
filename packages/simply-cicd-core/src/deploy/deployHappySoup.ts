@@ -15,7 +15,7 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import { createVcsProvider, type VcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { addGitRemote } from '../git.js';
 import { logger } from '../logger.js';
@@ -51,9 +51,9 @@ async function archiveOrRemoveDeployConfig(
       await fs.access(finalDeployConfigFile);
       const newDeployPath = 'config/deploy.json';
       await fs.copyFile(finalDeployConfigFile, newDeployPath);
-      await execa('git', ['add', newDeployPath]);
-      await execa('git', ['commit', '-m', CLOSE_OUT_COMMIT_MESSAGES.archive, newDeployPath]);
-      await execa('git', ['push', remoteAlias]);
+      await defaultGitRunner(['add', newDeployPath]);
+      await defaultGitRunner(['commit', '-m', CLOSE_OUT_COMMIT_MESSAGES.archive, newDeployPath]);
+      await defaultGitRunner(['push', remoteAlias]);
       return;
     } catch {
       // Fall through and try to remove an obsolete config/deploy.json instead.
@@ -62,9 +62,9 @@ async function archiveOrRemoveDeployConfig(
 
   try {
     await fs.access('config/deploy.json');
-    await execa('git', ['rm', 'config/deploy.json']);
-    await execa('git', ['commit', '-m', CLOSE_OUT_COMMIT_MESSAGES.remove, 'config/deploy.json']);
-    await execa('git', ['push', remoteAlias]);
+    await defaultGitRunner(['rm', 'config/deploy.json']);
+    await defaultGitRunner(['commit', '-m', CLOSE_OUT_COMMIT_MESSAGES.remove, 'config/deploy.json']);
+    await defaultGitRunner(['push', remoteAlias]);
   } catch {
     logger.warn('Unable to find a deploy.json to archive.');
   }
@@ -96,8 +96,8 @@ async function deploymentCloseOut(config: DeploymentCloseOutConfig): Promise<voi
 
   const vcsProvider = createVcsProvider(vcsProviderKind, { host: vcsHost, token: projectAccessToken });
   const remoteAlias = await addGitRemote(ciPipelineId, projectAccessToken, ciProjectPath, vcsProvider);
-  await execa('git', ['fetch']);
-  await execa('git', ['switch', ciCommitRefName]);
+  await defaultGitRunner(['fetch']);
+  await defaultGitRunner(['switch', ciCommitRefName]);
 
   const finalDeployConfigFile = deployReleaseDate ? `deployment-configs/${deployReleaseDate}.json` : deployConfigFile;
   await archiveOrRemoveDeployConfig(finalDeployConfigFile, remoteAlias);
@@ -236,8 +236,8 @@ async function tagDeployment(config: TagDeploymentConfig): Promise<void> {
   const gitMessage = buildDeploymentTagMessage(orgDomainPrefix, currentTime, config, vcsProvider);
   const tagName = `deployed--${orgDomainPrefix}-${currentTime}`;
 
-  await execa('git', ['tag', '-m', gitMessage, tagName]);
-  await execa('git', ['push', remoteAlias, '--tags']);
+  await defaultGitRunner(['tag', '-m', gitMessage, tagName]);
+  await defaultGitRunner(['push', remoteAlias, '--tags']);
   logger.log(`Deployment tagged as ${tagName}`);
 }
 

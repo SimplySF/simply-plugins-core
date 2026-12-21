@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listStagingBaseBranches, stageReleaseBranch } from '../../src/happySoup/stageReleaseBranch.js';
+import { realGitRunner } from './realGitRunner.js';
 
 for (const key of Object.keys(process.env).filter((name) => name.startsWith('GIT_'))) {
   delete process.env[key];
@@ -38,6 +39,7 @@ const stage = (
   overrides: Partial<Parameters<typeof stageReleaseBranch>[0]> = {},
 ): ReturnType<typeof stageReleaseBranch> =>
   stageReleaseBranch({
+    git: realGitRunner,
     team: 'platform',
     app: 'core',
     name: 'PROJ-1058',
@@ -70,11 +72,9 @@ afterEach(() => {
 
 describe('listStagingBaseBranches', () => {
   it('lists environment/* and release/* on the remote, production first', async () => {
-    await expect(listStagingBaseBranches({ productionBranch: 'environment/production', cwd: dev })).resolves.toEqual([
-      'environment/production',
-      'environment/uat',
-      'release/2026-10-19',
-    ]);
+    await expect(
+      listStagingBaseBranches({ git: realGitRunner, productionBranch: 'environment/production', cwd: dev }),
+    ).resolves.toEqual(['environment/production', 'environment/uat', 'release/2026-10-19']);
   });
 });
 
