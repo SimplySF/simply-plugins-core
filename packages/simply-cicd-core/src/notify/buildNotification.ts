@@ -15,8 +15,7 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
-import { isSubscriberPackageVersionId, readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, isSubscriberPackageVersionId, readSfdxProject } from '@simplysf/simply-core';
 import { createAlmProvider, type AlmProviderKind } from '../alm/index.js';
 import { findSubscriberPackageVersionIdInEnvFile } from '../build/packageVersionArtifact.js';
 import { VersionTagFormat } from '../build/versionTagFormat.js';
@@ -77,9 +76,9 @@ export async function resolveBuiltSubscriberPackageVersionId(explicit?: string):
 
 /** Fetches the tags, and the full history when the CI clone is shallow, so tags can be described and diffed. */
 export async function fetchVersionHistory(): Promise<void> {
-  const { stdout } = await execa('git', ['rev-parse', '--is-shallow-repository']);
+  const stdout = await defaultGitRunner(['rev-parse', '--is-shallow-repository']);
   const unshallow = stdout.trim() === 'true' ? ['--unshallow'] : [];
-  await execa('git', ['fetch', ...unshallow, '--tags', '--quiet']);
+  await defaultGitRunner(['fetch', ...unshallow, '--tags', '--quiet']);
 }
 
 /**
@@ -87,7 +86,7 @@ export async function fetchVersionHistory(): Promise<void> {
  * Matching on the annotation rather than the name works for any version tag format or suffix.
  */
 export async function findPackageVersionTag(subscriberPackageVersionId: string): Promise<string | undefined> {
-  const { stdout } = await execa('git', [
+  const stdout = await defaultGitRunner([
     'tag',
     '--points-at',
     'HEAD',
@@ -104,7 +103,7 @@ export async function findPreviousVersionTag(versionTag: string): Promise<string
   const project = await readSfdxProject().catch(() => undefined);
   const glob = VersionTagFormat.fromProject(project).matchPattern();
   try {
-    const { stdout } = await execa('git', ['describe', '--tags', '--abbrev=0', '--match', glob, `${versionTag}^`]);
+    const stdout = await defaultGitRunner(['describe', '--tags', '--abbrev=0', '--match', glob, `${versionTag}^`]);
     return stdout.trim() || undefined;
   } catch {
     return undefined;
@@ -141,7 +140,7 @@ export async function getPackageVersionHistory(
     }
     history.previousVersionTag = previousVersionTag;
 
-    const { stdout: commits } = await execa('git', ['log', '--pretty=oneline', `${previousVersionTag}..${versionTag}`]);
+    const commits = await defaultGitRunner(['log', '--pretty=oneline', `${previousVersionTag}..${versionTag}`]);
     if (commits) {
       Object.assign(
         history,

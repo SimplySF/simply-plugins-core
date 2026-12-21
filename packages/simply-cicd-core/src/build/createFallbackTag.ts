@@ -15,8 +15,8 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
 import {
+  defaultGitRunner,
   getDefaultPackageDirectory,
   isSubscriberPackageVersionId,
   readSfdxProject,
@@ -65,7 +65,7 @@ async function resolveLastTag(explicitLastTag: string | undefined, tagMatchPatte
   }
 
   try {
-    const { stdout } = await execa('git', ['describe', '--tags', '--abbrev=0', '--match', tagMatchPattern]);
+    const stdout = await defaultGitRunner(['describe', '--tags', '--abbrev=0', '--match', tagMatchPattern]);
     return stdout.trim();
   } catch {
     return '';
@@ -80,7 +80,7 @@ async function resolveLastTag(explicitLastTag: string | undefined, tagMatchPatte
  */
 async function findVersionTagsAtHead(tagMatchPattern: string): Promise<string[]> {
   try {
-    const { stdout } = await execa('git', ['tag', '--points-at', 'HEAD', '--list', tagMatchPattern]);
+    const stdout = await defaultGitRunner(['tag', '--points-at', 'HEAD', '--list', tagMatchPattern]);
     return stdout.split(/\r?\n/).filter(Boolean);
   } catch {
     return [];
@@ -153,7 +153,7 @@ export async function createFallbackTag(options: CreateFallbackTagOptions): Prom
     return { created: false };
   }
 
-  const { stdout: tagAnnotation } = await execa('git', ['tag', '-l', '-n1', lastTag]);
+  const tagAnnotation = await defaultGitRunner(['tag', '-l', '-n1', lastTag]);
   const packageId = extractPackageId(tagAnnotation);
   if (!packageId) {
     logger.warn(`Could not find a valid 04t package ID in the annotation of last tag: ${lastTag}`);
@@ -176,8 +176,8 @@ export async function createFallbackTag(options: CreateFallbackTagOptions): Prom
   );
 
   logger.info(`Tagging commit with tag: ${nextTag}`);
-  await execa('git', ['tag', '-a', nextTag, '-m', packageId]);
-  await execa('git', ['push', remoteAlias, nextTag]);
+  await defaultGitRunner(['tag', '-a', nextTag, '-m', packageId]);
+  await defaultGitRunner(['push', remoteAlias, nextTag]);
   logger.success(`Successfully created and pushed tag: ${nextTag}`);
 
   await fs.writeFile(

@@ -15,15 +15,14 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
-import { getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { logger } from '../logger.js';
 import { VersionTagFormat } from './versionTagFormat.js';
 
 async function resolveLastTag(tagMatchPattern: string): Promise<string> {
   try {
-    const { stdout } = await execa('git', ['describe', '--tags', '--abbrev=0', '--match', tagMatchPattern]);
+    const stdout = await defaultGitRunner(['describe', '--tags', '--abbrev=0', '--match', tagMatchPattern]);
     return stdout.trim();
   } catch {
     logger.info(`No previous release tag (${tagMatchPattern}) found. A full package build is required.`);
@@ -33,7 +32,7 @@ async function resolveLastTag(tagMatchPattern: string): Promise<string> {
 
 async function detectChangesSincePackagePath(packagePath: string, lastTag: string): Promise<boolean> {
   logger.info(`Running git diff on path: "${packagePath}" and "sfdx-project.json"`);
-  const { stdout: diffOutput } = await execa('git', [
+  const diffOutput = await defaultGitRunner([
     'diff',
     '--name-only',
     lastTag,
@@ -63,7 +62,7 @@ async function detectPackageChanges(): Promise<PackageChangeDetection> {
   }
 
   logger.info('Fetching remote tags...');
-  await execa('git', ['fetch', '--tags']);
+  await defaultGitRunner(['fetch', '--tags']);
 
   const tagMatchPattern = VersionTagFormat.fromProject(projectJson).matchPattern(defaultDir.versionNumber);
   const lastTag = await resolveLastTag(tagMatchPattern);

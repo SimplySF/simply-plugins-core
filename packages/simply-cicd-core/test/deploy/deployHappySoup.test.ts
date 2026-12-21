@@ -16,7 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import chalk from 'chalk';
-import { execa } from 'execa';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addGitRemote } from '../../src/git.js';
 import { logger } from '../../src/logger.js';
@@ -38,7 +38,10 @@ import { loadReleaseConfig } from '../../src/happySoup/releaseConfig.js';
 
 chalk.level = 0;
 
-vi.mock('execa');
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return { ...actual, defaultGitRunner: vi.fn() };
+});
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return {
@@ -85,7 +88,7 @@ describe('deployHappySoup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(addGitRemote).mockResolvedValue('test-remote');
-    vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+    vi.mocked(defaultGitRunner).mockResolvedValue('');
   });
 
   afterEach(() => {
@@ -179,13 +182,13 @@ describe('deployHappySoup', () => {
       await deployHappySoup(baseTagOptions);
 
       expect(getOrgInstanceUrl).toHaveBeenCalledWith('my-org');
-      expect(execa).toHaveBeenCalledWith('git', [
+      expect(defaultGitRunner).toHaveBeenCalledWith([
         'tag',
         '-m',
         expect.stringContaining('deployed to org my-instance'),
         'deployed--my-instance-20231027.0600',
       ]);
-      expect(execa).toHaveBeenCalledWith('git', ['push', 'test-remote', '--tags']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['push', 'test-remote', '--tags']);
       expect(logger.success).toHaveBeenCalledWith(
         expect.stringMatching(/Completed stage tag-deployment in \d+(\.\d+)?s/),
       );
@@ -201,7 +204,12 @@ describe('deployHappySoup', () => {
 
       const expectedMessage =
         'deployed to org my-instance at 20231027.0600 Associated pipeline - http://pipeline.url Associated merge request - http://mr.url/-/merge_requests/456';
-      expect(execa).toHaveBeenCalledWith('git', ['tag', '-m', expectedMessage, 'deployed--my-instance-20231027.0600']);
+      expect(defaultGitRunner).toHaveBeenCalledWith([
+        'tag',
+        '-m',
+        expectedMessage,
+        'deployed--my-instance-20231027.0600',
+      ]);
     });
   });
 
@@ -223,13 +231,13 @@ describe('deployHappySoup', () => {
 
       expect(fs.access).toHaveBeenCalledWith('deployment-configs/2023-10-27.json');
       expect(fs.copyFile).toHaveBeenCalledWith('deployment-configs/2023-10-27.json', 'config/deploy.json');
-      expect(execa).toHaveBeenCalledWith('git', [
+      expect(defaultGitRunner).toHaveBeenCalledWith([
         'commit',
         '-m',
         'Archiving deploy.json [skip ci]',
         'config/deploy.json',
       ]);
-      expect(execa).toHaveBeenCalledWith('git', ['push', 'test-remote']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['push', 'test-remote']);
     });
 
     it('should archive branch-specific deployment config', async () => {
@@ -241,7 +249,7 @@ describe('deployHappySoup', () => {
       expect(determineDeployConfigFile).toHaveBeenCalledWith('feature/T-123-my-feature', undefined);
       expect(fs.access).toHaveBeenCalledWith('deployment-configs/T-123-my-feature.json');
       expect(fs.copyFile).toHaveBeenCalledWith('deployment-configs/T-123-my-feature.json', 'config/deploy.json');
-      expect(execa).toHaveBeenCalledWith('git', [
+      expect(defaultGitRunner).toHaveBeenCalledWith([
         'commit',
         '-m',
         'Archiving deploy.json [skip ci]',
@@ -261,8 +269,8 @@ describe('deployHappySoup', () => {
       await deployHappySoup(baseCloseoutOptions);
 
       expect(fs.copyFile).not.toHaveBeenCalled();
-      expect(execa).toHaveBeenCalledWith('git', ['rm', 'config/deploy.json']);
-      expect(execa).toHaveBeenCalledWith('git', [
+      expect(defaultGitRunner).toHaveBeenCalledWith(['rm', 'config/deploy.json']);
+      expect(defaultGitRunner).toHaveBeenCalledWith([
         'commit',
         '-m',
         'Removing obsolete config/deploy.json [skip ci]',
