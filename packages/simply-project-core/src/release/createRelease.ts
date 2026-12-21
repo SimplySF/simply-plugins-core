@@ -103,7 +103,8 @@ export type CreateReleaseOptions = {
   setDefault?: boolean;
   /**
    * Once the new branch is the default, delete the source branch on the remote. Needs `setDefault`.
-   * It is left alone if anyone pushed to it during the run.
+   * It is left alone if anyone pushed to it during the run. When it is deleted and the run started on
+   * it, the run ends on the new branch instead of switching back.
    */
   deleteSource?: boolean;
   vcs?: CreateReleaseVcs;
@@ -475,6 +476,11 @@ export async function createRelease(options: CreateReleaseOptions): Promise<Crea
     result.sourceBranch.status = await deleteSourceBranch(plan, vcs, result.sourceBranch.commit);
   }
 
-  await restoreStart(cwd, startBranch, startCommit);
+  // Switching back to a branch that was just deleted on the remote would strand the lead on a dead
+  // release, so they stay on the new branch, which is already checked out.
+  const startDeleted = result.sourceBranch?.status === 'Deleted' && startBranch === result.source;
+  if (!startDeleted) {
+    await restoreStart(cwd, startBranch, startCommit);
+  }
   return result;
 }

@@ -58,8 +58,11 @@ branch is cut from. The deletion is the last remote step, after `setDefaultBranc
 3. Drop the stale remote-tracking ref (`git update-ref -d refs/remotes/<remote>/<source>`), so the
    lead's next `roll-forward` doesn't see it before a `fetch --prune`.
 
-The local branch named after the source, if there is one, is left alone. The command switches back to
-it when the lead started there, and deleting the branch the lead is on would be a surprise.
+The local branch named after the source, if there is one, is never deleted, since it may hold unpushed
+work. When the lead started on it and it was deleted on the remote, the run ends on the new branch:
+switching back, as this first shipped, stranded the lead on a branch that no longer exists on the
+remote. In every other case (the lead started elsewhere, or the source wasn't deleted) the command
+switches back to where the lead started.
 
 If the platform refuses (most often because release branches are protected, which GitLab answers
 with 403), the new branch is already pushed and promoted, so the run doesn't throw. It warns with the
@@ -129,6 +132,8 @@ Then in `simply-plugins`:
   the source name; the remote-tracking ref is gone; `sourceBranch.commit` is the old tip.
 - **Moved tip:** a commit pushed to the source between the plan and the deletion (pushed from the
   fake `setDefaultBranch`) leaves the branch alone and reports `Not deleted`.
+- **Ending branch:** the new branch when the lead started on the deleted source; otherwise the start
+  branch.
 - **Refused:** a `deleteBranch` that throws reports `Not deleted` and still restores the start branch.
 - **Dry run and declined:** `Would delete`, and no call.
 - **Command:** `--delete-source` without `--set-default` is a flag error; the prompt is offered only
