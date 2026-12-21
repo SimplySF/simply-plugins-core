@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { createVcsProvider, loadSfDevRc, resolveVcsSettings, type VcsProviderKind } from '@simplysf/simply-core';
+import { loadSfDevRc, resolveVcsSettings, type VcsProviderKind } from '@simplysf/simply-core';
+import { createVcsProvider } from '@simplysf/simply-core/vcs';
 import type { CreateReleaseVcs } from './createRelease.js';
 
 export type ResolveReleaseVcsOptions = {

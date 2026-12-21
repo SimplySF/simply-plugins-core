@@ -520,10 +520,13 @@ a file named `.sfdevrc`. A new-style section always wins over its legacy fields.
 ## Talking to GitHub or GitLab
 
 `createVcsProvider` returns a `VcsProvider` with the same methods on both platforms, so a command never
-has to know which one it's talking to. Combine it with `resolveVcsSettings` from the previous section:
+has to know which one it's talking to. Import it from `@simplysf/simply-core/vcs`. Importing that
+subpath registers GitHub and GitLab. Importing the package root does not. Combine it with
+`resolveVcsSettings` from the previous section:
 
 ```ts
-import { createVcsProvider, loadSfDevRc, resolveVcsSettings } from '@simplysf/simply-core';
+import { loadSfDevRc, resolveVcsSettings } from '@simplysf/simply-core';
+import { createVcsProvider } from '@simplysf/simply-core/vcs';
 
 const { config } = loadSfDevRc();
 const { kind, host, projectId } = resolveVcsSettings(config, { provider: flags['vcs-provider'] });
@@ -610,9 +613,9 @@ platform's own wording is in `detail`.
 
 ### Adding a platform
 
-`registerVcsProvider(kind, factory)` adds or replaces a provider without changing this package.
-`createVcsProvider` then builds it like a built-in one, and `listVcsProviderKinds()` includes it (for
-example, in a flag's `options`).
+Import `registerVcsProvider` from `@simplysf/simply-core/vcs`. It adds or replaces a provider without
+changing this package. `createVcsProvider` then builds it like a built-in one, and
+`listVcsProviderKinds()` includes it (for example, in a flag's `options`).
 
 ## Authenticating with Client Credentials
 
