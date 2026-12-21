@@ -1,6 +1,6 @@
 # 0035 — `@simplysf/simply-project-setup-core`
 
-**Status:** Implemented (PR #182)
+**Status:** Draft
 **Package:** new `packages/simply-project-setup-core` (in `simply-node`)
 **Date:** 2026-09-03
 

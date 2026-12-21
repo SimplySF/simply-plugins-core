@@ -74,9 +74,9 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0032](0032-simply-package-core.md)                                  | Splitting `simply-package-core` out of `simply-package`                               | Implemented                                                           |
 | [0033](0033-simply-schema-core.md)                                   | Splitting `simply-schema-core` out of `simply-schema`                                 | Implemented                                                           |
 | [0034](0034-content-note-upload.md)                                  | Content Note bulk upload (`simply-core` + `simply-data-core`)                         | Implemented                                                           |
-| [0035](0035-simply-project-setup-core.md)                            | `@simplysf/simply-project-setup-core`                                                 | Implemented                                                           |
+| [0035](0035-simply-project-setup-core.md)                            | `@simplysf/simply-project-setup-core`                                                 | Planned                                                               |
 | [0036](0036-at4dx-domain-binding-trigger-validate.md)                | `simply-aep-core`: `missing-domain-trigger` binding validation rule                   | Implemented                                                           |
-| [0037](0037-simply-cicd-core.md)                                     | Splitting `simply-cicd-core` out of `simply-cicd`                                     | Implemented                                                           |
+| [0037](0037-simply-cicd-core.md)                                     | Splitting `simply-cicd-core` out of `simply-cicd`                                     | Planned                                                               |
 | [0038](0038-simply-project-setup-core-file-write-strategies.md)      | `simply-project-setup-core`: `jsonMergeFiles`/`regexCustomizations` file strategies   | Planned                                                               |
 | [0039](0039-package-dependencies-install-service.md)                 | `simply-package-core`: `installPackageDependencies` service (used by `simply-cicd`)   | Implemented                                                           |
 | [0040](0040-community-publish-request-timeouts.md)                   | Bounded per-attempt timeouts for community publish network calls                      | Implemented                                                           |
@@ -118,7 +118,6 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0076](0076-erd-cycle-free-layout.md)                                | `simply document erd`: cycle-closing relationships as fields, merged lines            | Implemented (core); plugin pending                                    |
 | [0077](0077-deploy-rules-sfdx-dependencies.md)                       | Deploy rules: fail on a dependency missing from the deploy config                     | Draft                                                                 |
 | [0078](0078-deploy-rules-changed-dependencies.md)                    | Deploy rules: only require a dependency the merge request changes                     | Draft                                                                 |
-| [0079](0079-core-boundary-cleanup.md)                                | Core boundary cleanup: CI/CD barrel, `simply-core` entry, one git runner              | Accepted                                                              |
 
 ## Template
 
