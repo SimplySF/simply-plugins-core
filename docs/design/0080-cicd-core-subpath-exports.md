@@ -1,6 +1,6 @@
 # 0080 — Subpath exports for `simply-cicd-core`
 
-**Status:** Accepted
+**Status:** Implemented ([#358](https://github.com/SimplySF/simply-plugins-core/pull/358))
 **Package:** `packages/simply-cicd-core`
 **Date:** 2026-12-21
 
