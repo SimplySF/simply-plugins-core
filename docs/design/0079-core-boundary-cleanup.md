@@ -1,6 +1,6 @@
 # 0079 — Core boundary cleanup
 
-**Status:** Accepted — step 1 landed with this doc. Step 2 is [0080](0080-cicd-core-subpath-exports.md). Steps 3–5 each get their own design doc before code.
+**Status:** Accepted — step 1 landed with this doc. Steps 2–5 each get their own design doc before code.
 **Package:** sequencing doc. Follow-ups touch `packages/simply-cicd-core`, `packages/simply-core`,
 `packages/simply-project-core`, and `packages/simply-project-init-core`. The documentation
 corrections in step 1 land with this doc; they do not get their own design doc.
