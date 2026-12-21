@@ -26,7 +26,16 @@
     "sf"
   ],
   "license": "Apache-2.0",
-  "exports": "./lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./vcs": {
+      "types": "./lib/vcs/index.d.ts",
+      "default": "./lib/vcs/index.js"
+    }
+  },
   "type": "module",
   "dependencies": {
     "@jsforce/jsforce-node": "^3.13.4",
