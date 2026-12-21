@@ -386,8 +386,8 @@ const ignored = getPluginConfig<string[]>(project, 'plugins.simply.dependencies.
 ```
 
 `readSfdxProject` checks only that `packageDirectories` is an array. It throws an error with
-`code: 'ENOENT'` when the file is missing, a `SyntaxError` for bad JSON, and an `SfError` when
-`packageDirectories` is missing. To treat "not in a project" as normal:
+`code: 'ENOENT'` when the file is missing, a `SyntaxError` naming the file for bad JSON, and an
+`SfError` when `packageDirectories` is missing. To treat "not in a project" as normal:
 
 ```ts
 const project = await readSfdxProject().catch((error: NodeJS.ErrnoException) => {

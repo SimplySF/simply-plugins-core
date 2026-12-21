@@ -106,10 +106,14 @@ describe('readSfdxProject', () => {
     await expect(readSfdxProject(projectDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('rejects with a SyntaxError for malformed JSON', async () => {
+  it('rejects with a SyntaxError naming the file for malformed JSON', async () => {
     projectDir = writeProject('{ not json');
 
-    await expect(readSfdxProject(projectDir)).rejects.toThrow(SyntaxError);
+    const error: unknown = await readSfdxProject(projectDir).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SyntaxError);
+    expect((error as Error).message).toContain(`${path.join(projectDir, 'sfdx-project.json')} is not valid JSON: `);
+    expect((error as Error).message).toContain(((error as Error).cause as Error).message);
   });
 });
 
