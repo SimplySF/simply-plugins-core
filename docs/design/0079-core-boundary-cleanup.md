@@ -1,6 +1,6 @@
 # 0079 — Core boundary cleanup
 
-**Status:** Accepted — step 1 landed with this doc. Step 3 is [0081](0081-simply-core-vcs-subpath.md). Steps 2, 4 and 5 each get their own design doc before code.
+**Status:** Accepted — step 1 landed with this doc. Step 3 is [0081](0081-simply-core-vcs-subpath.md). Step 4 is [0082](0082-shared-git-runner.md). Steps 2 and 5 each get their own design doc before code.
 **Package:** sequencing doc. Follow-ups touch `packages/simply-cicd-core`, `packages/simply-core`,
 `packages/simply-project-core`, and `packages/simply-project-init-core`. The documentation
 corrections in step 1 land with this doc; they do not get their own design doc.
