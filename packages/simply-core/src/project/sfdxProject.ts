@@ -74,12 +74,20 @@ export type SfdxProject = {
  * @returns The parsed project manifest.
  * @throws {NodeJS.ErrnoException} If the file can't be read — `code` is `'ENOENT'` when it's
  * simply absent, which callers treating a missing project as non-fatal can check for.
- * @throws {SyntaxError} If the file isn't valid JSON.
+ * @throws {SyntaxError} If the file isn't valid JSON. The message names the file.
  * @throws {SfError} If `packageDirectories` is missing or isn't an array.
  */
 export async function readSfdxProject(projectDir: string = process.cwd()): Promise<SfdxProject> {
   const filePath = path.join(projectDir, SFDX_PROJECT_FILE_NAME);
-  const parsed = JSON.parse(await fs.promises.readFile(filePath, 'utf-8')) as SfdxProject;
+  const contents = await fs.promises.readFile(filePath, 'utf-8');
+
+  let parsed: SfdxProject;
+  try {
+    parsed = JSON.parse(contents) as SfdxProject;
+  } catch (error) {
+    // JSON.parse only describes the position, which doesn't tell a reader of a CI log which file to fix.
+    throw new SyntaxError(`${filePath} is not valid JSON: ${(error as Error).message}`, { cause: error });
+  }
 
   if (!Array.isArray(parsed?.packageDirectories)) {
     throw new SfError(
