@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.13.5](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.4...%40simplysf%2Fsimply-core%401.13.5) (2026-12-21)
+
+### Bug Fixes
+
+- **simply-core:** name sfdx-project.json in the error when it is malformed ([#356](https://github.com/SimplySF/simply-plugins-core/issues/356)) ([4054344](https://github.com/SimplySF/simply-plugins-core/commit/4054344808bd61294bb5594d8a630bc78d0b1afc))
+
 ## [1.13.4](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.3...%40simplysf%2Fsimply-core%401.13.4) (2026-12-21)
 
 ### Bug Fixes
