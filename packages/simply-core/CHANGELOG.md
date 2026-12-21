@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.14.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.5...%40simplysf%2Fsimply-core%401.14.0) (2026-12-21)
+
+### Features
+
+- **simply-core:** move VCS registration to a subpath ([#359](https://github.com/SimplySF/simply-plugins-core/issues/359)) ([76f5819](https://github.com/SimplySF/simply-plugins-core/commit/76f58193ccd9c8ddd64ea717cafaf081a85d42b5))
+
 ## [1.13.5](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.4...%40simplysf%2Fsimply-core%401.13.5) (2026-12-21)
 
 ### Bug Fixes
