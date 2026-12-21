@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-core",
   "description": "Shared internal utilities for SimplySF Salesforce CLI plugins",
-  "version": "1.13.3",
+  "version": "1.13.4",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -33,7 +33,7 @@
     "@salesforce/core": "^8.30.0",
     "@salesforce/kit": "^3.2.6",
     "@simplysf/simply-gitlab-core": "^0.15.0",
-    "csv-parse": "^7.0.2",
+    "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
     "fast-xml-parser": "^5.12.1",
     "undici": "^8.12.4",
