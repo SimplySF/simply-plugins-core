@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VcsProvider } from '@simplysf/simply-core/vcs';
+import type { VcsProvider } from '@simplysf/simply-core';
 import { createRelease, type CreateReleaseVcs } from '../../src/release/createRelease.js';
 
 // These run real git against a bare remote, as rollForward's tests do. A git hook exports variables

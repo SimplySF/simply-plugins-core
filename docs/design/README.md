@@ -120,7 +120,6 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0078](0078-deploy-rules-changed-dependencies.md)                    | Deploy rules: only require a dependency the merge request changes                     | Draft                                                                 |
 | [0079](0079-core-boundary-cleanup.md)                                | Core boundary cleanup: CI/CD barrel, `simply-core` entry, one git runner              | Accepted                                                              |
 | [0080](0080-cicd-core-subpath-exports.md)                            | Subpath exports for `simply-cicd-core`                                                | Implemented                                                           |
-| [0081](0081-simply-core-vcs-subpath.md)                              | `simply-core` VCS registration moves to a subpath                                     | Implemented                                                           |
 
 ## Template
 

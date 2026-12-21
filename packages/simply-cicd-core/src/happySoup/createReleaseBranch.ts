@@ -16,8 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { loadSfDevRc, resolveVcsSettings, type VcsProviderKind } from '@simplysf/simply-core';
-import { createVcsProvider } from '@simplysf/simply-core/vcs';
+import { createVcsProvider, loadSfDevRc, resolveVcsSettings, type VcsProviderKind } from '@simplysf/simply-core';
 import type { VcsProjectRef, VcsProvider } from '../vcs/index.js';
 import { determineDeployConfigFile } from '../deploy/deployCommon.js';
 import {
