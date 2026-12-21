@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.13.4](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.3...%40simplysf%2Fsimply-core%401.13.4) (2026-12-21)
+
+### Bug Fixes
+
+- **deps:** bump csv-parse from 7.0.2 to 7.0.3 ([#353](https://github.com/SimplySF/simply-plugins-core/issues/353)) ([93680e1](https://github.com/SimplySF/simply-plugins-core/commit/93680e1e48c0a9f5989a65a0f48d0ac975941b16))
+
 ## [1.13.3](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.2...%40simplysf%2Fsimply-core%401.13.3) (2026-12-09)
 
 ### Bug Fixes
