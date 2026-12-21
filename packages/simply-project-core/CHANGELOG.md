@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-core%400.5.0...%40simplysf%2Fsimply-project-core%400.5.1) (2026-12-21)
+
+### Bug Fixes
+
+- **simply-project-core:** stay on the new release branch when the source is deleted ([#355](https://github.com/SimplySF/simply-plugins-core/issues/355)) ([7ef7e53](https://github.com/SimplySF/simply-plugins-core/commit/7ef7e5344b0604dc51f37f00fb09ad5d4d6ec202))
+
 # [0.5.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-core%400.4.12...%40simplysf%2Fsimply-project-core%400.5.0) (2026-12-11)
 
 ### Features
