@@ -1,6 +1,6 @@
 # 0082 — Shared git runner
 
-**Status:** Draft
+**Status:** Implemented ([#360](https://github.com/SimplySF/simply-plugins-core/pull/360))
 **Package:** `packages/simply-core`; callers in `packages/simply-project-init-core`,
 `packages/simply-cicd-core`, and `packages/simply-project-core`
 **Date:** 2026-12-21
