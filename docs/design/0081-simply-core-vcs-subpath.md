@@ -1,6 +1,6 @@
 # 0081 — `simply-core` VCS subpath
 
-**Status:** Draft
+**Status:** Implemented ([#359](https://github.com/SimplySF/simply-plugins-core/pull/359))
 **Package:** `packages/simply-core`; callers in `packages/simply-cicd-core` and `packages/simply-project-core`
 **Date:** 2026-12-21
 
