@@ -1,6 +1,8 @@
 # 0037 — Splitting `simply-cicd-core` out of `simply-cicd`
 
-**Status:** Draft
+**Status:** Implemented (PR #186) — `alm/` and `vcs/` only. The rest of `common/` moved later; see
+[0053](0053-simply-cicd-core-common.md). The decision below is the boundary this doc chose, and it
+is left as written.
 **Package:** new `packages/simply-cicd-core` (in `simply-node`); `packages/simply-cicd` (CLI, slimmed,
 in `simply-plugins`)
 **Date:** 2026-09-03
