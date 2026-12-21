@@ -14,8 +14,10 @@ npm install @simplysf/simply-cicd-core
 
 ## Linking commits to ALM issues
 
+The root export is the complete API. A script that only links issues can import the ALM slice instead:
+
 ```ts
-import { createAlmProvider } from '@simplysf/simply-cicd-core';
+import { createAlmProvider } from '@simplysf/simply-cicd-core/alm';
 
 const jira = createAlmProvider('jira');
 const issues = jira.extractIssues(commitLog, ['PROJ']);
