@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.24.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.23.2...%40simplysf%2Fsimply-cicd-core%400.24.0) (2026-12-21)
+
+### Features
+
+- **simply-cicd-core:** add subpath exports ([#358](https://github.com/SimplySF/simply-plugins-core/issues/358)) ([f984d95](https://github.com/SimplySF/simply-plugins-core/commit/f984d95fe329f22664b0ccf5679e50097ab96bc9))
+
 ## [0.23.2](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-cicd-core%400.23.1...%40simplysf%2Fsimply-cicd-core%400.23.2) (2026-12-21)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core
