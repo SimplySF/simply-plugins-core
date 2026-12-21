@@ -138,8 +138,10 @@ git push origin <commit>:refs/heads/release/v1.2.0
 ```
 
 If the platform refuses (usually because release branches are protected), the run still returns
-`Created` with `sourceBranch.status` `Not deleted`, and logs a warning. The local source branch is
-never deleted.
+`Created` with `sourceBranch.status` `Not deleted`, and logs a warning.
+
+If you were on the source branch when it was deleted, you end on the new branch; otherwise you are
+switched back to where you started. The local source branch is never deleted.
 
 ### When a hook rejects the commit
 
