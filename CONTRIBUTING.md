@@ -126,6 +126,7 @@ The [docs site](https://simplysf.github.io/simply-plugins-core/) lives in [`site
 ```sh
 pnpm --filter site run dev     # local preview at http://localhost:4321/simply-plugins-core/
 pnpm --filter site run build   # production build to site/dist, run before opening a PR that touches site/
+pnpm --filter site run check:links   # check internal links in site/dist (run the build first; CI runs this too)
 ```
 
 Every page under `site/src/content/docs/api/` is generated at build time by the
