@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.14.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.14.0...%40simplysf%2Fsimply-core%401.14.1) (2026-12-22)
+
+### Reverts
+
+- back out [#357](https://github.com/SimplySF/simply-plugins-core/issues/357), [#358](https://github.com/SimplySF/simply-plugins-core/issues/358) and [#359](https://github.com/SimplySF/simply-plugins-core/issues/359) ([#361](https://github.com/SimplySF/simply-plugins-core/issues/361)) ([d9b2bee](https://github.com/SimplySF/simply-plugins-core/commit/d9b2bee679c6dcf560427ff299a50339489a4054))
+
 # [1.14.0](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.13.5...%40simplysf%2Fsimply-core%401.14.0) (2026-12-21)
 
 ### Features

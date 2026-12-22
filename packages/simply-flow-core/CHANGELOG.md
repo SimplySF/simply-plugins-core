@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.25](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-flow-core%400.2.24...%40simplysf%2Fsimply-flow-core%400.2.25) (2026-12-22)
+
+**Note:** Version bump only for package @simplysf/simply-flow-core
+
 ## [0.2.24](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-flow-core%400.2.23...%40simplysf%2Fsimply-flow-core%400.2.24) (2026-12-21)
 
 **Note:** Version bump only for package @simplysf/simply-flow-core
