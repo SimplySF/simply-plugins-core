@@ -38,6 +38,9 @@ importers:
       '@types/sinon':
         specifier: ^22.0.2
         version: 22.0.2
+      conventional-changelog-conventionalcommits:
+        specifier: ^9.3.1
+        version: 9.3.1
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.6.1)(supports-color@8.1.1)

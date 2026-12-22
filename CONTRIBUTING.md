@@ -157,6 +157,23 @@ chore: bump a dependency
 
 If your change only affects one package, scope the commit to it, e.g. `feat(simply-core): add chunked bulk query support`.
 
+Mark a breaking change with `!` after the type or scope, a `BREAKING CHANGE:` footer, or both. The footer's text goes in the changelog, so use it to say what callers need to change:
+
+```text
+feat(simply-core)!: rename the query options
+
+BREAKING CHANGE: `QueryRecordsOptions.limit` is now `maxRecords`.
+```
+
+What a breaking change does to the version depends on the package's current version:
+
+| Current version  | `fix` | `feat` | Breaking change |
+| ---------------- | ----- | ------ | --------------- |
+| `1.0.0` or later | patch | minor  | major           |
+| `0.x`            | patch | minor  | minor           |
+
+Lerna never moves a `0.x` package to `1.0.0` by itself; that is a deliberate, manual release. Consumers are still protected, because npm's `^0.4.0` range does not accept `0.5.0`.
+
 ## Pull Requests
 
 - Keep pull requests focused on a single change where possible.

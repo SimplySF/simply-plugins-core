@@ -34,6 +34,7 @@
     "@types/debug": "^4.1.12",
     "@types/node": "^26.6.11",
     "@types/sinon": "^22.0.2",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-header": "^3.1.1",
