@@ -119,6 +119,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0077](0077-deploy-rules-sfdx-dependencies.md)                       | Deploy rules: fail on a dependency missing from the deploy config                     | Draft                                                                 |
 | [0078](0078-deploy-rules-changed-dependencies.md)                    | Deploy rules: only require a dependency the merge request changes                     | Draft                                                                 |
 | [0079](0079-core-boundary-cleanup.md)                                | Core boundary cleanup: CI/CD barrel, `simply-core` entry, one git runner              | Accepted                                                              |
+| [0083](0083-external-error-attribution.md)                           | Say when a reported error isn't from Simply CI/CD                                     | Draft                                                                 |
 
 ## Template
 
