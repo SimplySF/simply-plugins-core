@@ -26,18 +26,21 @@ calls the tool records where the error came from, and every place that reports a
 record. The work is in `simply-cicd-core`, plus a small base command in the plugin for the final
 `Error (1):` line, which the `sf` CLI prints and the library can't reach.
 
-An error we can't place gets no line. Telling a user "not our bug" about our own bug is worse than
-saying nothing.
+The wording follows npm's "This is probably not a problem with npm." It says "probably" on purpose: the
+other tool reported the error, but we may have caused it, for example by passing it a wrong argument.
+
+An error we can't place gets no line. Pointing users away from our own bug is worse than saying
+nothing.
 
 ## Behavior
 
 The same failure afterwards:
 
 ```
-✖ [SIMPLY-CICD] Not a Simply CI/CD error: the message below was reported by Salesforce package installation.
+✖ [SIMPLY-CICD] This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.
 ✖ [SIMPLY-CICD] Failed to install packaged dependencies.
 ✖ [SIMPLY-CICD] PackageInstallError: Encountered errors installing the package! Installation errors: ...
-Not a Simply CI/CD error: the message below was reported by Salesforce package installation.
+This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.
 Error (1): Encountered errors installing the package! Installation errors: ...
 ```
 
@@ -114,7 +117,9 @@ instead, so the JSON stays valid and `message` stays the original text.
 - **Guess from the message or error name.** No call sites to change, but both we and Salesforce throw
   `SfError`, and wording changes between releases. It would sometimes blame Salesforce for our bugs.
 - **Label everything we didn't throw deliberately as external.** Catches every case, and hides every
-  real bug in Simply CI/CD behind "not our error".
+  real bug in Simply CI/CD behind "probably not our problem".
+- **Say flatly "Not a Simply CI/CD error".** The first draft's wording. We know which tool reported the
+  error, not who caused it, so it claims more than we know and could stop someone reporting a real bug.
 - **Wrap in a new `ExternalToolError` class.** Changes the `name`, `code` and class that callers check
   today, such as `isScratchOrgLimitError` and `AssignmentError`. A breaking change for a message.
 - **Prefix the error's own message.** Reaches the `sf` line without a plugin change, but alters text that
@@ -158,8 +163,7 @@ won't recognize it. Whichever lands second wraps the runner in `withErrorSource(
 
 ## Open questions
 
-For the maintainer to decide before implementation:
-
-- **Wording.** "Not a Simply CI/CD error: the message below was reported by …" is the proposal.
+- **Wording.** Resolved: npm's style, "This is probably not a problem with Simply CI/CD."
 - **Apex test and component failures.** These are a project's code failing rather than a tool failing.
-  The proposal includes them, since users can misread them the same way.
+  The proposal includes them, since users can misread them the same way. The maintainer decides before
+  implementation.
