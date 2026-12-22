@@ -15,17 +15,15 @@
  */
 
 import { promises as fsPromises } from 'node:fs';
-import { execa } from 'execa';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { addGitRemote } from '../../src/git.js';
 import { logger } from '../../src/logger.js';
 import { createFallbackTag } from '../../src/build/createFallbackTag.js';
 
-vi.mock('execa');
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
-  return { ...actual, readSfdxProject: vi.fn() };
+  return { ...actual, readSfdxProject: vi.fn(), defaultGitRunner: vi.fn() };
 });
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -62,18 +60,18 @@ describe('createFallbackTag', () => {
   });
 
   it('should successfully create and push a fallback tag incrementing the suffix and writing the output env', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.1.0\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v1.1.0   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') return 'v1.1.0\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v1.1.0   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
     expect(result).toEqual({ created: true, tag: 'v1.1.0-1', packageId: '04t123456789012' });
     expect(addGitRemote).toHaveBeenCalledWith('999', 'secret-token', 'bems/my-project', expect.anything());
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.1.0-1', '-m', '04t123456789012']);
-    expect(execa).toHaveBeenCalledWith('git', ['push', 'origin-alias', 'v1.1.0-1']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.1.0-1', '-m', '04t123456789012']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['push', 'origin-alias', 'v1.1.0-1']);
     expect(fsPromises.writeFile).toHaveBeenCalledWith(
       'subscriberPackageVersionId.env',
       'SIMPLY_CICD_BUILT_SUBSCRIBER_PACKAGE_VERSION_ID=04t123456789012\nSUBSCRIBER_PACKAGE_VERSION_ID=04t123456789012\n',
@@ -82,41 +80,41 @@ describe('createFallbackTag', () => {
   });
 
   it('should increment an existing suffix tag correctly (v1.1.0-1 -> v1.1.0-2)', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.1.0-1\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v1.1.0-1   04t123456789012345\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') return 'v1.1.0-1\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v1.1.0-1   04t123456789012345\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
     expect(result.tag).toBe('v1.1.0-2');
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.1.0-2', '-m', '04t123456789012345']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.1.0-2', '-m', '04t123456789012345']);
   });
 
   it('should correctly handle four-dot standard tag formats used by sf cli (v6.30.1.5 -> v6.30.1.5-1)', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v6.30.1.5\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v6.30.1.5   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') return 'v6.30.1.5\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v6.30.1.5   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v6.30.1.5-1', '-m', '04t123456789012']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v6.30.1.5-1', '-m', '04t123456789012']);
     expect(result.tag).toBe('v6.30.1.5-1');
   });
 
   it('should correctly increment fallback suffixes on four-dot tag formats (v6.30.1.5-1 -> v6.30.1.5-2)', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v6.30.1.5-1\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v6.30.1.5-1   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') return 'v6.30.1.5-1\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v6.30.1.5-1   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v6.30.1.5-2', '-m', '04t123456789012']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v6.30.1.5-2', '-m', '04t123456789012']);
     expect(result.tag).toBe('v6.30.1.5-2');
   });
 
@@ -124,48 +122,48 @@ describe('createFallbackTag', () => {
     vi.mocked(readSfdxProject).mockResolvedValue({
       packageDirectories: [{ path: 'force-app', default: true, versionNumber: '6.50.0.NEXT' }],
     });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') {
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') {
         expect(args).toContain('v6.50.0.*');
-        return { stdout: 'v6.50.0.4\n' };
+        return 'v6.50.0.4\n';
       }
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v6.50.0.4   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+      if (args[0] === 'tag' && args[1] === '-l') return 'v6.50.0.4   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v6.50.0.4-1', '-m', '04t123456789012']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v6.50.0.4-1', '-m', '04t123456789012']);
     expect(result.tag).toBe('v6.50.0.4-1');
   });
 
   it('should soft no-op when create-package-version already tagged HEAD earlier in the same job', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '--points-at') {
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'tag' && args[1] === '--points-at') {
         expect(args).toEqual(['tag', '--points-at', 'HEAD', '--list', 'v*']);
-        return { stdout: 'v1.2.0.3\n' };
+        return 'v1.2.0.3\n';
       }
       // Without the guard, describe would find the fresh tag and create v1.2.0.3-1 on top of it.
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.2.0.3\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v1.2.0.3   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+      if (args[0] === 'describe') return 'v1.2.0.3\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v1.2.0.3   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
     expect(result).toEqual({ created: false });
     expect(logger.info).toHaveBeenCalledWith('HEAD is already tagged (v1.2.0.3). No fallback tag needed.');
     expect(addGitRemote).not.toHaveBeenCalled();
-    expect(execa).not.toHaveBeenCalledWith('git', expect.arrayContaining(['-a']));
+    expect(defaultGitRunner).not.toHaveBeenCalledWith(expect.arrayContaining(['-a']));
     expect(fsPromises.writeFile).not.toHaveBeenCalled();
   });
 
   it('should warn and soft no-op when no valid package ID is found in the annotated tag', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.1.0\n' };
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v1.1.0   no-package-id-here\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') return 'v1.1.0\n';
+      if (args[0] === 'tag' && args[1] === '-l') return 'v1.1.0   no-package-id-here\n';
+      return '';
+    });
 
     const result = await createFallbackTag(baseOptions);
 
@@ -175,7 +173,7 @@ describe('createFallbackTag', () => {
   });
 
   it('should warn and soft no-op (not throw) when git describe finds no tags at all, fixing a bug where this crashed the whole job', async () => {
-    vi.mocked(execa).mockRejectedValue(new Error('fatal: No names found, cannot describe anything.'));
+    vi.mocked(defaultGitRunner).mockRejectedValue(new Error('fatal: No names found, cannot describe anything.'));
 
     await expect(createFallbackTag(baseOptions)).resolves.toEqual({ created: false });
 
@@ -184,11 +182,11 @@ describe('createFallbackTag', () => {
   });
 
   it('should use an explicit --last-tag without calling git describe', async () => {
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') throw new Error('should not be called');
-      if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: 'v2.0.0   04t123456789012\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') throw new Error('should not be called');
+      if (args[0] === 'tag' && args[1] === '-l') return 'v2.0.0   04t123456789012\n';
+      return '';
+    });
 
     const result = await createFallbackTag({ ...baseOptions, lastTag: 'v2.0.0' });
 
@@ -204,11 +202,11 @@ describe('createFallbackTag', () => {
     }
 
     function mockLastTag(lastTag: string): void {
-      vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-        if (cmd === 'git' && args[0] === 'describe') return { stdout: `${lastTag}\n` };
-        if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: `${lastTag}   04t123456789012\n` };
-        return { stdout: '' };
-      }) as never);
+      vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+        if (args[0] === 'describe') return `${lastTag}\n`;
+        if (args[0] === 'tag' && args[1] === '-l') return `${lastTag}   04t123456789012\n`;
+        return '';
+      });
     }
 
     it.each([
@@ -233,26 +231,26 @@ describe('createFallbackTag', () => {
 
       await createFallbackTag(baseOptions);
 
-      expect(execa).toHaveBeenCalledWith('git', ['tag', '--points-at', 'HEAD', '--list', '1.2.3+*']);
-      expect(execa).toHaveBeenCalledWith('git', ['describe', '--tags', '--abbrev=0', '--match', '1.2.3+*']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '--points-at', 'HEAD', '--list', '1.2.3+*']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['describe', '--tags', '--abbrev=0', '--match', '1.2.3+*']);
     });
 
     it('should throw rather than fall back when the declared format is invalid', async () => {
       mockFormat('v{MAJOR}.{MINOR}.{PATCH}.{BUILDD}');
 
       await expect(createFallbackTag(baseOptions)).rejects.toThrow('unknown placeholder "{BUILDD}"');
-      expect(execa).not.toHaveBeenCalled();
+      expect(defaultGitRunner).not.toHaveBeenCalled();
     });
   });
 
   describe('with SIMPLY_CICD_VERSION_TAG_FORMAT set', () => {
     beforeEach(() => {
       vi.stubEnv('SIMPLY_CICD_VERSION_TAG_FORMAT', '{MAJOR}.{MINOR}.{PATCH}+{BUILD}');
-      vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-        if (cmd === 'git' && args[0] === 'describe') return { stdout: '1.2.3+4\n' };
-        if (cmd === 'git' && args[0] === 'tag' && args[1] === '-l') return { stdout: '1.2.3+4   04t123456789012\n' };
-        return { stdout: '' };
-      }) as never);
+      vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+        if (args[0] === 'describe') return '1.2.3+4\n';
+        if (args[0] === 'tag' && args[1] === '-l') return '1.2.3+4   04t123456789012\n';
+        return '';
+      });
     });
 
     afterEach(() => {
@@ -267,14 +265,14 @@ describe('createFallbackTag', () => {
 
       const result = await createFallbackTag(baseOptions);
 
-      expect(execa).toHaveBeenCalledWith('git', ['describe', '--tags', '--abbrev=0', '--match', '1.2.3+*']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['describe', '--tags', '--abbrev=0', '--match', '1.2.3+*']);
       expect(result.tag).toBe('1.2.3+4-1');
     });
 
     it('should still apply when sfdx-project.json is unreadable', async () => {
       await createFallbackTag(baseOptions);
 
-      expect(execa).toHaveBeenCalledWith('git', ['describe', '--tags', '--abbrev=0', '--match', '*']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['describe', '--tags', '--abbrev=0', '--match', '*']);
     });
   });
 });

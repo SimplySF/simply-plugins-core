@@ -16,7 +16,14 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { createVcsProvider, loadSfDevRc, resolveVcsSettings, type VcsProviderKind } from '@simplysf/simply-core';
+import {
+  defaultGitRunner,
+  loadSfDevRc,
+  resolveVcsSettings,
+  type GitRunner,
+  type VcsProviderKind,
+} from '@simplysf/simply-core';
+import { createVcsProvider } from '@simplysf/simply-core/vcs';
 import type { VcsProjectRef, VcsProvider } from '../vcs/index.js';
 import { determineDeployConfigFile } from '../deploy/deployCommon.js';
 import {
@@ -93,6 +100,11 @@ export type CreateReleaseBranchOptions = {
   dryRun?: boolean;
   /** Any directory inside the repository. Defaults to `process.cwd()`. */
   cwd?: string;
+  /**
+   * Runs git for this call. Defaults to {@link defaultGitRunner}. Tests that fetch a local path pass
+   * a runner without the protocol lockdown.
+   */
+  git?: GitRunner;
 };
 
 /**
@@ -309,6 +321,7 @@ export async function createReleaseBranch(options: CreateReleaseBranchOptions): 
     throw new Error('Opening the merge request needs a VCS provider and project.');
   }
 
+  const git = options.git ?? defaultGitRunner;
   const cwd = await repositoryRoot(options.cwd ?? process.cwd());
   const config =
     options.config ??
@@ -321,7 +334,7 @@ export async function createReleaseBranch(options: CreateReleaseBranchOptions): 
   await assertValidBranchName(cwd, branch);
   await assertKnownRemote(cwd, remote);
   await assertCleanWorkingTree(cwd);
-  await fetchRemote(cwd, remote);
+  await fetchRemote(cwd, remote, git);
   if (!(await remoteBranchExists(cwd, remote, base))) {
     throw new Error(`The base branch ${base} doesn't exist on ${remote}.`);
   }
@@ -360,7 +373,7 @@ export async function createReleaseBranch(options: CreateReleaseBranchOptions): 
     result.commit = await commitCopies(cwd, remote, remoteBase, branch, plan.copies, commitMessage);
   }
   if (push) {
-    await runGit(cwd, ['push', '-u', '--', remote, `refs/heads/${branch}:refs/heads/${branch}`]);
+    await runGit(cwd, ['push', '-u', '--', remote, `refs/heads/${branch}:refs/heads/${branch}`], git);
   }
   if (wantsMergeRequest) {
     result.mergeRequest = await openMergeRequest(options.vcs!, branch, base, options.date, result.files);

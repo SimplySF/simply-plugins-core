@@ -19,8 +19,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VcsProvider } from '@simplysf/simply-core';
+import type { VcsProvider } from '@simplysf/simply-core/vcs';
 import { createRelease, type CreateReleaseVcs } from '../../src/release/createRelease.js';
+import { realGitRunner } from './realGitRunner.js';
 
 // These run real git against a bare remote, as rollForward's tests do. A git hook exports variables
 // like GIT_DIR, which would point these commands at the repo being pushed, so they're cleared here.
@@ -135,7 +136,7 @@ describe('createRelease', () => {
     const remoteTip = git(remote, 'rev-parse', 'release/v1.2.0');
     commit(lead, 'unpushed.txt', 'local only');
 
-    const result = await createRelease({ type: 'minor', cwd: lead });
+    const result = await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
     expect(result).toMatchObject({
       status: 'Created',
@@ -159,7 +160,7 @@ describe('createRelease', () => {
     ['patch', 'release/v1.2.1', '1.2.1.NEXT'],
     ['major', 'release/v2.0.0', '2.0.0.NEXT'],
   ] as const)('cuts a %s release', async (type, branch, versionNumber) => {
-    await createRelease({ type, cwd: lead });
+    await createRelease({ git: realGitRunner, type, cwd: lead });
 
     expect(remoteProject(branch).packageDirectories[0].versionNumber).toBe(versionNumber);
   });
@@ -170,7 +171,7 @@ describe('createRelease', () => {
     git(lead, 'push', '-q', 'origin', 'release/v2.0.0');
     git(lead, 'switch', '-q', 'release/v1.2.0');
 
-    await createRelease({ type: 'minor', source: 'release/v2.0.0', cwd: lead });
+    await createRelease({ git: realGitRunner, type: 'minor', source: 'release/v2.0.0', cwd: lead });
 
     expect(git(remote, 'show', 'release/v2.1.0:sfdx-project.json')).toBe(project('2.1.0', 4).trim());
   });
@@ -180,7 +181,7 @@ describe('createRelease', () => {
       commit(lead, 'sfdx-project.json', projectWithIncrements('1.2.0', { minor: 10, patch: 1 }), 'increments');
       git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
 
-      const result = await createRelease({ type: 'minor', cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
       expect(result).toMatchObject({ branch: 'release/v1.12.0', version: '1.12.0' });
       const cut = remoteProject('release/v1.12.0') as Project & { plugins: unknown };
@@ -192,14 +193,18 @@ describe('createRelease', () => {
       commit(lead, 'sfdx-project.json', projectWithIncrements('1.2.0', { minor: 10 }), 'increments');
       git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
 
-      await expect(createRelease({ type: 'patch', cwd: lead })).resolves.toMatchObject({ branch: 'release/v1.2.1' });
+      await expect(createRelease({ git: realGitRunner, type: 'patch', cwd: lead })).resolves.toMatchObject({
+        branch: 'release/v1.2.1',
+      });
     });
 
     it("lets the increment option beat the project's setting", async () => {
       commit(lead, 'sfdx-project.json', projectWithIncrements('1.2.0', { major: 5 }), 'increments');
       git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
 
-      await expect(createRelease({ type: 'major', increment: 2, cwd: lead })).resolves.toMatchObject({
+      await expect(
+        createRelease({ git: realGitRunner, type: 'major', increment: 2, cwd: lead }),
+      ).resolves.toMatchObject({
         branch: 'release/v3.0.0',
       });
     });
@@ -207,19 +212,21 @@ describe('createRelease', () => {
     it("reads the remote source's sfdx-project.json, not unpushed local commits", async () => {
       commit(lead, 'sfdx-project.json', projectWithIncrements('1.2.0', { minor: 10 }), 'local only');
 
-      await expect(createRelease({ type: 'minor', dryRun: true, cwd: lead })).resolves.toMatchObject({
+      await expect(
+        createRelease({ git: realGitRunner, type: 'minor', dryRun: true, cwd: lead }),
+      ).resolves.toMatchObject({
         branch: 'release/v1.3.0',
       });
     });
 
     it('refuses an invalid increment before changing anything', async () => {
-      await expect(createRelease({ type: 'minor', increment: 0, cwd: lead })).rejects.toThrow(
+      await expect(createRelease({ git: realGitRunner, type: 'minor', increment: 0, cwd: lead })).rejects.toThrow(
         'Invalid minor increment 0',
       );
 
       commit(lead, 'sfdx-project.json', projectWithIncrements('1.2.0', { minor: 'ten' }), 'bad increments');
       git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
-      await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow(
+      await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
         `plugins.simply.release.increments.minor in origin/release/v1.2.0's sfdx-project.json must be a whole number of at least 1, not "ten".`,
       );
       expect(remoteBranches()).toEqual(['release/v1.2.0']);
@@ -229,32 +236,42 @@ describe('createRelease', () => {
   it('allows a patch on an older line while a newer release exists', async () => {
     git(lead, 'push', '-q', 'origin', 'release/v1.2.0:refs/heads/release/v1.3.0');
 
-    await expect(createRelease({ type: 'patch', cwd: lead })).resolves.toMatchObject({ status: 'Created' });
+    await expect(createRelease({ git: realGitRunner, type: 'patch', cwd: lead })).resolves.toMatchObject({
+      status: 'Created',
+    });
   });
 
   it('refuses a version that already has a branch, under any label shape', async () => {
     git(lead, 'push', '-q', 'origin', 'release/v1.2.0:refs/heads/release/1.3');
 
-    await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow('release/1.3 already exists on origin');
+    await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
+      'release/1.3 already exists on origin',
+    );
   });
 
   it('refuses a branch that is not a release branch, or whose version disagrees with its name', async () => {
     git(lead, 'switch', '-qc', 'feature/x');
-    await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow("isn't a release branch");
+    await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
+      "isn't a release branch",
+    );
 
     git(lead, 'switch', '-qc', 'release/v5.0.0');
     git(lead, 'push', '-q', 'origin', 'release/v5.0.0');
-    await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow("which doesn't match its name");
+    await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
+      "which doesn't match its name",
+    );
   });
 
   it('changes nothing on a dry run or a declined confirmation', async () => {
     const before = remoteBranches();
 
-    await expect(createRelease({ type: 'minor', dryRun: true, cwd: lead })).resolves.toMatchObject({
+    await expect(createRelease({ git: realGitRunner, type: 'minor', dryRun: true, cwd: lead })).resolves.toMatchObject({
       status: 'Would create',
     });
     const confirm = vi.fn().mockResolvedValue(false);
-    await expect(createRelease({ type: 'minor', confirm, cwd: lead })).resolves.toMatchObject({ status: 'Declined' });
+    await expect(createRelease({ git: realGitRunner, type: 'minor', confirm, cwd: lead })).resolves.toMatchObject({
+      status: 'Declined',
+    });
 
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ branch: 'release/v1.3.0', status: 'Would create' }));
     expect(remoteBranches()).toEqual(before);
@@ -265,15 +282,19 @@ describe('createRelease', () => {
     const hook = path.join(lead, '.git', 'hooks', 'commit-msg');
     fs.writeFileSync(hook, '#!/bin/sh\ngrep -q "PROJ-" "$1" || { echo "needs a ticket"; exit 1; }\n', { mode: 0o755 });
 
-    const rejected = await createRelease({ type: 'minor', cwd: lead });
+    const rejected = await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
     expect(rejected.status).toBe('Commit rejected');
     expect(rejected.commitError).toContain('needs a ticket');
     expect(remoteBranches()).not.toContain('release/v1.3.0');
 
     git(lead, 'commit', '-qm', 'chore: PROJ-1 bump version to 1.3.0');
-    await expect(createRelease({ type: 'patch', cwd: lead })).rejects.toThrow('was cut from release/v1.2.0');
-    await expect(createRelease({ type: 'minor', cwd: lead })).resolves.toMatchObject({ status: 'Created' });
+    await expect(createRelease({ git: realGitRunner, type: 'patch', cwd: lead })).rejects.toThrow(
+      'was cut from release/v1.2.0',
+    );
+    await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).resolves.toMatchObject({
+      status: 'Created',
+    });
     expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.3.0');
     expect(git(remote, 'log', '-1', '--format=%s', 'release/v1.3.0')).toBe('chore: PROJ-1 bump version to 1.3.0');
   });
@@ -283,7 +304,7 @@ describe('createRelease', () => {
       installHook(lead, 'pre-commit', REFORMAT_HOOK);
       const remoteTip = git(remote, 'rev-parse', 'release/v1.2.0');
 
-      const result = await createRelease({ type: 'minor', cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
       expect(result.status).toBe('Created');
       expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.2.0');
@@ -300,7 +321,7 @@ describe('createRelease', () => {
       git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
       installHook(lead, 'pre-commit', 'date +%s%N >> stamp.txt');
 
-      await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow(
+      await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
         'keeps changing stamp.txt after every commit, so nothing was pushed',
       );
       expect(remoteBranches()).not.toContain('release/v1.3.0');
@@ -309,7 +330,7 @@ describe('createRelease', () => {
     it('stops before pushing when a hook takes the new version back out', async () => {
       installHook(lead, 'pre-commit', "sed -i 's/1.3.0/1.2.0/g' sfdx-project.json");
 
-      await expect(createRelease({ type: 'minor', cwd: lead })).rejects.toThrow(
+      await expect(createRelease({ git: realGitRunner, type: 'minor', cwd: lead })).rejects.toThrow(
         'no longer declares 1.3.0, so nothing was pushed',
       );
       expect(remoteBranches()).not.toContain('release/v1.3.0');
@@ -320,7 +341,7 @@ describe('createRelease', () => {
       installHook(lead, 'pre-push', 'echo " " >> sfdx-project.json');
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const result = await createRelease({ type: 'minor', cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
       expect(result.status).toBe('Created');
       expect(remoteBranches()).toContain('release/v1.3.0');
@@ -335,7 +356,7 @@ describe('createRelease', () => {
     commit(lead, 'sfdx-project.json', project('1.2.0').replaceAll('\n', '\r\n'), 'crlf');
     git(lead, 'push', '-q', 'origin', 'release/v1.2.0');
 
-    await createRelease({ type: 'minor', cwd: lead });
+    await createRelease({ git: realGitRunner, type: 'minor', cwd: lead });
 
     const pushed = execFileSync('git', ['show', 'release/v1.3.0:sfdx-project.json'], { cwd: remote, encoding: 'utf8' });
     expect(pushed).toBe(project('1.3.0').replaceAll('\n', '\r\n'));
@@ -345,17 +366,19 @@ describe('createRelease', () => {
     git(lead, 'branch', 'release/v1.3.0');
     const vcs = fakeVcs();
 
-    await expect(createRelease({ type: 'minor', createRelease: true, vcs, cwd: lead })).rejects.toThrow(
-      'git branch -D release/v1.3.0',
-    );
+    await expect(
+      createRelease({ git: realGitRunner, type: 'minor', createRelease: true, vcs, cwd: lead }),
+    ).rejects.toThrow('git branch -D release/v1.3.0');
     expect(vcs.spies.createRelease).not.toHaveBeenCalled();
   });
 
   it('refuses a blank message or an unknown placeholder', async () => {
-    await expect(createRelease({ type: 'minor', message: ' ', cwd: lead })).rejects.toThrow('empty');
-    await expect(createRelease({ type: 'minor', message: 'chore: {VERISON}', cwd: lead })).rejects.toThrow(
-      'unknown placeholders: {VERISON}',
+    await expect(createRelease({ git: realGitRunner, type: 'minor', message: ' ', cwd: lead })).rejects.toThrow(
+      'empty',
     );
+    await expect(
+      createRelease({ git: realGitRunner, type: 'minor', message: 'chore: {VERISON}', cwd: lead }),
+    ).rejects.toThrow('unknown placeholders: {VERISON}');
   });
 
   describe('platform steps', () => {
@@ -363,7 +386,7 @@ describe('createRelease', () => {
       git(lead, 'tag', '-a', 'v1.2.0.12', '-m', 'local only');
       const vcs = fakeVcs();
 
-      const result = await createRelease({ type: 'minor', createRelease: true, vcs, cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', createRelease: true, vcs, cwd: lead });
 
       expect(vcs.spies.createRelease).toHaveBeenCalledWith('123', { tagName: 'v1.2.0.10', name: 'v1.2.0' });
       expect(result.release).toMatchObject({ tagName: 'v1.2.0.10', status: 'Created' });
@@ -373,7 +396,7 @@ describe('createRelease', () => {
       const vcs = fakeVcs();
       vcs.spies.findRelease.mockResolvedValue({ tagName: 'v1.2.0.10', name: 'v1.2.0', raw: {} });
 
-      const result = await createRelease({ type: 'minor', createRelease: true, vcs, cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', createRelease: true, vcs, cwd: lead });
 
       expect(result.release?.status).toBe('Already exists');
       expect(vcs.spies.createRelease).not.toHaveBeenCalled();
@@ -381,32 +404,37 @@ describe('createRelease', () => {
 
     it('treats --release-tag as asking for a release, and refuses a tag missing from the remote', async () => {
       const vcs = fakeVcs();
-      await createRelease({ type: 'minor', releaseTag: 'v1.2.0.9', vcs, dryRun: true, cwd: lead }).then((result) =>
-        expect(result.release).toMatchObject({ tagName: 'v1.2.0.9', status: 'Would create' }),
-      );
+      await createRelease({
+        git: realGitRunner,
+        type: 'minor',
+        releaseTag: 'v1.2.0.9',
+        vcs,
+        dryRun: true,
+        cwd: lead,
+      }).then((result) => expect(result.release).toMatchObject({ tagName: 'v1.2.0.9', status: 'Would create' }));
 
-      await expect(createRelease({ type: 'minor', releaseTag: 'v9.9.9.9', vcs, cwd: lead })).rejects.toThrow(
-        "Tag v9.9.9.9 doesn't exist on origin",
-      );
+      await expect(
+        createRelease({ git: realGitRunner, type: 'minor', releaseTag: 'v9.9.9.9', vcs, cwd: lead }),
+      ).rejects.toThrow("Tag v9.9.9.9 doesn't exist on origin");
     });
 
     it('sets the new branch as the default after pushing', async () => {
       const vcs = fakeVcs();
 
-      const result = await createRelease({ type: 'minor', setDefault: true, vcs, cwd: lead });
+      const result = await createRelease({ git: realGitRunner, type: 'minor', setDefault: true, vcs, cwd: lead });
 
       expect(vcs.spies.setDefaultBranch).toHaveBeenCalledWith('123', 'release/v1.3.0');
       expect(result.defaultBranch).toEqual({ status: 'Set' });
     });
 
     it('fails before anything runs without a provider, or with one lacking the methods', async () => {
-      await expect(createRelease({ type: 'minor', setDefault: true, cwd: lead })).rejects.toThrow(
+      await expect(createRelease({ git: realGitRunner, type: 'minor', setDefault: true, cwd: lead })).rejects.toThrow(
         'needs a VCS provider',
       );
       const bare = { provider: { kind: 'gitlab' } as unknown as VcsProvider, project: '123' };
-      await expect(createRelease({ type: 'minor', createRelease: true, vcs: bare, cwd: lead })).rejects.toThrow(
-        "doesn't support creating releases",
-      );
+      await expect(
+        createRelease({ git: realGitRunner, type: 'minor', createRelease: true, vcs: bare, cwd: lead }),
+      ).rejects.toThrow("doesn't support creating releases");
       expect(remoteBranches()).not.toContain('release/v1.3.0');
     });
   });
@@ -416,7 +444,14 @@ describe('createRelease', () => {
       const vcs = fakeVcs();
       const sourceTip = git(remote, 'rev-parse', 'release/v1.2.0');
 
-      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+      const result = await createRelease({
+        git: realGitRunner,
+        type: 'minor',
+        setDefault: true,
+        deleteSource: true,
+        vcs,
+        cwd: lead,
+      });
 
       expect(vcs.spies.deleteBranch).toHaveBeenCalledWith('123', 'release/v1.2.0');
       expect(vcs.spies.setDefaultBranch.mock.invocationCallOrder[0]).toBeLessThan(
@@ -435,6 +470,7 @@ describe('createRelease', () => {
       git(lead, 'switch', '-qc', 'feature/x');
 
       const result = await createRelease({
+        git: realGitRunner,
         type: 'minor',
         source: 'release/v1.2.0',
         setDefault: true,
@@ -460,7 +496,14 @@ describe('createRelease', () => {
         git(other, 'push', '-q', 'origin', 'release/v1.2.0');
       });
 
-      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+      const result = await createRelease({
+        git: realGitRunner,
+        type: 'minor',
+        setDefault: true,
+        deleteSource: true,
+        vcs,
+        cwd: lead,
+      });
 
       expect(result.status).toBe('Created');
       expect(result.sourceBranch?.status).toBe('Not deleted');
@@ -473,7 +516,14 @@ describe('createRelease', () => {
       const vcs = fakeVcs();
       vcs.spies.deleteBranch.mockRejectedValue(new Error('GitLab API error: 403 Forbidden'));
 
-      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+      const result = await createRelease({
+        git: realGitRunner,
+        type: 'minor',
+        setDefault: true,
+        deleteSource: true,
+        vcs,
+        cwd: lead,
+      });
 
       expect(result).toMatchObject({ status: 'Created', defaultBranch: { status: 'Set' } });
       expect(result.sourceBranch?.status).toBe('Not deleted');
@@ -485,8 +535,8 @@ describe('createRelease', () => {
       const vcs = fakeVcs();
       const options = { type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead } as const;
 
-      const planned = await createRelease({ ...options, dryRun: true });
-      await createRelease({ ...options, confirm: vi.fn().mockResolvedValue(false) });
+      const planned = await createRelease({ git: realGitRunner, ...options, dryRun: true });
+      await createRelease({ git: realGitRunner, ...options, confirm: vi.fn().mockResolvedValue(false) });
 
       expect(planned.sourceBranch).toEqual({
         status: 'Would delete',
@@ -500,7 +550,14 @@ describe('createRelease', () => {
       installHook(lead, 'commit-msg', 'exit 1');
       const vcs = fakeVcs();
 
-      const result = await createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs, cwd: lead });
+      const result = await createRelease({
+        git: realGitRunner,
+        type: 'minor',
+        setDefault: true,
+        deleteSource: true,
+        vcs,
+        cwd: lead,
+      });
 
       expect(result.status).toBe('Commit rejected');
       expect(result.sourceBranch?.status).toBe('Not deleted');
@@ -508,13 +565,20 @@ describe('createRelease', () => {
     });
 
     it('fails before anything runs without setDefault, or with a provider that cannot delete branches', async () => {
-      await expect(createRelease({ type: 'minor', deleteSource: true, vcs: fakeVcs(), cwd: lead })).rejects.toThrow(
-        'needs setDefault',
-      );
+      await expect(
+        createRelease({ git: realGitRunner, type: 'minor', deleteSource: true, vcs: fakeVcs(), cwd: lead }),
+      ).rejects.toThrow('needs setDefault');
       const spies = { ...fakeVcs().spies, deleteBranch: undefined };
       const noDelete = { provider: { kind: 'gitlab', ...spies } as unknown as VcsProvider, project: '123' };
       await expect(
-        createRelease({ type: 'minor', setDefault: true, deleteSource: true, vcs: noDelete, cwd: lead }),
+        createRelease({
+          git: realGitRunner,
+          type: 'minor',
+          setDefault: true,
+          deleteSource: true,
+          vcs: noDelete,
+          cwd: lead,
+        }),
       ).rejects.toThrow("doesn't support deleting branches");
       expect(remoteBranches()).toEqual(['release/v1.2.0']);
     });
