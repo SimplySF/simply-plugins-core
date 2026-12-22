@@ -16,8 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { execa } from 'execa';
-import { getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
 import type { VcsProvider } from './vcs/index.js';
 import { logger } from './logger.js';
 import { VersionTagFormat, VersionTagFormatError } from './build/versionTagFormat.js';
@@ -96,7 +95,7 @@ export async function cloneRepo(deployment: Deployment, options: CloneRepoOption
       cloneArgs.push('-b', ref);
     }
     cloneArgs.push(repoUrl, name);
-    await execa('git', cloneArgs);
+    await defaultGitRunner(cloneArgs);
     return targetDir;
   } catch (e) {
     logger.error(`Failed to clone ${slug}${refMessage}.`);
@@ -122,8 +121,8 @@ export async function addGitRemote(
   }
   const remoteAlias = `GITREMOTE${ciPipelineId}`;
   const remoteUrl = vcsProvider.buildAuthenticatedRemoteUrl(accessToken, ciProjectPath);
-  const { stdout: existingRemotes } = await execa('git', ['remote']);
+  const existingRemotes = await defaultGitRunner(['remote']);
   const remoteExists = existingRemotes.split(/\r?\n/).includes(remoteAlias);
-  await execa('git', ['remote', remoteExists ? 'set-url' : 'add', remoteAlias, remoteUrl]);
+  await defaultGitRunner(['remote', remoteExists ? 'set-url' : 'add', remoteAlias, remoteUrl]);
   return remoteAlias;
 }

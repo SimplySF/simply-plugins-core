@@ -15,8 +15,13 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
-import { getDefaultPackageDirectory, getPluginConfig, readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
+import {
+  defaultGitRunner,
+  getDefaultPackageDirectory,
+  getPluginConfig,
+  readSfdxProject,
+  type SfdxProject,
+} from '@simplysf/simply-core';
 import { createVcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { addGitRemote } from '../git.js';
@@ -220,7 +225,7 @@ export async function createPackageVersion(options: CreatePackageVersionOptions)
     versionReport.Version,
     determineTagSuffix(branchAttribute, options.ciCommitRefName, options.packageReleaseBranchPrefix),
   );
-  await execa('git', ['tag', '-a', versionTag, '-m', subscriberPackageVersionId]);
-  await execa('git', ['push', remoteAlias, versionTag]);
+  await defaultGitRunner(['tag', '-a', versionTag, '-m', subscriberPackageVersionId]);
+  await defaultGitRunner(['push', remoteAlias, versionTag]);
   logger.success(`Successfully created and pushed git tag: ${versionTag}`);
 }

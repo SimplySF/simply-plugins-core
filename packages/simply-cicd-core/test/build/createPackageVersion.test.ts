@@ -15,9 +15,8 @@
  */
 
 import { promises as fsPromises } from 'node:fs';
-import { execa } from 'execa';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { addGitRemote } from '../../src/git.js';
 import { logger } from '../../src/logger.js';
 import {
@@ -27,10 +26,9 @@ import {
 } from '../../src/sfPackages.js';
 import { createPackageVersion } from '../../src/build/createPackageVersion.js';
 
-vi.mock('execa');
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
-  return { ...actual, readSfdxProject: vi.fn() };
+  return { ...actual, readSfdxProject: vi.fn(), defaultGitRunner: vi.fn() };
 });
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -87,7 +85,7 @@ function mockReport({ Version, coverage }: { Version: string; coverage: number |
 describe('createPackageVersion', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+    vi.mocked(defaultGitRunner).mockResolvedValue('');
     vi.mocked(requestPackageVersionCreate).mockResolvedValue({ Id: '08c000000000001' } as never);
     vi.mocked(getPackageVersionCreateStatus).mockResolvedValue({
       Status: 'Success',
@@ -100,7 +98,7 @@ describe('createPackageVersion', () => {
     await createPackageVersion({ ...baseOptions, ciPipelineSource: 'merge_request_event' });
 
     expect(logger.info).toHaveBeenCalledWith('Not a release branch build. Skipping package creation.');
-    expect(execa).not.toHaveBeenCalled();
+    expect(defaultGitRunner).not.toHaveBeenCalled();
   });
 
   it('should skip when not a release branch and alwaysCreatePackage is not set', async () => {
@@ -109,7 +107,7 @@ describe('createPackageVersion', () => {
     expect(logger.info).toHaveBeenCalledWith(
       'Not a release branch build and alwaysCreatePackage is not TRUE. Skipping package creation.',
     );
-    expect(execa).not.toHaveBeenCalled();
+    expect(defaultGitRunner).not.toHaveBeenCalled();
   });
 
   it('should proceed on a non-release branch when alwaysCreatePackage is true', async () => {
@@ -120,7 +118,7 @@ describe('createPackageVersion', () => {
     expect(requestPackageVersionCreate).toHaveBeenCalledWith(
       expect.objectContaining({ devHubAliasOrUsername: baseOptions.packagingDevhub, branch: 'feature/foo' }),
     );
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.0.0.1-feature/foo', '-m', '04t000000000001']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.0.0.1-feature/foo', '-m', '04t000000000001']);
   });
 
   it('should create a package version, poll to completion, verify coverage, and tag/push on a release branch', async () => {
@@ -142,8 +140,8 @@ describe('createPackageVersion', () => {
       'subscriberPackageVersionId.env',
       'SIMPLY_CICD_BUILT_SUBSCRIBER_PACKAGE_VERSION_ID=04t000000000001\nSUBSCRIBER_PACKAGE_VERSION_ID=04t000000000001\n',
     );
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.0.0.1', '-m', '04t000000000001']);
-    expect(execa).toHaveBeenCalledWith('git', ['push', 'origin-alias', 'v1.0.0.1']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.0.0.1', '-m', '04t000000000001']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['push', 'origin-alias', 'v1.0.0.1']);
     expect(logger.success).toHaveBeenCalledWith('Successfully created and pushed git tag: v1.0.0.1');
   });
 
@@ -202,7 +200,7 @@ describe('createPackageVersion', () => {
     await createPackageVersion(baseOptions);
 
     expect(requestPackageVersionCreate).toHaveBeenCalledWith(expect.objectContaining({ branch: 'feature-branch' }));
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.0.0.1-feature-branch', '-m', '04t000000000001']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.0.0.1-feature-branch', '-m', '04t000000000001']);
   });
 
   it('should poll until the report status is no longer InProgress', async () => {
@@ -248,7 +246,7 @@ describe('createPackageVersion', () => {
     await expect(createPackageVersion({ ...baseOptions, codeCoverageMinimum: '75' })).rejects.toThrow(
       'Code coverage of 50% is less than the required minimum of 75%.',
     );
-    expect(execa).not.toHaveBeenCalledWith('git', expect.arrayContaining(['tag']));
+    expect(defaultGitRunner).not.toHaveBeenCalledWith(expect.arrayContaining(['tag']));
   });
 
   it("should prefer the project's own minimum coverage requirement over --code-coverage-minimum", async () => {
@@ -297,8 +295,8 @@ describe('createPackageVersion', () => {
 
     await createPackageVersion(baseOptions);
 
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', '1.2.3+4', '-m', '04t000000000001']);
-    expect(execa).toHaveBeenCalledWith('git', ['push', 'origin-alias', '1.2.3+4']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', '1.2.3+4', '-m', '04t000000000001']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['push', 'origin-alias', '1.2.3+4']);
   });
 
   it("should append a non-release build's ref after the formatted version", async () => {
@@ -310,7 +308,7 @@ describe('createPackageVersion', () => {
 
     await createPackageVersion({ ...baseOptions, ciCommitRefName: 'feature/x', alwaysCreatePackage: true });
 
-    expect(execa).toHaveBeenCalledWith('git', ['tag', '-a', 'v1.2.3-4-feature/x', '-m', '04t000000000001']);
+    expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-a', 'v1.2.3-4-feature/x', '-m', '04t000000000001']);
   });
 
   it('should reject an invalid version tag format before creating a package version', async () => {

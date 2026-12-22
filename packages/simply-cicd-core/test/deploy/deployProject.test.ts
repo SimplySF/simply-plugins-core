@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import chalk from 'chalk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPackageVersion } from '@simplysf/simply-package-core';
@@ -30,7 +30,10 @@ import { getOrgConnection } from '../../src/sfOrg.js';
 
 chalk.level = 0;
 
-vi.mock('execa');
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return { ...actual, defaultGitRunner: vi.fn() };
+});
 vi.mock('../../src/logger.js', () => ({
   logger: {
     info: vi.fn(),
@@ -58,7 +61,7 @@ const targetOrgConnection = { id: 'target-org-connection' };
 describe('deployProject', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+    vi.mocked(defaultGitRunner).mockResolvedValue('');
     vi.mocked(getOrgConnection).mockResolvedValue(targetOrgConnection as never);
     vi.mocked(installPackageVersion).mockResolvedValue({
       status: 'SUCCESS',
@@ -148,7 +151,7 @@ describe('deployProject', () => {
     });
 
     it('should fall back to git-tag lookup if subscriberPackageVersionId is not a valid 04t id', async () => {
-      vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+      vi.mocked(defaultGitRunner).mockResolvedValue('');
 
       await deployProject({ ...baseOptions, stage: 'install-packaged', subscriberPackageVersionId: 'invalid-id' });
 
@@ -157,21 +160,21 @@ describe('deployProject', () => {
     });
 
     it('should install from git tag if subscriberPackageVersionId is not provided', async () => {
-      vi.mocked(execa)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3' } as never)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3 04t456def' } as never)
-        .mockResolvedValueOnce({ stdout: '' } as never);
+      vi.mocked(defaultGitRunner)
+        .mockResolvedValueOnce('v1.2.3')
+        .mockResolvedValueOnce('v1.2.3 04t456def')
+        .mockResolvedValueOnce('');
 
       await deployProject({ ...baseOptions, stage: 'install-packaged' });
 
-      expect(execa).toHaveBeenCalledWith('git', ['tag', '--points-at', 'HEAD']);
-      expect(execa).toHaveBeenCalledWith('git', ['tag', '-l', '-n1', 'v1.2.3']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '--points-at', 'HEAD']);
+      expect(defaultGitRunner).toHaveBeenCalledWith(['tag', '-l', '-n1', 'v1.2.3']);
       expect(installPackageVersion).toHaveBeenCalledWith(expect.objectContaining({ aliasOrId: '04t456def' }));
       expect(logger.success).toHaveBeenCalledWith('Successfully installed package 04t456def from git tag.');
     });
 
     it('should skip install if no git tag is found', async () => {
-      vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+      vi.mocked(defaultGitRunner).mockResolvedValue('');
 
       await deployProject({ ...baseOptions, stage: 'install-packaged' });
 
@@ -180,9 +183,7 @@ describe('deployProject', () => {
     });
 
     it('should skip install if git tag has no annotation', async () => {
-      vi.mocked(execa)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3' } as never)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3' } as never);
+      vi.mocked(defaultGitRunner).mockResolvedValueOnce('v1.2.3').mockResolvedValueOnce('v1.2.3');
 
       await deployProject({ ...baseOptions, stage: 'install-packaged' });
 
@@ -191,9 +192,7 @@ describe('deployProject', () => {
     });
 
     it('should skip install if git tag annotation has no packageId', async () => {
-      vi.mocked(execa)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3' } as never)
-        .mockResolvedValueOnce({ stdout: 'v1.2.3 Some-message' } as never);
+      vi.mocked(defaultGitRunner).mockResolvedValueOnce('v1.2.3').mockResolvedValueOnce('v1.2.3 Some-message');
 
       await deployProject({ ...baseOptions, stage: 'install-packaged' });
 
@@ -236,7 +235,7 @@ describe('deployProject', () => {
 
     it('should warn and skip if git commands fail', async () => {
       const gitError = new Error('git failed');
-      vi.mocked(execa).mockRejectedValue(gitError);
+      vi.mocked(defaultGitRunner).mockRejectedValue(gitError);
 
       await deployProject({ ...baseOptions, stage: 'install-packaged' });
 
