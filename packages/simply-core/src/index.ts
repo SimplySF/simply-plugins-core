@@ -71,6 +71,7 @@ export {
   type SfDevRc,
 } from './config/sfDevRc.js';
 export { ensureDirectory, timestampForFileName } from './fs/paths.js';
+export { defaultGitRunner, executeGit, type GitResult, type GitRunner } from './git/gitRunner.js';
 export { chunkedInQuery, type ChunkedInQueryOptions } from './query/chunkedInQuery.js';
 export { escapeSoqlLiteral } from './query/escapeSoqlLiteral.js';
 export {

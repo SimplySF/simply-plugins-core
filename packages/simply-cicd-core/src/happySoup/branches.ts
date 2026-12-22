@@ -14,19 +14,18 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
+import { defaultGitRunner, executeGit, type GitRunner } from '@simplysf/simply-core';
 
 // Git for the developer-run happy-soup commands. Every call passes an argument array, never a shell
 // string, and nothing here forces a checkout, resets, or force-pushes.
 
 /** Runs git without prompting, so a missing credential fails instead of waiting on a hidden prompt. */
-export async function runGit(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execa('git', args, { cwd, env: { GIT_TERMINAL_PROMPT: '0' } });
-  return stdout.trim();
+export async function runGit(cwd: string, args: string[], git: GitRunner = defaultGitRunner): Promise<string> {
+  return git(args, { cwd });
 }
 
 export async function gitSucceeds(cwd: string, args: string[]): Promise<boolean> {
-  const { exitCode } = await execa('git', args, { cwd, reject: false, env: { GIT_TERMINAL_PROMPT: '0' } });
+  const { exitCode } = await executeGit(args, { cwd });
   return exitCode === 0;
 }
 
@@ -54,8 +53,8 @@ export async function assertCleanWorkingTree(cwd: string): Promise<void> {
 }
 
 /** Fetches the remote's branches into its remote-tracking refs, pruning deleted ones. Tags aren't needed here. */
-export async function fetchRemote(cwd: string, remote: string): Promise<void> {
-  await runGit(cwd, ['fetch', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`]);
+export async function fetchRemote(cwd: string, remote: string, git: GitRunner = defaultGitRunner): Promise<void> {
+  await runGit(cwd, ['fetch', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`], git);
 }
 
 export const localBranchExists = (cwd: string, branch: string): Promise<boolean> =>
@@ -71,8 +70,7 @@ export const fileExistsAt = (cwd: string, ref: string, filePath: string): Promis
 
 /** The content of `path` at `ref`, byte for byte. */
 export async function readFileAt(cwd: string, ref: string, filePath: string): Promise<string> {
-  const { stdout } = await execa('git', ['show', `${ref}:${filePath}`], { cwd, stripFinalNewline: false });
-  return stdout;
+  return defaultGitRunner(['show', `${ref}:${filePath}`], { cwd, trim: false });
 }
 
 /**

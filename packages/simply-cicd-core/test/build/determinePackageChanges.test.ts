@@ -15,16 +15,14 @@
  */
 
 import { promises as fsPromises } from 'node:fs';
-import { execa } from 'execa';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SfError } from '@salesforce/core';
-import { readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { determinePackageChanges } from '../../src/build/determinePackageChanges.js';
 
-vi.mock('execa');
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
-  return { ...actual, readSfdxProject: vi.fn() };
+  return { ...actual, readSfdxProject: vi.fn(), defaultGitRunner: vi.fn() };
 });
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -38,12 +36,12 @@ describe('determinePackageChanges', () => {
 
   it('should write PACKAGE_CHANGED=TRUE if there are files changed in the default package directory', async () => {
     vi.mocked(readSfdxProject).mockResolvedValue({ packageDirectories: [{ path: 'force-app', default: true }] });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'fetch') return { stdout: '' };
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.0.0\n' };
-      if (cmd === 'git' && args[0] === 'diff') return { stdout: 'force-app/main/default/classes/MyClass.cls\n' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'describe') return 'v1.0.0\n';
+      if (args[0] === 'diff') return 'force-app/main/default/classes/MyClass.cls\n';
+      return '';
+    });
 
     await determinePackageChanges({ out: 'changes.env' });
 
@@ -56,12 +54,12 @@ describe('determinePackageChanges', () => {
 
   it('should write PACKAGE_CHANGED=FALSE if there are no files changed since the last tag', async () => {
     vi.mocked(readSfdxProject).mockResolvedValue({ packageDirectories: [{ path: 'force-app', default: true }] });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'fetch') return { stdout: '' };
-      if (cmd === 'git' && args[0] === 'describe') return { stdout: 'v1.0.0\n' };
-      if (cmd === 'git' && args[0] === 'diff') return { stdout: '' };
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'describe') return 'v1.0.0\n';
+      if (args[0] === 'diff') return '';
+      return '';
+    });
 
     await determinePackageChanges({ out: 'changes.env' });
 
@@ -74,11 +72,11 @@ describe('determinePackageChanges', () => {
 
   it('should write PACKAGE_CHANGED=TRUE if no last tag is found', async () => {
     vi.mocked(readSfdxProject).mockResolvedValue({ packageDirectories: [{ path: 'force-app', default: true }] });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'fetch') return { stdout: '' };
-      if (cmd === 'git' && args[0] === 'describe') return Promise.reject(new Error('No tags found'));
-      return { stdout: '' };
-    }) as never);
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'describe') return Promise.reject(new Error('No tags found'));
+      return '';
+    });
 
     await determinePackageChanges({ out: 'changes.env' });
 
@@ -143,15 +141,15 @@ describe('determinePackageChanges', () => {
     vi.mocked(readSfdxProject).mockResolvedValue({
       packageDirectories: [{ path: 'force-app', default: true, versionNumber: '6.40.0.NEXT' }],
     });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'fetch') return { stdout: '' };
-      if (cmd === 'git' && args[0] === 'describe') {
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'describe') {
         expect(args).toContain('v6.40.0.*');
-        return { stdout: 'v6.40.0.12\n' };
+        return 'v6.40.0.12\n';
       }
-      if (cmd === 'git' && args[0] === 'diff') return { stdout: '' };
-      return { stdout: '' };
-    }) as never);
+      if (args[0] === 'diff') return '';
+      return '';
+    });
 
     await determinePackageChanges({ out: 'changes.env' });
 
@@ -175,13 +173,13 @@ describe('determinePackageChanges', () => {
       packageDirectories: [{ path: 'force-app', default: true, versionNumber: '6.40.0.NEXT' }],
       plugins: { simply: { versionTagFormat: 'release/{MAJOR}.{MINOR}.{PATCH}+{BUILD}' } },
     });
-    vi.mocked(execa).mockImplementation((async (cmd: string, args: readonly string[] = []) => {
-      if (cmd === 'git' && args[0] === 'describe') {
+    vi.mocked(defaultGitRunner).mockImplementation(async (args: readonly string[] = []) => {
+      if (args[0] === 'describe') {
         expect(args).toContain('release/6.40.0+*');
-        return { stdout: 'release/6.40.0+12\n' };
+        return 'release/6.40.0+12\n';
       }
-      return { stdout: '' };
-    }) as never);
+      return '';
+    });
 
     await determinePackageChanges({ out: 'changes.env' });
 

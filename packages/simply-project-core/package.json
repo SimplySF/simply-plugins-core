@@ -40,7 +40,6 @@
   "dependencies": {
     "@simplysf/simply-core": "workspace:^1.14.1",
     "chalk": "^5.6.2",
-    "execa": "^8.0.1",
     "log-symbols": "^7.0.1"
   },
   "devDependencies": {

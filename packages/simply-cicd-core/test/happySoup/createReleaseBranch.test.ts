@@ -26,6 +26,7 @@ import {
   resolveHappySoupVcs,
   type HappySoupReleaseVcs,
 } from '../../src/happySoup/createReleaseBranch.js';
+import { realGitRunner } from './realGitRunner.js';
 
 // These run real git against a bare remote. A git hook exports variables like GIT_DIR, which would
 // point these commands at the repo being pushed, so they're cleared here.
@@ -128,7 +129,7 @@ describe('createReleaseBranch', () => {
     commit(dev, 'unpushed.txt', 'local only');
     const vcs = fakeVcs();
 
-    const result = await createReleaseBranch({ date: '2026-10-19', vcs, cwd: dev });
+    const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', vcs, cwd: dev });
 
     expect(result).toMatchObject({
       branch: 'release/2026-10-19',
@@ -168,6 +169,7 @@ describe('createReleaseBranch', () => {
     git(dev, 'push', '-q', 'origin', 'main');
 
     const result = await createReleaseBranch({
+      git: realGitRunner,
       date: '2026-10-19',
       config: {
         teams: [],
@@ -195,7 +197,13 @@ describe('createReleaseBranch', () => {
     commit(dev, 'config/release.json', JSON.stringify({ deploymentStepsTemplate: 'nope.md' }));
     git(dev, 'push', '-q', 'origin', 'environment/production');
 
-    const result = await createReleaseBranch({ date: '2026-10-19', mergeRequest: false, dryRun: true, cwd: dev });
+    const result = await createReleaseBranch({
+      git: realGitRunner,
+      date: '2026-10-19',
+      mergeRequest: false,
+      dryRun: true,
+      cwd: dev,
+    });
 
     expect(result.skippedTemplates).toEqual(['nope.md']);
   });
@@ -204,7 +212,7 @@ describe('createReleaseBranch', () => {
     commit(dev, 'deployment-configs/2026-10-19.json', '{}\n');
     git(dev, 'push', '-q', 'origin', 'environment/production');
 
-    const result = await createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev });
+    const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', mergeRequest: false, cwd: dev });
 
     expect(result.files).toEqual(['deployment-steps/2026-10-19.md']);
     expect(result.warnings).toEqual([
@@ -214,7 +222,7 @@ describe('createReleaseBranch', () => {
 
   it('creates and commits locally only with push: false, and opens no merge request', async () => {
     const vcs = fakeVcs();
-    const result = await createReleaseBranch({ date: '2026-10-19', push: false, vcs, cwd: dev });
+    const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', push: false, vcs, cwd: dev });
 
     expect(result).toMatchObject({ status: 'Created', pushed: false });
     expect(remoteBranches()).not.toContain('release/2026-10-19');
@@ -224,7 +232,7 @@ describe('createReleaseBranch', () => {
 
   it('changes nothing on a dry run', async () => {
     const vcs = fakeVcs();
-    const result = await createReleaseBranch({ date: '2026-10-19', vcs, dryRun: true, cwd: dev });
+    const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', vcs, dryRun: true, cwd: dev });
 
     expect(result).toMatchObject({
       status: 'Would create',
@@ -238,7 +246,7 @@ describe('createReleaseBranch', () => {
 
   describe('when the branch is already on the remote', () => {
     beforeEach(async () => {
-      await createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev });
+      await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', mergeRequest: false, cwd: dev });
       git(dev, 'switch', '-q', 'environment/production');
     });
 
@@ -246,7 +254,7 @@ describe('createReleaseBranch', () => {
       git(dev, 'branch', '-D', 'release/2026-10-19');
       const vcs = fakeVcs();
 
-      const result = await createReleaseBranch({ date: '2026-10-19', vcs, cwd: dev });
+      const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', vcs, cwd: dev });
 
       expect(result).toMatchObject({ status: 'Already exists', files: [], mergeRequest: { status: 'Created' } });
       expect(head()).toBe('release/2026-10-19');
@@ -255,7 +263,7 @@ describe('createReleaseBranch', () => {
     it('reports an open merge request instead of duplicating it', async () => {
       const vcs = fakeVcs({ iid: 7, title: 'Draft: Release 2026-10-19', webUrl: 'https://example.com/mr/7' });
 
-      const result = await createReleaseBranch({ date: '2026-10-19', vcs, cwd: dev });
+      const result = await createReleaseBranch({ git: realGitRunner, date: '2026-10-19', vcs, cwd: dev });
 
       expect(result.mergeRequest).toMatchObject({ status: 'Already open', iid: 7 });
       expect(vcs.spies.createMergeRequest).not.toHaveBeenCalled();
@@ -270,7 +278,12 @@ describe('createReleaseBranch', () => {
       commit(other, 'more.txt', 'more');
       git(other, 'push', '-q', 'origin', 'release/2026-10-19');
 
-      const result = await createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev });
+      const result = await createReleaseBranch({
+        git: realGitRunner,
+        date: '2026-10-19',
+        mergeRequest: false,
+        cwd: dev,
+      });
 
       expect(result.warnings).toEqual([]);
       expect(git(dev, 'rev-parse', 'HEAD')).toBe(git(remote, 'rev-parse', 'release/2026-10-19'));
@@ -289,7 +302,12 @@ describe('createReleaseBranch', () => {
       const mine = git(dev, 'rev-parse', 'HEAD');
       git(dev, 'switch', '-q', 'environment/production');
 
-      const result = await createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev });
+      const result = await createReleaseBranch({
+        git: realGitRunner,
+        date: '2026-10-19',
+        mergeRequest: false,
+        cwd: dev,
+      });
 
       expect(result.warnings[0]).toContain('has diverged from origin/release/2026-10-19');
       expect(git(dev, 'rev-parse', 'HEAD')).toBe(mine);
@@ -300,32 +318,50 @@ describe('createReleaseBranch', () => {
     it('a dirty working tree', async () => {
       fs.writeFileSync(path.join(dev, 'xdocs', 'deployment-steps-template.md'), 'edited');
 
-      await expect(createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev })).rejects.toThrow(
-        'uncommitted changes',
-      );
+      await expect(
+        createReleaseBranch({ git: realGitRunner, date: '2026-10-19', mergeRequest: false, cwd: dev }),
+      ).rejects.toThrow('uncommitted changes');
       expect(git(dev, 'branch', '--list', 'release/2026-10-19')).toBe('');
     });
 
     it('a base branch that is not on the remote', async () => {
       await expect(
-        createReleaseBranch({ date: '2026-10-19', baseBranch: 'environment/uat', mergeRequest: false, cwd: dev }),
+        createReleaseBranch({
+          git: realGitRunner,
+          date: '2026-10-19',
+          baseBranch: 'environment/uat',
+          mergeRequest: false,
+          cwd: dev,
+        }),
       ).rejects.toThrow("The base branch environment/uat doesn't exist on origin.");
     });
 
     it('an unknown remote, an invalid date, or a bad message', async () => {
       await expect(
-        createReleaseBranch({ date: '2026-10-19', remote: '--upload-pack=x', mergeRequest: false, cwd: dev }),
+        createReleaseBranch({
+          git: realGitRunner,
+          date: '2026-10-19',
+          remote: '--upload-pack=x',
+          mergeRequest: false,
+          cwd: dev,
+        }),
       ).rejects.toThrow('is not a configured remote');
-      await expect(createReleaseBranch({ date: '2026-02-30', mergeRequest: false, cwd: dev })).rejects.toThrow(
-        'Invalid release date',
-      );
       await expect(
-        createReleaseBranch({ date: '2026-10-19', message: 'chore: {VERSION}', mergeRequest: false, cwd: dev }),
+        createReleaseBranch({ git: realGitRunner, date: '2026-02-30', mergeRequest: false, cwd: dev }),
+      ).rejects.toThrow('Invalid release date');
+      await expect(
+        createReleaseBranch({
+          git: realGitRunner,
+          date: '2026-10-19',
+          message: 'chore: {VERSION}',
+          mergeRequest: false,
+          cwd: dev,
+        }),
       ).rejects.toThrow('unknown placeholders: {VERSION}');
     });
 
     it('a merge request without VCS settings', async () => {
-      await expect(createReleaseBranch({ date: '2026-10-19', cwd: dev })).rejects.toThrow(
+      await expect(createReleaseBranch({ git: realGitRunner, date: '2026-10-19', cwd: dev })).rejects.toThrow(
         'needs a VCS provider and project',
       );
     });
@@ -333,9 +369,9 @@ describe('createReleaseBranch', () => {
     it('a local-only branch with the same name', async () => {
       git(dev, 'branch', 'release/2026-10-19');
 
-      await expect(createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev })).rejects.toThrow(
-        "A local release/2026-10-19 already exists but isn't on origin.",
-      );
+      await expect(
+        createReleaseBranch({ git: realGitRunner, date: '2026-10-19', mergeRequest: false, cwd: dev }),
+      ).rejects.toThrow("A local release/2026-10-19 already exists but isn't on origin.");
     });
   });
 
@@ -343,9 +379,9 @@ describe('createReleaseBranch', () => {
     const hook = path.join(dev, '.git', 'hooks', 'commit-msg');
     fs.writeFileSync(hook, '#!/bin/sh\ngrep -q "PROJ-" "$1" || { echo "needs a ticket"; exit 1; }\n', { mode: 0o755 });
 
-    await expect(createReleaseBranch({ date: '2026-10-19', mergeRequest: false, cwd: dev })).rejects.toThrow(
-      /A hook rejected the commit on release\/2026-10-19[\s\S]*needs a ticket/,
-    );
+    await expect(
+      createReleaseBranch({ git: realGitRunner, date: '2026-10-19', mergeRequest: false, cwd: dev }),
+    ).rejects.toThrow(/A hook rejected the commit on release\/2026-10-19[\s\S]*needs a ticket/);
     expect(remoteBranches()).not.toContain('release/2026-10-19');
     expect(git(dev, 'diff', '--cached', '--name-only')).toContain('deployment-steps/2026-10-19.md');
   });

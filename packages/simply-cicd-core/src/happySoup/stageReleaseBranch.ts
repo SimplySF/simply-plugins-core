@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { defaultGitRunner, type GitRunner } from '@simplysf/simply-core';
 import {
   assertCleanWorkingTree,
   assertKnownRemote,
@@ -53,6 +54,11 @@ export type StageReleaseBranchOptions = {
   dryRun?: boolean;
   /** Any directory inside the repository. Defaults to `process.cwd()`. */
   cwd?: string;
+  /**
+   * Runs git for this call. Defaults to {@link defaultGitRunner}. Tests that fetch a local path pass
+   * a runner without the protocol lockdown.
+   */
+  git?: GitRunner;
 };
 
 export type ListStagingBaseBranchesOptions = {
@@ -60,6 +66,8 @@ export type ListStagingBaseBranchesOptions = {
   /** Moved to the front of the list. */
   productionBranch?: string;
   cwd?: string;
+  /** See {@link StageReleaseBranchOptions.git}. */
+  git?: GitRunner;
 };
 
 /**
@@ -70,7 +78,7 @@ export async function listStagingBaseBranches(options: ListStagingBaseBranchesOp
   const cwd = await repositoryRoot(options.cwd ?? process.cwd());
   const remote = options.remote ?? 'origin';
   await assertKnownRemote(cwd, remote);
-  await fetchRemote(cwd, remote);
+  await fetchRemote(cwd, remote, options.git ?? defaultGitRunner);
   return listRemoteBranches(cwd, remote, STAGING_BASE_PREFIXES, options.productionBranch);
 }
 
@@ -83,6 +91,7 @@ export async function listStagingBaseBranches(options: ListStagingBaseBranchesOp
 export async function stageReleaseBranch(options: StageReleaseBranchOptions): Promise<StageReleaseBranchResult> {
   const cwd = await repositoryRoot(options.cwd ?? process.cwd());
   const remote = options.remote ?? 'origin';
+  const git = options.git ?? defaultGitRunner;
   for (const [label, value] of [
     ['team', options.team],
     ['application', options.app],
@@ -97,7 +106,7 @@ export async function stageReleaseBranch(options: StageReleaseBranchOptions): Pr
   await assertValidBranchName(cwd, base, 'base branch');
   await assertKnownRemote(cwd, remote);
   await assertCleanWorkingTree(cwd);
-  await fetchRemote(cwd, remote);
+  await fetchRemote(cwd, remote, git);
   if (!(await remoteBranchExists(cwd, remote, base))) {
     throw new Error(`The base branch ${base} doesn't exist on ${remote}.`);
   }

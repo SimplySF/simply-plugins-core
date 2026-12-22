@@ -14,51 +14,9 @@
  * limitations under the License.
  */
 
-import { execFile } from 'node:child_process';
-import process from 'node:process';
+import { defaultGitRunner, type GitRunner } from '@simplysf/simply-core';
 
-/**
- * Runs `git` with `args`, never through a shell. `env` is added to the process environment; it is
- * how credentials reach git here, because arguments show up in process listings and in
- * `execFile`'s error messages, and environment variables do neither.
- */
-export type GitRunner = (args: string[], options?: { cwd?: string; env?: Record<string, string> }) => Promise<string>;
-
-/** Turns off transports a hostile URL could use to run a command, as simply-package-core's runner does. */
-const GIT_SAFETY_ARGS = [
-  '-c',
-  'protocol.allow=never',
-  '-c',
-  'protocol.https.allow=always',
-  '-c',
-  'protocol.ssh.allow=always',
-];
-
-/**
- * The default {@link GitRunner}: `git` on `PATH`, without a shell. `GIT_TERMINAL_PROMPT=0` makes a
- * missing or refused credential fail at once rather than wait for input nobody can see. A failure is
- * reported with git's own stderr, never with the command line.
- */
-export const defaultGitRunner: GitRunner = (args, options) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      'git',
-      [...GIT_SAFETY_ARGS, ...args],
-      {
-        cwd: options?.cwd,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...options?.env },
-        maxBuffer: 16 * 1024 * 1024,
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          // Not error.message: for execFile that is "Command failed: git …", the whole command line.
-          reject(new Error(stderr.trim() || `git ${args[0] ?? ''} failed (exit ${String(error.code ?? 'unknown')}).`));
-          return;
-        }
-        resolve(stdout.trim());
-      },
-    );
-  });
+export { defaultGitRunner, type GitRunner };
 
 /** Which kind of GitLab token authenticates git over HTTPS, and so which username goes with it. */
 /**

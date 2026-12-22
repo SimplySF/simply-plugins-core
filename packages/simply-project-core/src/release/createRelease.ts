@@ -16,6 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { defaultGitRunner, type GitRunner } from '@simplysf/simply-core';
 import type { VcsProjectRef, VcsProvider } from '@simplysf/simply-core/vcs';
 import { logger } from '../logger.js';
 import {
@@ -112,6 +113,11 @@ export type CreateReleaseOptions = {
   /** Asked once before anything is changed, with the planned result. */
   confirm?: (plan: CreateReleaseResult) => Promise<boolean>;
   cwd?: string;
+  /**
+   * Runs git for this call. Defaults to {@link defaultGitRunner}. Tests that fetch a local path pass
+   * a runner without the protocol lockdown.
+   */
+  git?: GitRunner;
 };
 
 type Plan = {
@@ -122,6 +128,7 @@ type Plan = {
   remoteSource: string;
   message: string;
   result: CreateReleaseResult;
+  git: GitRunner;
 };
 
 /** `MAJOR.MINOR.PATCH` of a branch, reading a missing patch as 0. */
@@ -243,8 +250,8 @@ async function assertTargetFree(cwd: string, remote: string, prefix: string, tar
 }
 
 /** The tags on the remote matching `pattern`, since the platform publishes a release from its own copy. */
-async function remoteTags(cwd: string, remote: string, pattern: string): Promise<Set<string>> {
-  const output = await runGit(cwd, ['ls-remote', '--tags', '--refs', '--', remote, `refs/tags/${pattern}`]);
+async function remoteTags(cwd: string, remote: string, pattern: string, git: GitRunner): Promise<Set<string>> {
+  const output = await runGit(cwd, ['ls-remote', '--tags', '--refs', '--', remote, `refs/tags/${pattern}`], git);
   return new Set(lines(output).map((line) => line.split('\t')[1].replace(/^refs\/tags\//, '')));
 }
 
@@ -256,14 +263,14 @@ async function remoteTags(cwd: string, remote: string, pattern: string): Promise
 async function pickReleaseTag(plan: Plan, explicit?: string): Promise<string> {
   const { cwd, remote, source, remoteSource } = plan;
   if (explicit !== undefined) {
-    if (!(await remoteTags(cwd, remote, explicit)).has(explicit)) {
+    if (!(await remoteTags(cwd, remote, explicit, plan.git)).has(explicit)) {
       throw new Error(`Tag ${explicit} doesn't exist on ${remote}. Push it, or pass a tag that does.`);
     }
     return explicit;
   }
   const version = versionOf(source);
   const buildTag = new RegExp(`^v${version.replaceAll('.', '\\.')}\\.\\d+$`);
-  const pushed = await remoteTags(cwd, remote, `v${version}.*`);
+  const pushed = await remoteTags(cwd, remote, `v${version}.*`, plan.git);
   const merged = await runGit(cwd, ['tag', '--merged', remoteSource, '--sort=v:refname', '--list', `v${version}.*`]);
   const tag = lines(merged)
     .filter((name) => buildTag.test(name) && pushed.has(name))
@@ -348,7 +355,7 @@ async function deleteSourceBranch(
 ): Promise<'Deleted' | 'Not deleted'> {
   const { cwd, remote, source } = plan;
   const restore = `git push ${remote} ${commit}:refs/heads/${source.name}`;
-  const heads = await runGit(cwd, ['ls-remote', '--heads', '--', remote, `refs/heads/${source.name}`]);
+  const heads = await runGit(cwd, ['ls-remote', '--heads', '--', remote, `refs/heads/${source.name}`], plan.git);
   const tip = heads.split('\t')[0];
   if (tip && tip !== commit) {
     logger.warn(
@@ -373,11 +380,12 @@ async function deleteSourceBranch(
 async function buildPlan(options: CreateReleaseOptions, message: string): Promise<{ plan: Plan; project: JsonObject }> {
   const remote = options.remote ?? 'origin';
   const prefix = options.packageReleaseBranchPrefix ?? 'release/';
+  const git = options.git ?? defaultGitRunner;
   const cwd = await runGit(options.cwd ?? process.cwd(), ['rev-parse', '--show-toplevel']);
 
   await assertKnownRemote(cwd, remote);
   await assertWorkingTreeReady(cwd);
-  await fetchRemote(cwd, remote);
+  await fetchRemote(cwd, remote, git);
 
   const { source, resuming } = await resolveSource(cwd, remote, prefix, options.source);
   const remoteSource = `${remote}/${source.name}`;
@@ -403,7 +411,7 @@ async function buildPlan(options: CreateReleaseOptions, message: string): Promis
     status: 'Would create',
     bumpedPackages,
   };
-  const plan: Plan = { cwd, remote, source, target, remoteSource, message, result };
+  const plan: Plan = { cwd, remote, source, target, remoteSource, message, result, git };
 
   if (wantsPlatformRelease(options)) {
     const tagName = await pickReleaseTag(plan, options.releaseTag);
@@ -465,7 +473,7 @@ export async function createRelease(options: CreateReleaseOptions): Promise<Crea
   }
   result.commit = await runGit(cwd, ['rev-parse', 'HEAD']);
 
-  await runGit(cwd, ['push', '--set-upstream', '--', remote, `${target.name}:refs/heads/${target.name}`]);
+  await runGit(cwd, ['push', '--set-upstream', '--', remote, `${target.name}:refs/heads/${target.name}`], plan.git);
   result.status = 'Created';
 
   if (result.defaultBranch && vcs) {
