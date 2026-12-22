@@ -16,7 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { VcsProjectRef, VcsProvider } from '@simplysf/simply-core/vcs';
+import type { VcsProjectRef, VcsProvider } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 import {
   assertKnownRemote,

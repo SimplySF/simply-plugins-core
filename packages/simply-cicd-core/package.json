@@ -33,42 +33,6 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
-    },
-    "./alm": {
-      "types": "./lib/alm/index.d.ts",
-      "default": "./lib/alm/index.js"
-    },
-    "./vcs": {
-      "types": "./lib/vcs/index.d.ts",
-      "default": "./lib/vcs/index.js"
-    },
-    "./build": {
-      "types": "./lib/build/index.d.ts",
-      "default": "./lib/build/index.js"
-    },
-    "./deploy": {
-      "types": "./lib/deploy/index.d.ts",
-      "default": "./lib/deploy/index.js"
-    },
-    "./notify": {
-      "types": "./lib/notify/index.d.ts",
-      "default": "./lib/notify/index.js"
-    },
-    "./happySoup": {
-      "types": "./lib/happySoup/index.d.ts",
-      "default": "./lib/happySoup/index.js"
-    },
-    "./sfdxDependabot": {
-      "types": "./lib/sfdxDependabot/index.d.ts",
-      "default": "./lib/sfdxDependabot/index.js"
-    },
-    "./schemas": {
-      "types": "./lib/schemas/index.d.ts",
-      "default": "./lib/schemas/index.js"
-    },
-    "./kernel": {
-      "types": "./lib/kernel.d.ts",
-      "default": "./lib/kernel.js"
     }
   },
   "type": "module",

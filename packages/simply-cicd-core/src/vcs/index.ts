@@ -16,8 +16,7 @@
 
 // The VCS providers now live in @simplysf/simply-core (docs/design/0061-project-release-create.md).
 // This barrel re-exports them unchanged, so importers of simply-cicd-core see the same names and
-// share simply-core's single provider registry. The names come from the subpath so a simply-core
-// root import does not register providers (docs/design/0081-simply-core-vcs-subpath.md).
+// share simply-core's single provider registry.
 
 export {
   createVcsProvider,
@@ -25,7 +24,7 @@ export {
   GitLabProvider,
   listVcsProviderKinds,
   registerVcsProvider,
-} from '@simplysf/simply-core/vcs';
+} from '@simplysf/simply-core';
 
 export type {
   VcsBranch,
@@ -49,4 +48,4 @@ export type {
   VcsRelease,
   VcsReleaseInput,
   VcsTerminology,
-} from '@simplysf/simply-core/vcs';
+} from '@simplysf/simply-core';
