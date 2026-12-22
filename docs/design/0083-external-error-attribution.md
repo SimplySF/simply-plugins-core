@@ -49,20 +49,20 @@ failures fail the job.
 
 ### What gets a line
 
-| Source of the failure                                                                  | Named as                                         |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Installing package dependencies                                                        | `Salesforce package installation`                |
-| Creating a package version, or reading its report                                      | `Salesforce packaging`                           |
-| Org login                                                                              | `Salesforce authentication`                      |
-| Creating or deleting a scratch org; permission set and license assignment; org queries | `Salesforce`                                     |
-| Source deploy, including each component failure                                        | `the Salesforce deployment`                      |
-| Apex test failures                                                                     | `the Salesforce Apex test run`                   |
-| A deploy-stage script (`bin/...`)                                                      | `the deploy script <job>/bin/<script>`           |
-| Installing an `sf` plugin                                                              | `the Salesforce CLI`                             |
-| LWC Jest                                                                               | `LWC Jest`                                       |
-| Any other program we start                                                             | its name: `git`, `npm`, `aer`, `sf-flow-delta` … |
-| GitLab and GitHub API calls                                                            | `the GitLab API`, `the GitHub API`               |
-| A Teams webhook                                                                        | `the Teams webhook`                              |
+| Source of the failure                                                                  | Named as                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Installing package dependencies                                                        | `Salesforce package installation`             |
+| Creating a package version, or reading its report                                      | `Salesforce packaging`                        |
+| Org login                                                                              | `Salesforce authentication`                   |
+| Creating or deleting a scratch org; permission set and license assignment; org queries | `Salesforce`                                  |
+| Source deploy, including each component failure                                        | `the Salesforce deployment`                   |
+| Apex test failures                                                                     | `the Salesforce Apex test run`                |
+| A deploy-stage script (`bin/...`)                                                      | `the deploy script <job>/bin/<script>`        |
+| Installing an `sf` plugin                                                              | `the Salesforce CLI`                          |
+| LWC Jest                                                                               | `LWC Jest`                                    |
+| Any other program we start                                                             | its name: `git`, `npm`, `aer`, `flow-delta` … |
+| GitLab and GitHub API calls                                                            | `the GitLab API`, `the GitHub API`            |
+| A Teams webhook                                                                        | `the Teams webhook`                           |
 
 ### What doesn't
 
