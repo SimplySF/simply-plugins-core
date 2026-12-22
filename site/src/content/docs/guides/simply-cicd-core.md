@@ -39,6 +39,35 @@ nothing. `happySoupNotifyAfterScript` treats an unset status as success, because
 `CI_JOB_STATUS` in `after_script`. See
 [design doc 0070](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0070-notify-canceled-cards.md).
 
+## Telling whose error it is
+
+Most pipeline failures come from what a stage runs, not from the stage: a package that won't install,
+a class that won't compile, a failing Apex test. The stage functions log a line before any error that
+another tool reported:
+
+```
+✖ [SIMPLY-CICD] This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.
+✖ [SIMPLY-CICD] Failed to install packaged dependencies.
+```
+
+The error they throw is unchanged. To print the same line where you report it:
+
+```ts
+import { describeErrorSource, installPackageDependencies } from '@simplysf/simply-cicd-core';
+
+try {
+  await installPackageDependencies({ alias: 'my-org' });
+} catch (error) {
+  const notice = describeErrorSource(error); // undefined when the source isn't known
+  if (notice) console.error(notice);
+  throw error;
+}
+```
+
+Wrap your own calls to other tools in `withErrorSource('Salesforce', () => …)` to have them named the
+same way. See
+[design doc 0083](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0083-external-error-attribution.md).
+
 ## Talking to a VCS platform
 
 The VCS clients are defined in `@simplysf/simply-core` and re-exported here unchanged, with one

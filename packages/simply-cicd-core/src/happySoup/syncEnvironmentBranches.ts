@@ -17,6 +17,7 @@
 /* eslint-disable no-await-in-loop -- targets sync strictly in their configured order */
 
 import type { VcsMergeability, VcsMergeRequest, VcsProvider } from '../vcs/index.js';
+import { getErrorSource } from '../errorSource.js';
 import type { HappySoupReleaseVcs } from './createReleaseBranch.js';
 import {
   changeRequestLabel,
@@ -42,6 +43,8 @@ export type BranchSyncTarget = {
   mergeCommitSha?: string;
   /** Why it's Blocked or Failed, and what to do. */
   detail?: string;
+  /** The tool that reported a `Failed` target's error, when it's known (see `getErrorSource`). */
+  errorSource?: string;
 };
 
 export type BranchSyncResult = {
@@ -280,7 +283,14 @@ export async function syncEnvironmentBranches(options: SyncEnvironmentBranchesOp
     try {
       targets.push(await new TargetSync(options, target).run());
     } catch (error) {
-      targets.push({ target, status: 'Failed', commits: 0, detail: errorMessage(error) });
+      const errorSource = getErrorSource(error);
+      targets.push({
+        target,
+        status: 'Failed',
+        commits: 0,
+        detail: errorMessage(error),
+        ...(errorSource ? { errorSource } : {}),
+      });
     }
   }
   return { source: sourceBranch, sourceSha, configured: true, targets };

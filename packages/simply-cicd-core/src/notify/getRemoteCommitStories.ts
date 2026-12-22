@@ -15,6 +15,7 @@
  */
 
 import type { VcsProjectRef, VcsProvider } from '../vcs/index.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import {
   NOT_AVAILABLE,
@@ -52,6 +53,7 @@ export async function getRemoteCommitStories(
     const commitLog = commits.map((commit) => commit.message).join('\n');
     return renderIssuesFromCommitLog(commitLog, almProjectKey, options);
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Error getting remote commit stories: ${(error as Error).message}`);
     if (options?.debug) {
       logger.error(String(error));

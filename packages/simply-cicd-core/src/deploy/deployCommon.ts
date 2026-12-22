@@ -22,6 +22,7 @@ import type { z } from 'zod';
 import { readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
 import { createVcsProvider, type VcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { cloneRepo } from '../git.js';
+import { withErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { runApexTests as runApexTestsCommon } from '../sfApex.js';
 import { installPackageDependencies as installPackageDependenciesCommon } from '../sfPackages.js';
@@ -345,7 +346,9 @@ export async function executeStageScript(
 
   logger.info(`[${jobName}] Executing: ./${path.join('bin', scriptName)} ${scriptArgs.join(' ')}`);
 
-  await execa(path.resolve(scriptPath), scriptArgs, { cwd: repoDir, stdio: 'inherit' });
+  await withErrorSource(`the deploy script ${deployment.name}/bin/${scriptName}`, () =>
+    execa(path.resolve(scriptPath), scriptArgs, { cwd: repoDir, stdio: 'inherit' }),
+  );
 }
 
 export type DeployInstallPackageDependenciesConfig = OrgAuthConfig & {

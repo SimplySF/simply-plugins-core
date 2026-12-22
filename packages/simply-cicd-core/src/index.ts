@@ -30,6 +30,7 @@ export * from './vcs/index.js';
 // shared kernel
 export * from './cicdEnvVars.js';
 export * from './env.js';
+export * from './errorSource.js';
 export * from './git.js';
 export * from './logger.js';
 export * from './sfApex.js';

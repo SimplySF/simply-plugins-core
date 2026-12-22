@@ -16,6 +16,7 @@
 
 import { execa } from 'execa';
 import { createVcsProvider, type VcsProviderKind } from '../vcs/index.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { installFlowDeltaPlugin } from '../sfPlugins.js';
 
@@ -170,6 +171,7 @@ export async function generateDiff(tool: DeltaTool, options: GenerateDiffOptions
     logger.success(`${tool.label} diff generation completed.`);
     return { skipped: false, success: true };
   } catch (error) {
+    logErrorSource(error);
     logger.error(`${tool.label} diff generation failed.`);
     logger.error(extractErrorMessage(error, tool));
     return { skipped: false, success: false };

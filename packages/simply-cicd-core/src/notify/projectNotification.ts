@@ -17,6 +17,7 @@
 import { promises as fs } from 'node:fs';
 import { getDefaultPackageDirectory, isSubscriberPackageVersionId, readSfdxProject } from '@simplysf/simply-core';
 import { createAlmProvider, type AlmProviderKind } from '../alm/index.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { getPackageVersionReport, listInstalledPackages } from '../sfPackages.js';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
@@ -85,6 +86,7 @@ export async function resolvePrevInstalledPackageVersion(params: PrevInstalledPa
   } catch (error) {
     logger.warn(`Could not query installed package version: ${(error as Error).message}`);
     if (debug) {
+      logErrorSource(error);
       logger.error(String(error));
     }
     return 'N/A';
@@ -113,6 +115,7 @@ export async function resolveTargetPackageVersionFromDevHub(
   } catch (error) {
     logger.warn(`Could not get target package version from DevHub: ${(error as Error).message}`);
     if (debug) {
+      logErrorSource(error);
       logger.error(String(error));
     }
     return undefined;
@@ -131,6 +134,7 @@ export async function resolveTargetPackageVersionFromGitTag(debug: boolean): Pro
   } catch (error) {
     logger.warn(`Could not get git tag: ${(error as Error).message}`);
     if (debug) {
+      logErrorSource(error);
       logger.error(String(error));
     }
   }

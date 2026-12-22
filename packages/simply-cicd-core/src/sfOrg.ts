@@ -18,6 +18,7 @@ import { promises as fs } from 'node:fs';
 import { AuthInfo, AuthRemover, type Org, scratchOrgCreate, SfError, User, type Connection } from '@salesforce/core';
 import { Duration } from '@salesforce/kit';
 import { escapeSoqlLiteral } from '@simplysf/simply-core';
+import { setErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { resolveOrg } from './resolveOrg.js';
 
@@ -130,7 +131,7 @@ export async function assignPermissionSets(permissionSetNames: string[], aliasOr
     }
   }
   if (failures.length > 0) {
-    throw new AssignmentError('Permission set assignment failed', failures);
+    throw setErrorSource(new AssignmentError('Permission set assignment failed', failures), 'Salesforce');
   }
 }
 
@@ -174,7 +175,7 @@ export async function assignPermissionSetLicenses(licenseNames: string[], aliasO
     }
   }
   if (failures.length > 0) {
-    throw new AssignmentError('Permission set license assignment failed', failures);
+    throw setErrorSource(new AssignmentError('Permission set license assignment failed', failures), 'Salesforce');
   }
 }
 
@@ -211,16 +212,18 @@ export async function createScratchOrgOnHub(
 ): Promise<CreatedScratchOrg> {
   const hubOrg = await resolveOrg(hubAliasOrUsername, { isDevHub: true });
   const orgConfig = JSON.parse(await fs.readFile(options.definitionFile, 'utf-8')) as Record<string, unknown>;
-  const { username, scratchOrgInfo, authFields, warnings } = await scratchOrgCreate({
-    hubOrg,
-    orgConfig,
-    durationDays: options.durationDays,
-    wait: Duration.minutes(options.waitMinutes),
-    setDefault: options.setDefault ?? false,
-    tracksSource: true,
-  });
+  const { username, scratchOrgInfo, authFields, warnings } = await withErrorSource('Salesforce', () =>
+    scratchOrgCreate({
+      hubOrg,
+      orgConfig,
+      durationDays: options.durationDays,
+      wait: Duration.minutes(options.waitMinutes),
+      setDefault: options.setDefault ?? false,
+      tracksSource: true,
+    }),
+  );
   if (!scratchOrgInfo) {
-    throw new SfError('The scratch org did not return with any information');
+    throw setErrorSource(new SfError('The scratch org did not return with any information'), 'Salesforce');
   }
   // Round-trip through JSON so the result is exactly what the CLI serialized (dates as strings, no
   // class instances), since callers persist it as SCRATCH_ORG_INFO.json.
@@ -246,7 +249,7 @@ export async function deleteTargetScratchOrg(aliasOrUsername?: string): Promise<
     throw new SfError(`The target org (${username}) is not a scratch org.`, 'NotAScratchOrgError');
   }
   try {
-    await org.delete();
+    await withErrorSource('Salesforce', () => org.delete());
   } catch (error) {
     const name = (error as Error).name;
     if (name === 'DomainNotFoundError') {

@@ -17,6 +17,7 @@
 import { promises as fsPromises } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSfdxProject } from '@simplysf/simply-core';
+import { getErrorSource } from '../../src/errorSource.js';
 import { logger } from '../../src/logger.js';
 import { resolveDevHubs } from '../../src/build/devHubs.js';
 import {
@@ -236,6 +237,19 @@ describe('createScratchOrg', () => {
     expect(assignPermissionSetLicenses).toHaveBeenCalledWith(['MyLicense'], 'scratch@test');
     expect(logger.success).toHaveBeenCalledWith('Permission sets assigned successfully.');
     expect(logger.success).toHaveBeenCalledWith('Permission set licenses assigned successfully.');
+  });
+
+  it('says a Salesforce API error came from Salesforce, through the error it is wrapped in', async () => {
+    vi.mocked(createScratchOrgOnHub).mockRejectedValue(
+      Object.assign(new Error('No such column'), { errorCode: 'INVALID_FIELD' }),
+    );
+
+    const error: unknown = await createScratchOrg({}, [hubA.alias]).catch((e: unknown) => e);
+
+    expect(getErrorSource(error)).toBe('the Salesforce API');
+    expect(vi.mocked(logger.error).mock.calls[0]).toEqual([
+      'This is probably not a problem with Simply CI/CD. The error below was reported by the Salesforce API.',
+    ]);
   });
 
   it('should log and rethrow a failed permission set assignment', async () => {

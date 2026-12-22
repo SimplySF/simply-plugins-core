@@ -16,6 +16,7 @@
 
 import { promises as fs } from 'node:fs';
 import { getDefaultPackageDirectory, readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import {
   assignPermissionSetLicenses as assignLicensesToOrgUser,
@@ -37,6 +38,7 @@ async function assignPermissionSets(permissionSets: string[], username: string |
     await assignPermissionSetsToOrgUser(permissionSets, username);
     logger.success('Permission sets assigned successfully.');
   } catch (e) {
+    logErrorSource(e);
     logger.error('Error assigning permission sets:', (e as Error).message);
     throw e;
   }
@@ -51,6 +53,7 @@ async function assignPermissionSetLicenses(licenses: string[], username: string 
     await assignLicensesToOrgUser(licenses, username);
     logger.success('Permission set licenses assigned successfully.');
   } catch (e) {
+    logErrorSource(e);
     logger.error('Error assigning permission set licenses:', (e as Error).message);
     throw e;
   }
@@ -195,6 +198,7 @@ export async function createScratchOrg(
       await assignPermissions(sfdxProjectJson, createResult.username);
       return createResult;
     } catch (error) {
+      logErrorSource(error);
       logger.error(`Scratch org creation failed with Dev Hub ${hub.alias}:`);
       const errorMessage = extractScratchOrgErrorMessage(error);
       if (isScratchOrgLimitError(error, errorMessage)) {

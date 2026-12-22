@@ -1,6 +1,6 @@
 # 0083 — Say when a reported error isn't from Simply CI/CD
 
-**Status:** Draft
+**Status:** In progress — `simply-cicd-core` implemented; plugin pending
 **Package:** `packages/simply-cicd-core`, then `packages/simply-cicd` in `simply-plugins`
 **Date:** 2026-12-22
 
@@ -60,12 +60,18 @@ failures fail the job.
 | Creating or deleting a scratch org; permission set and license assignment; org queries | `Salesforce`                                  |
 | Source deploy, including each component failure                                        | `the Salesforce deployment`                   |
 | Apex test failures                                                                     | `the Salesforce Apex test run`                |
-| A deploy-stage script (`bin/...`)                                                      | `the deploy script <job>/bin/<script>`        |
+| A deploy-stage script (`bin/...`)                                                      | `the deploy script <name>/bin/<script>`       |
 | Installing an `sf` plugin                                                              | `the Salesforce CLI`                          |
 | LWC Jest                                                                               | `LWC Jest`                                    |
+| Any other Salesforce API error: a query, a data load, a metadata or tooling call       | `the Salesforce API`                          |
+| The UTAM compiler                                                                      | `the UTAM compiler`                           |
+| Downloading or uploading an aer package                                                | `the aer package repository`                  |
 | Any other program we start                                                             | its name: `git`, `npm`, `aer`, `flow-delta` … |
 | GitLab and GitHub API calls                                                            | `the GitLab API`, `the GitHub API`            |
 | A Teams webhook                                                                        | `the Teams webhook`                           |
+
+A failure of the operation the user asked for counts, even when the tool itself worked: a failing Apex
+test or a class that won't compile isn't a problem with the pipeline tooling.
 
 ### What doesn't
 
@@ -75,8 +81,9 @@ failures fail the job.
   `InvalidPackage2IdError`, `TargetDevHubMissingError`, `ApiVersionTooLowError`,
   `PackageInstallCanceledError`.
 - Likely bugs in our code: `TypeError`, `ReferenceError`, `RangeError`, `SyntaxError`, even when thrown
-  while calling another tool. The exception is a network failure from `fetch`, which is a `TypeError`;
-  the code around each `fetch` call records it explicitly.
+  while calling another tool. The exception is a `fetch` that never connected, which is a `TypeError`
+  with the message `fetch failed`.
+- A missing or unreadable local file, and a program that isn't installed: no tool ran to report anything.
 
 The line names the program, never its arguments. A clone URL contains a token, so an error's command
 line must not be copied into it.
@@ -95,15 +102,21 @@ getErrorSource(error: unknown): string | undefined;
 /** The line to print before the error, or `undefined`. */
 describeErrorSource(error: unknown): string | undefined;
 
-/** Prints that line, if there is one, then each message through `logger.error`. */
-reportError(error: unknown, ...messages: string[]): void;
+/** Logs that line, if there is one. Called right before the error is logged. */
+logErrorSource(error: unknown): void;
+
+/** Records `source` on an error we build from a tool's result, such as a failed deploy's status. */
+setErrorSource<T extends Error>(error: T, source: string): T;
 ```
 
 - The record is kept in a `WeakMap`, so it never appears in an error's printed or JSON form.
 - The innermost record wins: `git` failing inside a deploy stage stays `git`.
-- `getErrorSource` checks the record, then whether it is an `execa` error (which already names the
-  program), then the error's `cause`. The `execa` rule covers most process calls without touching them.
+- `getErrorSource` checks the record, then the error's shape, then its `cause`. The shapes are an `execa`
+  error (which already names the program), a Salesforce API error (jsforce sets `errorCode` on every one),
+  and the errors our GitLab and GitHub providers throw. They cover most call sites without touching them.
   The `cause` rule covers wrappers such as "Scratch org creation failed with a non-recoverable error".
+- `BranchSyncTarget` gains an optional `errorSource`, because `syncEnvironmentBranches` returns a failed
+  target's error as text for its caller to print.
 - `ownErrors` lists error names to leave unrecorded, for the `simply-package-core` checks above.
 
 ### The `sf` line and `--json`
@@ -114,7 +127,7 @@ instead, so the JSON stays valid and `message` stays the original text.
 
 ## Alternatives considered
 
-- **Guess from the message or error name.** No call sites to change, but both we and Salesforce throw
+- **Guess everything from the message or error name.** No call sites to change, but both we and Salesforce throw
   `SfError`, and wording changes between releases. It would sometimes blame Salesforce for our bugs.
 - **Label everything we didn't throw deliberately as external.** Catches every case, and hides every
   real bug in Simply CI/CD behind "probably not our problem".
@@ -134,19 +147,20 @@ instead, so the JSON stays valid and `message` stays the original text.
 1. `simply-cicd-core`: `src/errorSource.ts` and its exports.
 2. Record the source where each tool is called: `sfPackages.ts`, `sfAuth.ts`, `sfOrg.ts`, `sfDeploy.ts`,
    `sfApex.ts`, `sfPlugins.ts`, `deploy/deployCommon.ts`, `build/lwcJest.ts`,
-   `build/createPackageVersion.ts`, `build/publishAerPackage.ts`, `notify/sendNotification.ts`, and the
-   VCS provider calls.
-3. Switch each `logger.error` that reports a caught error to `reportError`, and print the line in
-   `runDeployStage`'s failure banner and before component and Apex test failures.
-4. README, and a "Whose error is it?" section in the site guide.
+   `build/createPackageVersion.ts`, `build/publishAerPackage.ts`, `build/publishUtamPageObjects.ts` and
+   `notify/sendNotification.ts`.
+3. Call `logErrorSource` before each `logger.error` that reports a caught error, in `runDeployStage`'s
+   failure banner, and before component and Apex test failures.
+4. README, and a "Telling whose error it is" section in the site guide.
 5. `simply-plugins`, after the release: bump `@simplysf/simply-cicd-core`, add `CicdCommand`, move every
-   command onto it, use `reportError` in the notify commands and `sfdx-dependabot`, and add a design doc
+   command onto it, use `logErrorSource` in the notify commands and `sfdx-dependabot`, and add a design doc
    there pointing here. Its current range, `^0.23.2`, doesn't include 0.25.x, so this bump also brings in
    the releases in between.
 
-This overlaps with open PRs #362 and #365, which move `git` calls from `execa` to a shared runner
-(design doc 0082 in those PRs; step 4 of [0079](0079-core-boundary-cleanup.md)). That runner throws a plain `Error`, so the `execa` rule
-won't recognize it. Whichever lands second wraps the runner in `withErrorSource('git', …)`.
+This overlaps with open PRs #362 and #365, which move `git` calls from `execa` to a shared runner (design
+doc 0082 in those PRs; step 4 of [0079](0079-core-boundary-cleanup.md)). That runner throws a plain
+`Error`, which the `execa` rule won't recognize. Whichever lands second wraps the runner in
+`withErrorSource('git', …)`.
 
 ## Testing
 
@@ -154,8 +168,9 @@ won't recognize it. Whichever lands second wraps the runner in `withErrorSource(
   program and never a token from the arguments; `cause` is followed, including a circular one; unknown
   errors, `ownErrors` and the built-in bug types return `undefined`; thrown non-objects don't crash.
 - Package install: a `PackageInstallError` prints the line first; each `ownErrors` name prints none.
-- Each other row of the table: one case that the line comes before the error text.
-- Our own checks (coverage minimum, invalid deploy config): no line.
+- Deploys, Apex tests, login, package version creation, scratch orgs, LWC Jest, deploy scripts and Teams
+  webhooks: the source is recorded, and the line comes before the error where the module logs it.
+- Our own checks (a Lightning login URL, a malformed webhook URL, an invalid deploy config): no line.
 - `runDeployStage`: the line appears in the banner, and the error is rethrown unchanged.
 - `test/index.test.ts`: the new exports.
 - Plugin: the line is on stderr before `Error (1):`; with `--json`, stdout parses and the line is in
@@ -164,6 +179,5 @@ won't recognize it. Whichever lands second wraps the runner in `withErrorSource(
 ## Open questions
 
 - **Wording.** Resolved: npm's style, "This is probably not a problem with Simply CI/CD."
-- **Apex test and component failures.** These are a project's code failing rather than a tool failing.
-  The proposal includes them, since users can misread them the same way. The maintainer decides before
-  implementation.
+- **Apex test and component failures.** Resolved: included, along with every error a Salesforce API
+  reports. The line tells the user to look at the operation they ran, not the tool that ran it.

@@ -29,6 +29,7 @@ import {
   type PackageVersionCreateRequestResult,
   type PackageVersionReportResult,
 } from '@salesforce/packaging';
+import { logErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { resolveOrg } from './resolveOrg.js';
 import type { UpgradedPackage } from './schemas/deployProgress.js';
@@ -57,6 +58,15 @@ export type InstallPackageDependenciesConfig = {
 };
 
 export type { PackageVersionReportResult };
+
+/** What `@simplysf/simply-package-core` throws for the project's configuration, before it calls Salesforce. */
+const PACKAGE_INSTALL_OWN_ERRORS = [
+  'ApiVersionTooLowError',
+  'InvalidPackage2IdError',
+  'InvalidSubscriberPackageVersionIdError',
+  'PackageInstallCanceledError',
+  'TargetDevHubMissingError',
+];
 
 /** Matches a single `alias:count` pair, as accepted by `--package-retry-attempts`. */
 const packageRetryAttemptsRegex = /^([^:]+):(\d+)$/;
@@ -175,22 +185,28 @@ export async function installPackageDependencies(
     const org = await resolveOrg(alias);
     const project = await SfProject.resolve();
 
-    const results = await installPackageDependenciesCore({
-      project,
-      targetOrgConnection: org.getConnection(),
-      apexCompile: 'package',
-      installType,
-      upgradeType,
-      wait: Duration.minutes(parseInt(wait, 10)),
-      progress: loggerProgress(),
-      retryAttempts,
-      retryBackoff,
-      packageRetryAttempts: normalizedPackageRetryAttempts,
-    });
+    const results = await withErrorSource(
+      'Salesforce package installation',
+      () =>
+        installPackageDependenciesCore({
+          project,
+          targetOrgConnection: org.getConnection(),
+          apexCompile: 'package',
+          installType,
+          upgradeType,
+          wait: Duration.minutes(parseInt(wait, 10)),
+          progress: loggerProgress(),
+          retryAttempts,
+          retryBackoff,
+          packageRetryAttempts: normalizedPackageRetryAttempts,
+        }),
+      { ownErrors: PACKAGE_INSTALL_OWN_ERRORS },
+    );
 
     logger.success('Packaged dependencies installed successfully.');
     return results;
   } catch (error) {
+    logErrorSource(error);
     logger.error('Failed to install packaged dependencies.');
     logger.error(String(error));
     throw error;
@@ -234,7 +250,7 @@ export async function getPackageVersionReport(
     project: undefined,
     idOrAlias: packageVersionId,
   });
-  return packageVersion.report();
+  return withErrorSource('Salesforce packaging', () => packageVersion.report());
 }
 
 /** One row of {@link listInstalledPackages}: the fields `sf package installed list --json` returns. */
@@ -256,7 +272,9 @@ export type InstalledPackage = {
  */
 export async function listInstalledPackages(aliasOrUsername: string): Promise<InstalledPackage[]> {
   const org = await resolveOrg(aliasOrUsername);
-  const installed = await SubscriberPackageVersion.installedList(org.getConnection());
+  const installed = await withErrorSource('Salesforce packaging', () =>
+    SubscriberPackageVersion.installedList(org.getConnection()),
+  );
   return installed.map((row) => ({
     Id: row.Id,
     SubscriberPackageId: row.SubscriberPackageId,
@@ -310,19 +328,21 @@ export async function requestPackageVersionCreate(
   const previous = process.env.SF_APPLY_REPLACEMENTS_ON_CONVERT;
   process.env.SF_APPLY_REPLACEMENTS_ON_CONVERT = 'true';
   try {
-    return await PackageVersion.create(
-      {
-        connection: devHub.getConnection(),
-        project,
-        packageId: options.packageId,
-        definitionfile: options.definitionFile,
-        versiondescription: options.versionDescription,
-        tag: options.tag,
-        branch: options.branch,
-        codecoverage: true,
-        installationkeybypass: true,
-      },
-      { timeout: Duration.minutes(0), frequency: Duration.seconds(30) },
+    return await withErrorSource('Salesforce packaging', () =>
+      PackageVersion.create(
+        {
+          connection: devHub.getConnection(),
+          project,
+          packageId: options.packageId,
+          definitionfile: options.definitionFile,
+          versiondescription: options.versionDescription,
+          tag: options.tag,
+          branch: options.branch,
+          codecoverage: true,
+          installationkeybypass: true,
+        },
+        { timeout: Duration.minutes(0), frequency: Duration.seconds(30) },
+      ),
     );
   } finally {
     if (previous === undefined) {
@@ -343,7 +363,9 @@ export async function getPackageVersionCreateStatus(
   devHubAliasOrUsername: string,
 ): Promise<PackageVersionCreateRequestResult> {
   const devHub = await resolveOrg(devHubAliasOrUsername, { isDevHub: true });
-  return PackageVersion.getCreateStatus(createRequestId, devHub.getConnection());
+  return withErrorSource('Salesforce packaging', () =>
+    PackageVersion.getCreateStatus(createRequestId, devHub.getConnection()),
+  );
 }
 
 /** {@link getPackageVersionReport}, but warns and returns `undefined` on failure. */
@@ -455,9 +477,11 @@ export async function resolveDependencyVersionId(
   branch?: string,
 ): Promise<string> {
   const devHub = await resolveOrg(devHubAliasOrUsername, { isDevHub: true });
-  return SubscriberPackageVersion.resolveId(devHub.getConnection(), {
-    packageId: package2Id,
-    versionNumber,
-    branch: branch ?? '',
-  });
+  return withErrorSource('Salesforce packaging', () =>
+    SubscriberPackageVersion.resolveId(devHub.getConnection(), {
+      packageId: package2Id,
+      versionNumber,
+      branch: branch ?? '',
+    }),
+  );
 }
