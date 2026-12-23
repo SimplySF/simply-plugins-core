@@ -172,7 +172,7 @@ What a breaking change does to the version depends on the package's current vers
 | `1.0.0` or later | patch | minor  | major           |
 | `0.x`            | patch | minor  | minor           |
 
-Lerna never moves a `0.x` package to `1.0.0` by itself; that is a deliberate, manual release. Consumers are still protected, because npm's `^0.4.0` range does not accept `0.5.0`.
+Every published package is at `1.0.0` or later, so the `0.x` row only matters for a new package. Lerna never moves a `0.x` package to `1.0.0` by itself. When one is ready, set its `version` to `1.0.0-0` in a pull request, update the `workspace:` ranges of any packages that depend on it to `workspace:^1.0.0-0`, and run `pnpm install`. The release after the merge publishes it as `1.0.0`. Don't write `1.0.0` directly: the release would bump that to `1.0.1` or higher.
 
 ## Pull Requests
 
