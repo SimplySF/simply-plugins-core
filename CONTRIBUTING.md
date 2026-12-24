@@ -51,7 +51,7 @@ There's also a top-level [`site/`](site) directory — the [Astro Starlight](htt
 Tooling:
 
 - **Package manager:** pnpm workspaces
-- **Task orchestration:** Lerna v10 (independent versioning) + Wireit (per-package build caching)
+- **Task orchestration:** Turborepo (runs and caches build, lint, and test tasks) + Lerna v10 (independent versioning and publishing)
 - **Language:** TypeScript (ESM)
 - **Node:** ^22.13.0 || ^24.0.0 || ^26.0.0 (required by Lerna 10; the published CLI plugins themselves only require >=22.0.0)
 
@@ -87,13 +87,13 @@ pnpm link --global @simplysf/simply-core
 Run from the repo root to target all packages:
 
 ```sh
-pnpm run build       # lerna run build (compile + lint)
-pnpm run compile     # lerna run compile
-pnpm run lint        # lerna run lint
-pnpm run test        # lerna run test
-pnpm run test:only   # lerna run test:only
-pnpm run format      # lerna run format
-pnpm run reset       # clear node_modules, the lockfile, and all wireit/TS/ESLint caches
+pnpm run build       # compile + lint every package
+pnpm run compile     # compile only
+pnpm run lint        # lint only
+pnpm run test        # type-check tests, run them, and lint
+pnpm run test:only   # run tests only
+pnpm run format      # format src and test
+pnpm run reset       # clear node_modules, the lockfile, and all Turborepo/TS/ESLint caches
 pnpm run reset:install  # same as reset, then reinstall dependencies
 ```
 
@@ -104,6 +104,12 @@ cd packages/simply-core
 pnpm run build
 pnpm test
 ```
+
+`build` and `test` also compile the packages this one depends on. The single-step scripts (`compile`, `lint`, `test:only`) run only that step in this package, so they need its dependencies compiled already.
+
+Task results are cached in `.turbo/cache`, so a task reruns only when its package, a package it depends on, or the shared root config changes. The rules are in [`turbo.json`](turbo.json). To ignore the cache for one run, add `--force`, e.g. `pnpm run build --force`. If you delete a source file, its old output stays in `lib/` until you delete `lib/` and `tsconfig.tsbuildinfo` (or run `pnpm run reset`).
+
+Turborepo sends anonymous usage data by default. CI turns that off; to do the same locally, run `pnpm exec turbo telemetry disable`.
 
 ## Adding a Dependency
 
@@ -178,7 +184,7 @@ Every published package is at `1.0.0` or later, so the `0.x` row only matters fo
 
 - Keep pull requests focused on a single change where possible.
 - If the change has a design document in [`docs/design/`](docs/design/README.md), update it to match what actually shipped, including its `Status` line and its row in the index. A design doc that quietly disagrees with the code is worse than none.
-- Make sure `pnpm run build` and `pnpm test` pass before opening the PR. CI runs both across every package; the pre-push hook runs the same checks but scoped to packages changed since the last release tag (see [Git Hooks](#git-hooks)), so a passing push doesn't guarantee a passing PR if your branch touches a root-level config file (e.g. `tsconfig.json`, `eslint.config.mjs`) that no single package's directory reflects.
+- Make sure `pnpm run build` and `pnpm test` pass before opening the PR. CI runs both across every package; the pre-push hook runs the same checks but scoped to packages changed since `main` (see [Git Hooks](#git-hooks)). A passing push doesn't guarantee a passing PR, because CI also covers Windows and a second Node version.
 - Aim for high test coverage on new code.
 - Update the relevant package's README (its public API surface, examples) if you changed an exported
   function's signature, behavior, or return shape.
@@ -211,21 +217,21 @@ If a version was tagged and released but npm publish failed for one or more pack
 
 ## CI
 
-| Workflow      | Trigger                                                                                        | What it does                                                                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test.yml`    | Push to non-main branches                                                                      | Runs `pnpm run build` + `pnpm test` on Linux (lts/_, lts/-1) and Windows (lts/_)                                                                                                        |
-| `release.yml` | Push to `main` or `prerelease/**`, or manual dispatch                                          | Runs `pnpm run build` + `pnpm test`, then bumps versions, tags, creates GitHub releases, and publishes to npm in one step (see [Versioning and Publishing](#versioning-and-publishing)) |
-| `docs.yml`    | Push/PR touching `site/**` or a package's `src`/`README.md`/`package.json`, or manual dispatch | Builds the docs site, checks for broken internal links, and deploys to GitHub Pages on `main`                                                                                           |
+| Workflow      | Trigger                                                                                        | What it does                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test.yml`    | Push to non-main branches; on `main`, after each release                                       | Runs `pnpm run build` + `pnpm test` on Linux and Windows (lts/\*, lts/-1). The run on `main` saves the Turborepo cache that new branches start from                                                           |
+| `release.yml` | Push to `main` or `prerelease/**`, or manual dispatch                                          | Runs `pnpm run build` + `pnpm test` without a saved cache, then bumps versions, tags, creates GitHub releases, and publishes to npm in one step (see [Versioning and Publishing](#versioning-and-publishing)) |
+| `docs.yml`    | Push/PR touching `site/**` or a package's `src`/`README.md`/`package.json`, or manual dispatch | Builds the docs site, checks for broken internal links, and deploys to GitHub Pages on `main`                                                                                                                 |
 
 ## Git Hooks
 
-| Hook         | Command                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `pre-commit` | `lint-staged` — runs `prettier --write` on staged files                                       |
-| `commit-msg` | `commitlint` — enforces conventional commit format                                            |
-| `pre-push`   | `lerna run build --since --include-dependents && lerna run test --since --include-dependents` |
+| Hook         | Command                                                    |
+| ------------ | ---------------------------------------------------------- |
+| `pre-commit` | `lint-staged` — runs `prettier --write` on staged files    |
+| `commit-msg` | `commitlint` — enforces conventional commit format         |
+| `pre-push`   | `turbo run compile lint test:compile test:only --affected` |
 
-`pre-push` only builds/tests packages changed since the last release tag (plus their transitive
+`pre-push` only builds/tests packages changed since `main` (plus their transitive
 dependents) to keep the hook fast locally — CI (`test.yml`) always runs `pnpm run build` + `pnpm test`
 across every package, so nothing changed here reduces what actually gates a merge.
 
