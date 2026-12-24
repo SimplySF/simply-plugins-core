@@ -69,8 +69,8 @@ function isMissingWindowsProgram({ command, stderr }: ErrorDetails): boolean {
   if (typeof command !== 'string' || typeof stderr !== 'string') {
     return false;
   }
-  const missing = /^\s*['"]+(.+?)['"]+ is not recognized as an internal or external command/.exec(stderr)?.[1];
-  return missing !== undefined && programName(missing) === commandProgram(command);
+  const end = stderr.indexOf(' is not recognized as an internal or external command');
+  return end !== -1 && programName(stderr.slice(0, end).replace(/['"]/g, '').trim()) === commandProgram(command);
 }
 
 function isOwnError(error: Error & ErrorDetails): boolean {
