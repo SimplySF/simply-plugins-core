@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-package-core",
   "description": "Package/package-version alias resolution, sfdx-project.json dependency management, package dependency installation, and Dev Hub version lookup logic — the library layer behind @simplysf/simply-package, published separately for direct consumption (e.g. editor tooling, CI scripts) without the CLI framework",
-  "version": "0.8.5",
+  "version": "1.0.0",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -52,86 +52,15 @@
     "access": "public"
   },
   "scripts": {
-    "build": "wireit",
-    "compile": "wireit",
+    "build": "turbo run compile lint",
+    "compile": "tsc -p . --pretty --incremental",
     "fix-license": "eslint src test --fix --rule \"header/header: [2]\"",
-    "format": "wireit",
-    "lint": "wireit",
-    "test": "wireit",
+    "format": "prettier --write \"+(src|test)/**/*.+(ts|js|json)\"",
+    "lint": "eslint src test --color --cache --cache-location .eslintcache",
+    "test": "turbo run test:compile test:only lint",
+    "test:compile": "tsc -p \"./test\" --pretty",
     "test:coverage": "vitest run --coverage --project simply-package-core",
-    "test:only": "wireit",
+    "test:only": "vitest run --project simply-package-core",
     "test:watch": "vitest watch --project simply-package-core"
-  },
-  "wireit": {
-    "build": {
-      "dependencies": [
-        "compile",
-        "lint"
-      ]
-    },
-    "compile": {
-      "command": "tsc -p . --pretty --incremental",
-      "files": [
-        "src/**/*.ts",
-        "**/tsconfig.json",
-        "../../tsconfig.json"
-      ],
-      "output": [
-        "lib/**",
-        "*.tsbuildinfo"
-      ],
-      "clean": "if-file-deleted"
-    },
-    "format": {
-      "command": "prettier --write \"+(src|test)/**/*.+(ts|js|json)\"",
-      "files": [
-        "src/**/*.ts",
-        "test/**/*.ts",
-        ".prettier*"
-      ],
-      "output": []
-    },
-    "lint": {
-      "command": "eslint src test --color --cache --cache-location .eslintcache",
-      "files": [
-        "src/**/*.ts",
-        "test/**/*.ts",
-        "**/.eslint*",
-        "**/tsconfig.json",
-        "../../eslint.config.mjs",
-        "../../tsconfig.json"
-      ],
-      "output": []
-    },
-    "test": {
-      "dependencies": [
-        "test:compile",
-        "test:only",
-        "lint"
-      ]
-    },
-    "test:compile": {
-      "command": "tsc -p \"./test\" --pretty",
-      "files": [
-        "test/**/*.ts",
-        "**/tsconfig.json",
-        "../../tsconfig.json"
-      ],
-      "output": []
-    },
-    "test:only": {
-      "command": "vitest run --project simply-package-core",
-      "env": {
-        "FORCE_COLOR": "2"
-      },
-      "files": [
-        "test/**/*.ts",
-        "src/**/*.ts",
-        "**/tsconfig.json",
-        "../../tsconfig.json",
-        "vitest.config.ts"
-      ],
-      "output": []
-    }
   }
 }

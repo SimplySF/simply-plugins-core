@@ -154,7 +154,7 @@ instead, so the JSON stays valid and `message` stays the original text.
 4. README, and a "Telling whose error it is" section in the site guide.
 5. `simply-plugins`, after the release: bump `@simplysf/simply-cicd-core`, add `CicdCommand`, move every
    command onto it, use `logErrorSource` in the notify commands and `sfdx-dependabot`, and add a design doc
-   there pointing here. Its current range, `^0.23.2`, doesn't include 0.25.x, so this bump also brings in
+   there pointing here. Its current range, `^0.23.2`, doesn't include 1.x, so this bump also brings in
    the releases in between.
 
 This overlaps with open PRs #362 and #365, which move `git` calls from `execa` to a shared runner (design
