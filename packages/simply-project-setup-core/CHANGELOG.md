@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-project-setup-core@0.4.13...@simplysf/simply-project-setup-core@1.0.0) (2026-12-24)
+
+### Features
+
+- move every package to a 1.0.0 baseline ([#367](https://github.com/SimplySF/simply-plugins-core/issues/367)) ([35916eb](https://github.com/SimplySF/simply-plugins-core/commit/35916ebd7c4dbafe4ce9677bd3b45919d46305be)), closes [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38)
+
 ## [0.4.13](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-project-setup-core%400.4.12...%40simplysf%2Fsimply-project-setup-core%400.4.13) (2026-12-07)
 
 **Note:** Version bump only for package @simplysf/simply-project-setup-core

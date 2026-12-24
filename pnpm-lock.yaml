@@ -192,16 +192,16 @@ importers:
         specifier: ^7.8.20
         version: 7.8.20(supports-color@8.1.1)
       '@simplysf/simply-apex-core':
-        specifier: workspace:^1.0.0-0
+        specifier: workspace:^1.0.0
         version: link:../simply-apex-core
       '@simplysf/simply-core':
         specifier: workspace:^1.14.1
         version: link:../simply-core
       '@simplysf/simply-package-core':
-        specifier: workspace:^1.0.0-0
+        specifier: workspace:^1.0.0
         version: link:../simply-package-core
       '@simplysf/simply-permissions-core':
-        specifier: workspace:^1.0.0-0
+        specifier: workspace:^1.0.0
         version: link:../simply-permissions-core
       chalk:
         specifier: ^5.6.2
@@ -435,7 +435,7 @@ importers:
         specifier: ^0.14.0
         version: 0.14.0
       '@simplysf/simply-package-core':
-        specifier: workspace:^1.0.0-0
+        specifier: workspace:^1.0.0
         version: link:../simply-package-core
     devDependencies:
       '@vitest/coverage-v8':
