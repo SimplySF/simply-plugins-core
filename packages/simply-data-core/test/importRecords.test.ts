@@ -414,6 +414,16 @@ describe('importRecords over Bulk API v1', () => {
     expect(results.map((result) => result.record)).toStrictEqual(input);
   });
 
+  it('passes a null through, which jsforce sends as #N/A to clear the field', async () => {
+    const { connection, state } = bulkV1Connection();
+    // The types take only text, but untyped callers can pass null.
+    const input = [{ Name: 'A', Phone: null }] as unknown as CsvRecord[];
+
+    await collect(importRecords(connection, toAsync(input), bulk));
+
+    expect(state.batches[0]).toStrictEqual([{ Name: 'A', Phone: null }]);
+  });
+
   it('puts per-record errors on the right rows', async () => {
     const { connection } = bulkV1Connection((records) =>
       Promise.resolve(
