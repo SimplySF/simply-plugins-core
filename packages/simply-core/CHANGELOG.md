@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.15.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.14.3...@simplysf/simply-core@1.15.0) (2026-12-24)
+
+### Features
+
+- **simply-core:** add queryTyped for records with JavaScript values ([#373](https://github.com/SimplySF/simply-plugins-core/issues/373)) ([477993f](https://github.com/SimplySF/simply-plugins-core/commit/477993f8197e62e5f8be16fb2a100fd8f0ac4262))
+
 ## [1.14.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.14.2...@simplysf/simply-core@1.14.3) (2026-12-24)
 
 ### Bug Fixes
