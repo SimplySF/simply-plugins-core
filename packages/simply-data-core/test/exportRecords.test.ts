@@ -73,11 +73,10 @@ describe('exportRecords', () => {
     const connection = {
       query: (soql: string) => {
         queries.push(soql);
-        return Promise.resolve({ totalSize: records.length, records: [] });
-      },
-      autoFetchQuery: (soql: string) => {
-        queries.push(soql);
-        return Promise.resolve({ records });
+        return Promise.resolve({
+          totalSize: records.length,
+          records: soql.startsWith('SELECT COUNT() ') ? [] : records,
+        });
       },
     } as unknown as Connection;
     return { connection, queries };

@@ -16,7 +16,7 @@
 
 import { pipeline } from 'node:stream';
 import { parse } from 'csv-parse';
-import { Connection, SfError } from '@salesforce/core';
+import { ConfigAggregator, Connection, Lifecycle, OrgConfigProperties, SfError } from '@salesforce/core';
 import { streamBulkQuery } from '../bulk/streamBulkQuery.js';
 import { readSoqlClauses } from './soqlClauses.js';
 
@@ -93,15 +93,61 @@ function flattenRestRecord(
 }
 
 /**
+ * Run a query over REST, fetching each page only once the records of the one before it have been read,
+ * so at most one page is held in memory. `Connection#autoFetchQuery` collects every page first, and
+ * stops at 10,000 records.
+ *
+ * Like `autoFetchQuery`, this stops at the user's `org-max-query-limit`, with a warning, if they set one.
+ *
+ * @param conn - The org connection to run the query on.
+ * @param soql - The SOQL query to run.
+ * @param scanAll - Include deleted and archived records.
+ * @yields The records, in REST's own shape.
+ */
+async function* iterateRestRecords(
+  conn: Connection,
+  soql: string,
+  scanAll: boolean | undefined,
+): AsyncGenerator<Record<string, unknown>> {
+  const config = await ConfigAggregator.create();
+  const configuredLimit = config.getInfo(OrgConfigProperties.ORG_MAX_QUERY_LIMIT).value;
+  const limit = configuredLimit ? Number(configuredLimit) : Infinity;
+
+  let page = await conn.query(soql, { scanAll });
+  const { totalSize } = page;
+  let count = 0;
+
+  for (;;) {
+    for (const record of page.records) {
+      if (count === limit) {
+        // eslint-disable-next-line no-await-in-loop -- the loop ends here
+        await Lifecycle.getInstance().emitWarning(
+          `The query result is missing ${totalSize - count} records due to the org-max-query-limit setting of ${limit}.`,
+        );
+        return;
+      }
+      count++;
+      yield record;
+    }
+
+    if (!page.nextRecordsUrl) {
+      return;
+    }
+    // eslint-disable-next-line no-await-in-loop -- each page names the next
+    page = await conn.queryMore(page.nextRecordsUrl);
+  }
+}
+
+/**
  * Run a SOQL query, automatically choosing the REST API or Bulk API v2 based on how many rows
  * it actually returns, and yield the results as a stream of flat, string-valued records
  * regardless of which one was used.
  *
  * Small queries pay real, fixed latency for a Bulk API v2 job (creation + polling), so this
  * first runs a cheap `SELECT COUNT()` version of the query. At or under `bulkThreshold`
- * (default 2000, matching the REST API's page size) it fetches the results via
- * `Connection#autoFetchQuery`; above that it streams them via {@link streamBulkQuery}, so memory
- * usage stays flat regardless of result set size.
+ * (default 2000, matching the REST API's page size) it fetches the results over REST; above that it
+ * uses {@link streamBulkQuery}. Both are streamed, REST one page at a time, so memory usage stays flat
+ * regardless of result set size.
  *
  * REST results are flattened to match Bulk's CSV shape (see {@link flattenRestRecord}) and every
  * field is stringified either way, so callers get one consistent record shape no matter which
@@ -137,10 +183,7 @@ export async function* queryRecords(
   }
 
   if (useRest) {
-    // Without maxFetch, autoFetchQuery stops at 10,000 records.
-    const result = await conn.autoFetchQuery(soql, { scanAll: options.scanAll, maxFetch: Number.MAX_SAFE_INTEGER });
-
-    for (const record of result.records) {
+    for await (const record of iterateRestRecords(conn, soql, options.scanAll)) {
       yield flattenRestRecord(record, clauses.parentFields);
     }
 
