@@ -42,6 +42,7 @@ type ErrorDetails = {
   errorCode?: unknown;
   exitCode?: unknown;
   shortMessage?: unknown;
+  stderr?: unknown;
 };
 
 /** `fetch` reports a connection that never got a response as a `TypeError` with this message. */
@@ -49,16 +50,40 @@ function isFetchFailure(error: Error): boolean {
   return error instanceof TypeError && error.message === 'fetch failed';
 }
 
+/** A program's name, without its folder or Windows extension. */
+function programName(program: string): string {
+  return path.basename(program.replaceAll('\\', '/')).replace(/\.(?:exe|cmd)$/i, '');
+}
+
+/** The name of the program an `execa` error ran. Only its name: the arguments can hold a token. */
+function commandProgram(command: string): string {
+  return programName(command.trim().split(/\s+/)[0]);
+}
+
+/**
+ * Whether an `execa` error means Windows couldn't find the program. `execa` runs it through
+ * `cmd.exe` there, which exits with an ordinary code and this message instead of `ENOENT`. The name
+ * has to match, since a program that did run, such as `npm`, can print the same about another one.
+ */
+function isMissingWindowsProgram({ command, stderr }: ErrorDetails): boolean {
+  if (typeof command !== 'string' || typeof stderr !== 'string') {
+    return false;
+  }
+  const missing = /^\s*['"]+(.+?)['"]+ is not recognized as an internal or external command/.exec(stderr)?.[1];
+  return missing !== undefined && programName(missing) === commandProgram(command);
+}
+
 function isOwnError(error: Error & ErrorDetails): boolean {
   return (
+    isMissingWindowsProgram(error) ||
     (OWN_ERROR_TYPES.some((type) => error instanceof type) && !isFetchFailure(error)) ||
     (typeof error.code === 'string' && LOCAL_FILE_ERROR_CODES.has(error.code))
   );
 }
 
-/** The program an `execa` error ran. Only its name: the arguments can hold a token. */
+/** How to name the program an `execa` error ran. */
 function programLabel(command: string): string {
-  const program = path.basename(command.trim().split(/\s+/)[0].replaceAll('\\', '/')).replace(/\.(?:exe|cmd)$/i, '');
+  const program = commandProgram(command);
   return PROGRAM_LABELS[program] ?? program;
 }
 

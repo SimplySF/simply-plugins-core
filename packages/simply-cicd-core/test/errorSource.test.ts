@@ -116,6 +116,19 @@ describe('getErrorSource', () => {
   });
 
   it.each([
+    ['aer --version', "'aer' is not recognized", undefined],
+    ['./tools/aer.exe --version', "'.\\tools\\aer.exe' is not recognized", undefined],
+    ['npm run build', "'tsc' is not recognized", 'npm'],
+  ])('tells a program Windows could not find from one that ran: "%s", %s', async (command, reason, source) => {
+    const stderr = `${reason} as an internal or external command,\r\noperable program or batch file.`;
+    const failure = (): Error => Object.assign(new Error('x'), { command, exitCode: 1, shortMessage: 'x', stderr });
+
+    expect(getErrorSource(failure())).toBe(source);
+    const recorded = await rejection(withErrorSource('npm', throwing(failure())));
+    expect(getErrorSource(recorded)).toBe(source);
+  });
+
+  it.each([
     ['sf plugins install x', 'the Salesforce CLI'],
     ['/usr/local/bin/npm install', 'npm'],
     ['C:\\tools\\aer.exe --version', 'aer'],

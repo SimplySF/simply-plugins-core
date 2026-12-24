@@ -84,6 +84,9 @@ test or a class that won't compile isn't a problem with the pipeline tooling.
   while calling another tool. The exception is a `fetch` that never connected, which is a `TypeError`
   with the message `fetch failed`.
 - A missing or unreadable local file, and a program that isn't installed: no tool ran to report anything.
+  On Windows, `execa` 8 reports a missing program as an ordinary exit code from `cmd.exe`, not `ENOENT`,
+  so it's recognized by `cmd.exe`'s "is not recognized" message. That only works when Windows is in
+  English and the program's stderr is captured; otherwise the line is still printed.
 
 The line names the program, never its arguments. A clone URL contains a token, so an error's command
 line must not be copied into it.
