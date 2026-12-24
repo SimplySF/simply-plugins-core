@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Readable } from 'node:stream';
+import { pipeline, Readable } from 'node:stream';
 import { SfError, type Connection } from '@salesforce/core';
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify';
@@ -22,6 +22,7 @@ import type { CsvRecord } from './csvFormat.js';
 import type { ImportRecordResult, ImportRecordsOptions } from './importTypes.js';
 import {
   bulkOperation,
+  columnsOf,
   DEFAULT_POLL_INTERVAL,
   DEFAULT_WAIT_TIMEOUT,
   errorMessage,
@@ -34,6 +35,7 @@ type V2Job = {
   open(): Promise<unknown>;
   uploadData(input: Readable): Promise<void>;
   close(): Promise<void>;
+  abort(): Promise<void>;
   poll(interval: number, timeout: number): Promise<void>;
   getAllResults(): Promise<{
     successfulResults: CsvRecord[];
@@ -41,6 +43,9 @@ type V2Job = {
     unprocessedRecords: CsvRecord[] | string;
   }>;
 };
+
+/** How many rows are read ahead to find the upload's columns, before the rest are streamed. */
+const HEADER_ROWS = 2000;
 
 /** The columns Bulk API v2 adds to each result row. */
 const RESULT_COLUMNS = new Set(['sf__Id', 'sf__Created', 'sf__Error']);
@@ -63,6 +68,9 @@ function inputColumns(row: CsvRecord): CsvRecord {
  * used. Bulk API v2 returns results unordered but with the input columns, so each result's `record`
  * is the row as the API saw it (only `Id`, for deletes), not looked up from the input.
  *
+ * The CSV header is every column found in the first 2,000 rows. A row after that with another column
+ * aborts the job, rather than being loaded without it.
+ *
  * Unlike the other APIs, a job that doesn't finish within `waitTimeout` throws rather than marking
  * records failed, because its results can't be read until it finishes. The error names the job.
  *
@@ -70,13 +78,25 @@ function inputColumns(row: CsvRecord): CsvRecord {
  * @param records - The records, already validated.
  * @param options - The import options, already validated.
  * @yields One result per record: successes, then failures, then unprocessed records.
- * @throws {SfError} `BulkJobIncompleteError` when the job fails, is aborted, or times out.
+ * @throws {SfError} `BulkJobIncompleteError` when the job fails, is aborted, or times out;
+ * `UnexpectedColumnError` when a row past the first 2,000 has a column none of those had.
  */
 export async function* bulkV2Import(
   connection: Connection,
   records: AsyncIterable<CsvRecord>,
   options: ImportRecordsOptions,
 ): AsyncGenerator<ImportRecordResult> {
+  const iterator = records[Symbol.asyncIterator]();
+  const firstRows: CsvRecord[] = [];
+  while (firstRows.length < HEADER_ROWS) {
+    // eslint-disable-next-line no-await-in-loop -- reading a stream in order
+    const next = await iterator.next();
+    if (next.done) break;
+    firstRows.push(toBulkRecord(next.value, options.operation));
+  }
+  const columns = columnsOf(firstRows);
+  const known = new Set(columns);
+
   const job = connection.bulk2.createJob({
     object: options.sobject,
     operation: bulkOperation(options.operation),
@@ -88,17 +108,46 @@ export async function* bulkV2Import(
   await job.open();
   options.onJob?.(job.id);
 
+  let inputError: Error | undefined;
   async function* uploadRows(): AsyncGenerator<CsvRecord> {
-    for await (const record of records) {
-      yield toBulkRecord(record, options.operation);
+    yield* firstRows;
+    try {
+      let rowNumber = firstRows.length;
+      for (;;) {
+        // eslint-disable-next-line no-await-in-loop -- reading a stream in order
+        const next = await iterator.next();
+        if (next.done) return;
+        rowNumber++;
+        const row = toBulkRecord(next.value, options.operation);
+        const unexpected = Object.keys(row).find((column) => !known.has(column));
+        if (unexpected !== undefined) {
+          throw new SfError(
+            `Row ${rowNumber} has a ${unexpected} column, which none of the first ${HEADER_ROWS} rows have.`,
+            'UnexpectedColumnError',
+            ['Give every record the same columns, leaving the ones it has no value for blank.'],
+          );
+        }
+        yield row;
+      }
+    } catch (error) {
+      // End the upload rather than failing it: jsforce doesn't notice an input stream's error and would
+      // wait forever. The job is aborted below, before it's closed, so none of these rows are loaded.
+      inputError = error instanceof Error ? error : new Error(String(error));
     }
   }
 
   try {
-    await job.uploadData(Readable.from(uploadRows()).pipe(stringify({ header: true })));
+    await job.uploadData(pipeline(Readable.from(uploadRows()), stringify({ header: true, columns }), () => undefined));
+    if (inputError) {
+      throw inputError;
+    }
     await job.close();
     await job.poll(options.pollInterval ?? DEFAULT_POLL_INTERVAL, options.waitTimeout ?? DEFAULT_WAIT_TIMEOUT);
   } catch (error) {
+    if (inputError) {
+      await job.abort().catch(() => undefined);
+      throw inputError;
+    }
     throw new SfError(
       `Bulk API 2.0 job ${job.id} didn't complete: ${errorMessage(error)}`,
       'BulkJobIncompleteError',

@@ -21,6 +21,7 @@ import { MAX_BATCH_SIZE } from './importTypes.js';
 import {
   batchesOf,
   bulkOperation,
+  columnsOf,
   DEFAULT_POLL_INTERVAL,
   DEFAULT_WAIT_TIMEOUT,
   errorMessage,
@@ -105,10 +106,14 @@ export async function* bulkV1Import(
       // Every batch shares one deadline, so `waitTimeout` bounds the whole job, not each batch.
       batch.on('queue', () => batch.poll(interval, Math.max(1, deadline - Date.now())));
 
+      // jsforce takes the CSV header from the first row, so give every row the batch's full set of
+      // columns. A blank cell is ignored, the same as a missing one.
+      const rows = batchRecords.map((record) => toBulkRecord(record, options.operation));
+      const columns = columnsOf(rows);
       const outcome = Promise.resolve(
-        batch.execute(batchRecords.map((record) => toBulkRecord(record, options.operation))),
+        batch.execute(rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column] ?? ''])))),
       ).then(
-        (rows) => ({ rows: rows as BatchResultRow[] }),
+        (results) => ({ rows: results as BatchResultRow[] }),
         (error: unknown) => ({ error, batchId: batch.id }),
       );
       submitted.push({ records: batchRecords, outcome });

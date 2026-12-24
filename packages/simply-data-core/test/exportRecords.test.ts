@@ -141,4 +141,17 @@ describe('exportRecords', () => {
     ).rejects.toMatchObject({ name: 'SubqueryNotSupportedError' });
     expect(queries).toStrictEqual([]);
   });
+
+  it('rejects when a Bulk API 2.0 result page fails', async () => {
+    async function* failing() {
+      yield '"Id"\n"001A"\n';
+      throw new Error('page failed');
+    }
+    streamBulkQuery.mockResolvedValue({ jobId: '750Q', numberRecordsProcessed: 1, stream: Readable.from(failing()) });
+    const { connection } = restConnection([]);
+
+    await expect(exportRecords(connection, 'SELECT Id FROM Account', outputPath, { api: 'bulk2' })).rejects.toThrow(
+      'page failed',
+    );
+  });
 });

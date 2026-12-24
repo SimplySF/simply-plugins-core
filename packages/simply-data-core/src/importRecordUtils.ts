@@ -87,6 +87,17 @@ export function toBulkRecord(record: CsvRecord, operation: ImportOperation): Csv
 }
 
 /**
+ * Every column that appears in any of the records, in the order first seen. The Bulk APIs take CSV,
+ * whose header has to name them all up front.
+ *
+ * @param records - The records.
+ * @returns The column names.
+ */
+export function columnsOf(records: readonly CsvRecord[]): string[] {
+  return [...new Set(records.flatMap((record) => Object.keys(record)))];
+}
+
+/**
  * Describe an error for a result file.
  *
  * @param error - Whatever was thrown.

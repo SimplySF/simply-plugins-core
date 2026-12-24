@@ -82,6 +82,10 @@ Bulk API 2.0 doesn't, and each result's `record` is the row as the API returns i
 deletes). Relationship columns like `Account.External__c` work on every API; blank cells are ignored
 on every API, so they can't clear a field.
 
+Records don't all need the same keys. Bulk API 2.0 needs its columns up front, though, so `importRecords`
+reads them from the first 2,000 records; if a later record has another column, the job is aborted with
+`UnexpectedColumnError`.
+
 ```ts
 import { exportRecords } from '@simplysf/simply-data-core';
 

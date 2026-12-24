@@ -401,6 +401,19 @@ describe('importRecords over Bulk API v1', () => {
     expect(state.pollTimeouts.every((timeout) => timeout > 0 && timeout <= 60_000)).toBe(true);
   });
 
+  it('gives every row in a batch the same columns', async () => {
+    const { connection, state } = bulkV1Connection();
+    const input: CsvRecord[] = [{ Name: 'A' }, { Name: 'B', Phone: '1' }];
+
+    const results = await collect(importRecords(connection, toAsync(input), bulk));
+
+    expect(state.batches[0]).toStrictEqual([
+      { Name: 'A', Phone: '' },
+      { Name: 'B', Phone: '1' },
+    ]);
+    expect(results.map((result) => result.record)).toStrictEqual(input);
+  });
+
   it('puts per-record errors on the right rows', async () => {
     const { connection } = bulkV1Connection((records) =>
       Promise.resolve(
@@ -426,7 +439,7 @@ type V2Results = {
 };
 
 function bulkV2Connection(results: V2Results, pollError?: Error) {
-  const state = { jobOptions: undefined as unknown, uploaded: '', pollArgs: [] as number[] };
+  const state = { jobOptions: undefined as unknown, uploaded: '', pollArgs: [] as number[], calls: [] as string[] };
   const connection = {
     bulk2: {
       createJob: (options: unknown) => {
@@ -437,7 +450,14 @@ function bulkV2Connection(results: V2Results, pollError?: Error) {
           uploadData: async (input: Readable) => {
             for await (const chunk of input) state.uploaded += String(chunk);
           },
-          close: () => Promise.resolve(),
+          close: () => {
+            state.calls.push('close');
+            return Promise.resolve();
+          },
+          abort: () => {
+            state.calls.push('abort');
+            return Promise.resolve();
+          },
           poll: (interval: number, timeout: number) => {
             state.pollArgs.push(interval, timeout);
             return pollError ? Promise.reject(pollError) : Promise.resolve();
@@ -499,5 +519,42 @@ describe('importRecords over Bulk API 2.0', () => {
       name: 'BulkJobIncompleteError',
       message: "Bulk API 2.0 job 750V2 didn't complete: Polling timed out",
     });
+  });
+
+  const noResults: V2Results = { successfulResults: [], failedResults: [], unprocessedRecords: [] };
+
+  it('uploads a column that first appears after the first row', async () => {
+    const { connection, state } = bulkV2Connection(noResults);
+    await collect(importRecords(connection, toAsync([{ Name: 'A' }, { Name: 'B', Phone: '1' }]), bulk2));
+    expect(state.uploaded).toBe('Name,Phone\nA,\nB,1\n');
+  });
+
+  it('aborts the job when a column first appears past the rows read ahead', async () => {
+    const { connection, state } = bulkV2Connection(noResults);
+    const input: CsvRecord[] = [...rows(2000), { Name: 'B', Phone: '1' }];
+
+    await expect(collect(importRecords(connection, toAsync(input), bulk2))).rejects.toMatchObject({
+      name: 'UnexpectedColumnError',
+      message: 'Row 2001 has a Phone column, which none of the first 2000 rows have.',
+    });
+    expect(state.calls).toStrictEqual(['abort']);
+  });
+
+  it('streams rows past the ones read ahead', async () => {
+    const { connection, state } = bulkV2Connection(noResults);
+    await collect(importRecords(connection, toAsync(rows(2500)), bulk2));
+    expect(state.uploaded.trimEnd().split('\n')).toHaveLength(2501);
+    expect(state.calls).toStrictEqual(['close']);
+  });
+
+  it('aborts the job and reports the cause when the input fails partway', async () => {
+    const { connection, state } = bulkV2Connection(noResults);
+    async function* failing(): AsyncGenerator<CsvRecord> {
+      yield* rows(2000);
+      throw new Error('disk error');
+    }
+
+    await expect(collect(importRecords(connection, failing(), bulk2))).rejects.toThrow('disk error');
+    expect(state.calls).toStrictEqual(['abort']);
   });
 });
