@@ -108,8 +108,8 @@ What each API is sent:
 - **`bulkThreshold`** defaults to 2,000, as in `queryRecords`. That many rows are held in memory to decide,
   so raising it uses more memory, and more REST requests: one per 200 rows. `0` always uses Bulk. It has no
   effect when `api` names an API.
-- **Columns** follow `importRecords`: the union of the buffered rows, and `UnexpectedColumnError` for one
-  that first appears later. A `fields` option names them up front instead.
+- **Columns** for Bulk API 2.0 follow `importRecords`: every column in the first 2,000 rows, or the first
+  `bulkThreshold` if that is more, and `UnexpectedColumnError` for one that first appears later. A `fields` option names them up front instead.
 - **Results** are yielded one at a time, as `importRecords` does. REST and Bulk API v1 results arrive as each
   batch finishes, and Bulk API 2.0 results once the job ends. Each has `success`, `id`, `created`, `index`,
   the caller's own `record`, and `errors: { code, message, fields }[]`, which is empty on success.
