@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.1...@simplysf/simply-data-core@1.0.2) (2026-12-24)
+
+### Bug Fixes
+
+- return every row and column from the query and import functions ([#369](https://github.com/SimplySF/simply-plugins-core/issues/369)) ([105d823](https://github.com/SimplySF/simply-plugins-core/commit/105d8235548a67fb5a52fe0cc6f1f93f575a2063))
+
 ## [1.0.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.0...@simplysf/simply-data-core@1.0.1) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-data-core
