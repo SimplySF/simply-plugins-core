@@ -120,7 +120,7 @@ describe('queryRecords', () => {
     expect(mockFetch).toHaveBeenCalledOnce();
   });
 
-  it('strips ORDER BY, LIMIT, and OFFSET when deriving the COUNT() query', async () => {
+  it('strips ORDER BY and LIMIT when deriving the COUNT() query', async () => {
     const connection = await testOrg.getConnection();
 
     const queryStub = $$.SANDBOX.stub(Connection.prototype, 'query').resolves({
@@ -134,10 +134,117 @@ describe('queryRecords', () => {
       records: [],
     });
 
-    await collect(
-      queryRecords(connection, "SELECT Id FROM Contact WHERE Name = 'Foo' ORDER BY Name ASC LIMIT 10 OFFSET 5"),
-    );
+    await collect(queryRecords(connection, "SELECT Id FROM Contact WHERE Name = 'Foo' ORDER BY Name ASC LIMIT 10"));
 
     expect(queryStub.firstCall.args[0]).to.equal("SELECT COUNT() FROM Contact WHERE Name = 'Foo'");
+  });
+
+  function stubRest(connectionTotal: number, records: Array<Record<string, unknown>> = []) {
+    const query = $$.SANDBOX.stub(Connection.prototype, 'query').resolves({
+      totalSize: connectionTotal,
+      done: true,
+      records: [],
+    });
+    const autoFetchQuery = $$.SANDBOX.stub(Connection.prototype, 'autoFetchQuery').resolves({
+      totalSize: records.length,
+      done: true,
+      records,
+    } as never);
+    return { query, autoFetchQuery };
+  }
+
+  it('lifts the 10,000-record cap autoFetchQuery applies by default', async () => {
+    const connection = await testOrg.getConnection();
+    const { autoFetchQuery } = stubRest(15_000);
+
+    await collect(queryRecords(connection, 'SELECT Id FROM Contact', { bulkThreshold: 20_000 }));
+
+    expect(autoFetchQuery.firstCall.args[1]).to.deep.include({ maxFetch: Number.MAX_SAFE_INTEGER });
+  });
+
+  it.each([
+    [
+      "SELECT Id FROM Case WHERE Subject = 'please order by phone' AND IsClosed = false ORDER BY Id",
+      "SELECT COUNT() FROM Case WHERE Subject = 'please order by phone' AND IsClosed = false",
+    ],
+    [
+      "SELECT Id FROM Case WHERE Subject = 'it\\'s from order by' LIMIT 5",
+      "SELECT COUNT() FROM Case WHERE Subject = 'it\\'s from order by'",
+    ],
+    [
+      'SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM Contact ORDER BY Name LIMIT 5) AND Name != null',
+      'SELECT COUNT() FROM Account WHERE Id IN (SELECT AccountId FROM Contact ORDER BY Name LIMIT 5) AND Name != null',
+    ],
+  ])('counts only the outer query: %s', async (soql, expected) => {
+    const connection = await testOrg.getConnection();
+    const { query } = stubRest(1);
+
+    await collect(queryRecords(connection, soql));
+
+    expect(query.firstCall.args[0]).to.equal(expected);
+  });
+
+  it('uses REST for a small LIMIT on a large object', async () => {
+    const connection = await testOrg.getConnection();
+    const { autoFetchQuery } = stubRest(1_000_000);
+
+    await collect(queryRecords(connection, 'SELECT Id FROM Contact LIMIT 10'));
+
+    expect(autoFetchQuery.callCount).to.equal(1);
+  });
+
+  it.each([
+    'SELECT Id, (SELECT Id FROM Contacts) FROM Account',
+    'SELECT Name, COUNT(Id) FROM Account GROUP BY Name',
+    'SELECT MAX(CreatedDate) FROM Account',
+    'SELECT Id FROM Account LIMIT 10 OFFSET 5000',
+    'SELECT TYPEOF What WHEN Account THEN Name END FROM Event',
+  ])('goes straight to REST for a query Bulk API v2 rejects: %s', async (soql) => {
+    const connection = await testOrg.getConnection();
+    const { query, autoFetchQuery } = stubRest(1_000_000);
+
+    await collect(queryRecords(connection, soql));
+
+    expect(query.callCount).to.equal(0);
+    expect(autoFetchQuery.callCount).to.equal(1);
+  });
+
+  it('rejects a query with no FROM clause', async () => {
+    const connection = await testOrg.getConnection();
+    await expect(collect(queryRecords(connection, 'SELECT Id'))).rejects.toMatchObject({ name: 'InvalidQueryError' });
+  });
+
+  it('keeps the selected field names when a parent is missing', async () => {
+    const connection = await testOrg.getConnection();
+    stubRest(2, [
+      { Id: '1', Fax: null, Account: null },
+      { Id: '2', Fax: '5', Account: { Name: 'Acme', Owner: null } },
+    ]);
+
+    const records = await collect(
+      queryRecords(connection, 'SELECT Id, Fax, account.Name, Account.Owner.Name FROM Contact'),
+    );
+
+    expect(records).to.deep.equal([
+      { Id: '1', Fax: '', 'Account.Name': '', 'Account.Owner.Name': '' },
+      { Id: '2', Fax: '5', 'Account.Name': 'Acme', 'Account.Owner.Name': '' },
+    ]);
+  });
+
+  it('rejects, rather than hanging, when a Bulk result page fails', async () => {
+    const connection = await testOrg.getConnection();
+    $$.SANDBOX.stub(Connection.prototype, 'query').resolves({ totalSize: 5000, done: true, records: [] });
+    $$.SANDBOX.stub(Connection.prototype, 'refreshAuth').resolves();
+    $$.SANDBOX.stub(QueryJobV2.prototype, 'open').resolves({ id: '750xx' } as never);
+    $$.SANDBOX.stub(QueryJobV2.prototype, 'poll').callsFake(async function (this: QueryJobV2<Schema>) {
+      this.emit('jobComplete', { id: '750xx', numberRecordsProcessed: 5000 });
+    });
+    vi.mocked(mockFetch)
+      .mockResolvedValueOnce(new Response('Id\n001\n', { status: 200, headers: { 'sforce-locator': 'next' } }))
+      .mockResolvedValueOnce(new Response('', { status: 500 }));
+
+    await expect(collect(queryRecords(connection, 'SELECT Id FROM Contact'))).rejects.toMatchObject({
+      name: 'BulkQueryResultFetchError',
+    });
   });
 });

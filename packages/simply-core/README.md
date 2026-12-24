@@ -51,6 +51,11 @@ The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes
 `queryRecords` yields the same record shape on both transports, the shape of Bulk API v2's CSV:
 every value is a string, `null` is `''`, and relationship fields are flat keys (`record['Owner.Name']`).
 To decide on a transport it first runs a `SELECT COUNT()` version of the query, which is one extra API request.
+Queries Bulk API v2 can't run (aggregates, `GROUP BY`, `OFFSET`, `TYPEOF`, child subqueries) skip the count and use REST.
+
+`queryRecords` and `chunkedInQuery` return every matching record over REST, not the first 10,000 that
+`Connection#autoFetchQuery` stops at by default. A limit the user has set themselves, with the
+Salesforce CLI's `org-max-query-limit`, still applies.
 
 ```ts
 import { queryRecords, writeRecordsToCsvFile } from '@simplysf/simply-core';
