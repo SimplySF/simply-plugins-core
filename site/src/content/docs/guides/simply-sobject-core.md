@@ -1,6 +1,6 @@
 ---
 title: simply-sobject-core
-description: Usage examples for @simplysf/simply-sobject-core.
+description: The primary functions of @simplysf/simply-sobject-core, with worked examples.
 ---
 
 Field history object derivation/filtering and relationship-field discovery. Full signatures and
@@ -12,6 +12,17 @@ npm install @simplysf/simply-sobject-core
 
 Every example below assumes you already have an authenticated `@salesforce/core` `Connection` — see
 [Get Started](/getting-started/).
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                                      | Use                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Find an object's field history object and the field that points to its parent     | [`getHistoryObjectName`](#deriving-a-field-history-objects-name-and-parent-lookup), [`getParentIdField`](#deriving-a-field-history-objects-name-and-parent-lookup) |
+| Turn a saved filter into a SOQL `WHERE` clause                                    | [`buildWhereClause`](#filtering-field-history-records)                                                                                                             |
+| Apply the parts of that filter SOQL can't                                         | [`recordMatchesClientFilters`](#filtering-field-history-records)                                                                                                   |
+| Find the readable parent fields of an object's lookups, such as `RecordType.Name` | [`discoverRelationshipFields`](#discovering-relationship-fields)                                                                                                   |
 
 ## Deriving a field history object's name and parent lookup
 

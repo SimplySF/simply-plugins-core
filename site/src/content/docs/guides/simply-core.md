@@ -12,6 +12,34 @@ This page shows how to use each one and what to watch out for. Full signatures a
 npm install @simplysf/simply-core
 ```
 
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                         | Use                                                                        |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Loop over any SOQL query, small or huge, as JavaScript values        | [`queryTyped`](#querying-records)                                          |
+| Loop over any SOQL query as CSV text                                 | [`queryRecords`](#querying-records-as-csv-text)                            |
+| Write records to a CSV file                                          | [`writeRecordsToCsvFile`](#exporting-to-csv)                               |
+| Filter a query on a long list of IDs or names                        | [`chunkedInQuery`](#filtering-on-a-long-list-of-values)                    |
+| Run async work over many items, a few at a time                      | [`mapConcurrent`](#running-work-in-batches)                                |
+| Retry a flaky call, waiting longer each time                         | [`retryWithBackoff`](#retrying-a-flaky-call)                               |
+| Check that a run fits in the org's remaining daily API requests      | [`checkApiBudget`](#checking-the-daily-api-budget)                         |
+| Work with branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](#talking-to-github-or-gitlab)                        |
+| Log in to an org with a Connected App's client credentials           | [`authenticateClientCredentials`](#authenticating-with-client-credentials) |
+
+### More helpers
+
+| You want to…                                                   | Use                                                               |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Write CSV rows one at a time, or to several files              | [`createCsvFileWriter`](#exporting-to-csv)                        |
+| Get the raw Bulk API v2 CSV, or write it straight to disk      | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
+| Put user input inside a SOQL string literal                    | [`escapeSoqlLiteral`](#escaping-soql-string-literals)             |
+| Run async work over an array, N at a time, keeping input order | [`mapChunked`](#running-work-in-batches)                          |
+| Read `sfdx-project.json` or a plugin setting inside it         | [`readSfdxProject`, `getPluginConfig`](#reading-sfdx-projectjson) |
+| Load and validate your own JSON config file                    | [`loadJsonConfig`](#loading-a-json-config-file)                   |
+| Read the shared `.sfdevrc.json` (VCS, ALM, branch regex)       | [`loadSfDevRc`](#reading-sfdevrcjson)                             |
+
 ## Getting a `Connection`
 
 Most helpers take an authenticated `@salesforce/core` `Connection`. For an org you've already
@@ -27,26 +55,6 @@ const connection = org.getConnection();
 Inside an oclif command built on `@salesforce/sf-plugins-core`, use the `Org` from your
 `--target-org` flag instead. To log in to an org through a Connected App's Client Credentials flow,
 see [Authenticating with Client Credentials](#authenticating-with-client-credentials).
-
-## Which helper do I need?
-
-| You want to…                                                    | Use                                                               |
-| --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Loop over the results of any SOQL query, small or huge          | [`queryTyped`](#querying-records)                                 |
-| Loop over a query's results as CSV text                         | [`queryRecords`](#querying-records-as-csv-text)                   |
-| Dump a query's results to a CSV file                            | [`writeRecordsToCsvFile`](#exporting-to-csv)                      |
-| Write CSV rows one at a time, or to several files               | [`createCsvFileWriter`](#exporting-to-csv)                        |
-| Get the raw Bulk API v2 CSV, or write it straight to disk       | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
-| Filter on a long list of IDs or names (`WHERE X IN (...)`)      | [`chunkedInQuery`](#filtering-on-a-long-list-of-values)           |
-| Put user input inside a SOQL string literal                     | [`escapeSoqlLiteral`](#escaping-soql-string-literals)             |
-| Run async work over an array, N at a time, keeping input order  | [`mapChunked`](#running-work-in-batches)                          |
-| Run async work over a stream, N at a time, without buffering it | [`mapConcurrent`](#running-work-in-batches)                       |
-| Retry a flaky call with exponential backoff                     | [`retryWithBackoff`](#retrying-a-flaky-call)                      |
-| Refuse to start a run that would eat the org's API allocation   | [`checkApiBudget`](#checking-the-daily-api-budget)                |
-| Read `sfdx-project.json` or a plugin setting inside it          | [`readSfdxProject`, `getPluginConfig`](#reading-sfdx-projectjson) |
-| Load and validate your own JSON config file                     | [`loadJsonConfig`](#loading-a-json-config-file)                   |
-| Read the shared `.sfdevrc.json` (VCS, ALM, branch regex)        | [`loadSfDevRc`](#reading-sfdevrcjson)                             |
-| Open branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](#talking-to-github-or-gitlab)               |
 
 ## Querying records
 

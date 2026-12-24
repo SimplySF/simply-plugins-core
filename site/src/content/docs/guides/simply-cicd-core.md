@@ -1,6 +1,6 @@
 ---
 title: simply-cicd-core
-description: Usage examples for @simplysf/simply-cicd-core.
+description: The primary functions of @simplysf/simply-cicd-core, with worked examples.
 ---
 
 Salesforce CI/CD pipeline stages (build, deploy, notify, sfdx-dependabot), ALM issue linking (Jira,
@@ -12,90 +12,114 @@ signatures and types are in the [API reference](/api/simply-cicd-core/readme/).
 npm install @simplysf/simply-cicd-core
 ```
 
-## Linking commits to ALM issues
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                               | Use                                                                                                                                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a scratch org for a build                           | [`createScratchOrg`](#building-and-testing-in-a-scratch-org)                                                                                                                                |
+| Prepare that scratch org and run its Apex tests            | [`installDependencies`](#building-and-testing-in-a-scratch-org), [`pushToScratch`](#building-and-testing-in-a-scratch-org), [`runScratchApexTests`](#building-and-testing-in-a-scratch-org) |
+| Create a package version and tag it                        | [`createPackageVersion`](#creating-a-package-version)                                                                                                                                       |
+| Run a deploy stage for a single-package project            | [`deployProject`](#deploying)                                                                                                                                                               |
+| Run a deploy stage for a multi-package (happy-soup) org    | [`deployHappySoup`](#deploying)                                                                                                                                                             |
+| Post a build result to Microsoft Teams                     | [`sendBuildNotification`](#sending-a-build-notification)                                                                                                                                    |
+| Open a happy-soup release                                  | [`createReleaseBranch`](#opening-a-happy-soup-release)                                                                                                                                      |
+| Merge a happy-soup release after production                | [`mergeReleaseMergeRequest`](#merging-a-happy-soup-release-after-production)                                                                                                                |
+| Bring environment branches up to date with production      | [`syncEnvironmentBranches`](#syncing-environment-branches-after-production)                                                                                                                 |
+| Find and link the Jira or GitLab issues in commit messages | [`createAlmProvider`](#linking-commits-to-alm-issues)                                                                                                                                       |
+
+## Running a pipeline stage
+
+Every `sf simply cicd` stage is a function here. It takes the camelCase equivalent of the command's flags,
+logs its progress to the console, and throws when it fails. Orgs are given by alias, so log in to them
+earlier in the job. `git` must be on `PATH` for the stages that tag, clone, or diff.
+
+### Building and testing in a scratch org
+
+`createScratchOrg` tries each Dev Hub in turn until one has room, and records the org in
+`SCRATCH_ORG_INFO.json`. The later stages read that file, so they can run in separate jobs if you keep it as an
+artifact. It can hold a refresh token for the org, so restrict who can download it and let it expire soon.
 
 ```ts
-import { createAlmProvider } from '@simplysf/simply-cicd-core';
+import {
+  createScratchOrg,
+  deleteScratchOrg,
+  installDependencies,
+  pushToScratch,
+  runScratchApexTests,
+} from '@simplysf/simply-cicd-core';
 
-const jira = createAlmProvider('jira');
-const issues = jira.extractIssues(commitLog, ['PROJ']);
-const baseUrl = jira.issueBaseUrl({ host: 'example.atlassian.net' }); // https://example.atlassian.net/browse
-const { html } = jira.render(issues, baseUrl);
-```
-
-Each provider builds its own link URL from the tracker's host: Jira links to
-`https://<host>/browse/<KEY>`, GitLab Issues to `https://<host>/<projectPath>/-/issues/<n>` (host
-defaulting to the commits' repository host, then `gitlab.com`). The notify functions take `almHost`
-and `almProjectPath` and resolve the URL with `resolveAlmIssueBaseUrl`: `almBaseUrl` (deprecated) >
-`almHost` > `.sfdevrc.json`'s `alm.baseUrl` (deprecated) > `alm.host` (`SIMPLY_ALM_HOST`) > the
-commits' repository (GitLab Issues only: `CI_SERVER_HOST`/`CI_PROJECT_PATH`, or each happy-soup
-package's origin project). See
-[design doc 0068](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0068-alm-host-issue-links.md).
-
-Each notify function picks its card from `ciJobStatus`, read through `normalizeCiJobStatus`
-(GitLab's `success`/`failed`/`canceled`, and GitHub Actions' `failure`/`cancelled`, in any case):
-a success card, a failure card, or a canceled card. A status that is set but not recognized sends
-nothing. `happySoupNotifyAfterScript` treats an unset status as success, because GitLab only sets
-`CI_JOB_STATUS` in `after_script`. See
-[design doc 0070](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0070-notify-canceled-cards.md).
-
-## Telling whose error it is
-
-Most pipeline failures come from what a stage runs, not from the stage: a package that won't install,
-a class that won't compile, a failing Apex test. The stage functions log a line before any error that
-another tool reported:
-
-```
-✖ [SIMPLY-CICD] This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.
-✖ [SIMPLY-CICD] Failed to install packaged dependencies.
-```
-
-The error they throw is unchanged. To print the same line where you report it:
-
-```ts
-import { describeErrorSource, installPackageDependencies } from '@simplysf/simply-cicd-core';
-
+await createScratchOrg({ scratchDefinitionFile: 'config/project-scratch-def.json' }, ['my-dev-hub']);
 try {
-  await installPackageDependencies({ alias: 'my-org' });
-} catch (error) {
-  const notice = describeErrorSource(error); // undefined when the source isn't known
-  if (notice) console.error(notice);
-  throw error;
+  await installDependencies({ retryAttempts: 2 });
+  await pushToScratch({});
+  await runScratchApexTests({});
+} finally {
+  await deleteScratchOrg({}, 'my-dev-hub');
 }
 ```
 
-Wrap your own calls to other tools in `withErrorSource('Salesforce', () => …)` to have them named the
-same way. See
-[design doc 0083](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0083-external-error-attribution.md).
+If the Dev Hub was logged in with JWT, pass `jwtKeyFile` to the stages between create and delete.
 
-## Talking to a VCS platform
+### Creating a package version
 
-The VCS clients are defined in `@simplysf/simply-core` and re-exported here unchanged, with one
-shared registry, so either import works.
+Builds a version of the default package directory, checks its code coverage, and pushes a git tag for it. It
+does nothing in a merge request pipeline, or outside a release branch unless `alwaysCreatePackage` is set.
 
 ```ts
-import { createVcsProvider } from '@simplysf/simply-cicd-core';
+import { createPackageVersion } from '@simplysf/simply-cicd-core';
 
-const gitlab = createVcsProvider('gitlab', { token: process.env.GITLAB_TOKEN });
-const mr = await gitlab.findMergeRequest({ sourceBranch: 'feature/x' });
+await createPackageVersion({
+  packagingDevhub: 'my-dev-hub',
+  vcsProvider: 'gitlab',
+  projectAccessToken: process.env.PROJECT_ACCESS_TOKEN!,
+  ciCommitRefName: process.env.CI_COMMIT_REF_NAME!,
+  ciCommitSha: process.env.CI_COMMIT_SHA!,
+  ciPipelineId: process.env.CI_PIPELINE_ID!,
+  ciPipelineSource: process.env.CI_PIPELINE_SOURCE,
+  ciPipelineUrl: process.env.CI_PIPELINE_URL!,
+  ciProjectPath: process.env.CI_PROJECT_PATH!,
+});
 ```
 
-## Picking the VCS and ALM provider from `.sfdevrc.json`
+### Deploying
 
-`loadCicdSfDevRc` reads the shared base fields plus the sections this package owns
-(`deploymentPlugins`, `packageOriginOverrides`). The resolvers from `@simplysf/simply-core` apply
-the precedence flag > `SIMPLY_*` environment variable > file > default. The old `SIMPLY_CICD_VCS_*` /
-`SIMPLY_CICD_ALM_*` names are not read; see the `simply-core` guide for the variable list.
+`deployProject` deploys a repository that holds one package. `deployHappySoup` deploys an org built from many
+packages. `stage` picks the step to run:
 
 ```ts
-import { createAlmProvider, createVcsProvider, loadCicdSfDevRc } from '@simplysf/simply-cicd-core';
-import { resolveAlmProjectKeys, resolveAlmProviderKind, resolveVcsSettings } from '@simplysf/simply-core';
+import { deployHappySoup, deployProject } from '@simplysf/simply-cicd-core';
 
-const { config } = loadCicdSfDevRc();
-const { kind, host } = resolveVcsSettings(config, { provider: flags['vcs-provider'] });
-const vcs = createVcsProvider(kind, { host, token: process.env.VCS_TOKEN! });
-const alm = createAlmProvider(resolveAlmProviderKind(config, flags['alm-provider']));
-const projectKeys = resolveAlmProjectKeys(config, flags['alm-project-key']);
+await deployProject({
+  stage: 'install-packaged',
+  alias: 'uat',
+  ciJobToken: process.env.CI_JOB_TOKEN!,
+  vcsProvider: 'gitlab',
+  deployConfigFile: 'config/deploy.json',
+});
+
+await deployHappySoup({ stage: 'install-packaged', alias: 'uat', vcsProvider: 'gitlab' });
+```
+
+### Sending a build notification
+
+Posts a card to Microsoft Teams for a failed or canceled job, or for a job that created a package version. Any
+other result sends nothing.
+
+```ts
+import { sendBuildNotification } from '@simplysf/simply-cicd-core';
+
+await sendBuildNotification({
+  debug: false,
+  teamsWebhookUrl: [process.env.TEAMS_WEBHOOK_URL!],
+  ciJobStatus: process.env.CI_JOB_STATUS,
+  ciJobName: process.env.CI_JOB_NAME,
+  ciPipelineUrl: process.env.CI_PIPELINE_URL,
+  ciProjectTitle: process.env.CI_PROJECT_TITLE,
+  almProvider: 'jira',
+  almProjectKey: 'PROJ',
+});
 ```
 
 ## Opening a happy-soup release
@@ -185,19 +209,88 @@ keeps its merge request open and reads `Blocked`, with what to do in `detail`. T
 run, and the next run picks the open merge request up again. Sync merges are never squashed, so the
 next sync doesn't offer the same changes again.
 
-## Running a pipeline stage without the CLI
-
-Every `sf simply cicd` stage is a function here that takes the camelCase equivalent of the command's
-flags. Stages shell out to `sf` and `git`, so both must be on `PATH`.
+## Linking commits to ALM issues
 
 ```ts
-import { deployProject } from '@simplysf/simply-cicd-core';
+import { createAlmProvider } from '@simplysf/simply-cicd-core';
 
-await deployProject({
-  stage: 'install-packaged',
-  alias: 'uat',
-  ciJobToken: process.env.CI_JOB_TOKEN!,
-  vcsProvider: 'gitlab',
-  deployConfigFile: 'config/deploy.json',
-});
+const jira = createAlmProvider('jira');
+const issues = jira.extractIssues(commitLog, ['PROJ']);
+const baseUrl = jira.issueBaseUrl({ host: 'example.atlassian.net' }); // https://example.atlassian.net/browse
+const { html } = jira.render(issues, baseUrl);
+```
+
+Each provider builds its own link URL from the tracker's host: Jira links to
+`https://<host>/browse/<KEY>`, GitLab Issues to `https://<host>/<projectPath>/-/issues/<n>` (host
+defaulting to the commits' repository host, then `gitlab.com`). The notify functions take `almHost`
+and `almProjectPath` and resolve the URL with `resolveAlmIssueBaseUrl`: `almBaseUrl` (deprecated) >
+`almHost` > `.sfdevrc.json`'s `alm.baseUrl` (deprecated) > `alm.host` (`SIMPLY_ALM_HOST`) > the
+commits' repository (GitLab Issues only: `CI_SERVER_HOST`/`CI_PROJECT_PATH`, or each happy-soup
+package's origin project). See
+[design doc 0068](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0068-alm-host-issue-links.md).
+
+Each notify function picks its card from `ciJobStatus`, read through `normalizeCiJobStatus`
+(GitLab's `success`/`failed`/`canceled`, and GitHub Actions' `failure`/`cancelled`, in any case):
+a success card, a failure card, or a canceled card. A status that is set but not recognized sends
+nothing. `happySoupNotifyAfterScript` treats an unset status as success, because GitLab only sets
+`CI_JOB_STATUS` in `after_script`. See
+[design doc 0070](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0070-notify-canceled-cards.md).
+
+## Telling whose error it is
+
+Most pipeline failures come from what a stage runs, not from the stage: a package that won't install,
+a class that won't compile, a failing Apex test. The stage functions log a line before any error that
+another tool reported:
+
+```
+✖ [SIMPLY-CICD] This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.
+✖ [SIMPLY-CICD] Failed to install packaged dependencies.
+```
+
+The error they throw is unchanged. To print the same line where you report it:
+
+```ts
+import { describeErrorSource, installPackageDependencies } from '@simplysf/simply-cicd-core';
+
+try {
+  await installPackageDependencies({ alias: 'my-org' });
+} catch (error) {
+  const notice = describeErrorSource(error); // undefined when the source isn't known
+  if (notice) console.error(notice);
+  throw error;
+}
+```
+
+Wrap your own calls to other tools in `withErrorSource('Salesforce', () => …)` to have them named the
+same way. See
+[design doc 0083](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0083-external-error-attribution.md).
+
+## Talking to a VCS platform
+
+The VCS clients are defined in `@simplysf/simply-core` and re-exported here unchanged, with one
+shared registry, so either import works.
+
+```ts
+import { createVcsProvider } from '@simplysf/simply-cicd-core';
+
+const gitlab = createVcsProvider('gitlab', { token: process.env.GITLAB_TOKEN! });
+const mr = await gitlab.findOpenMergeRequest('12345', 'feature/x', 'main'); // project, source, target
+```
+
+## Picking the VCS and ALM provider from `.sfdevrc.json`
+
+`loadCicdSfDevRc` reads the shared base fields plus the sections this package owns
+(`deploymentPlugins`, `packageOriginOverrides`). The resolvers from `@simplysf/simply-core` apply
+the precedence flag > `SIMPLY_*` environment variable > file > default. The old `SIMPLY_CICD_VCS_*` /
+`SIMPLY_CICD_ALM_*` names are not read; see the `simply-core` guide for the variable list.
+
+```ts
+import { createAlmProvider, createVcsProvider, loadCicdSfDevRc } from '@simplysf/simply-cicd-core';
+import { resolveAlmProjectKeys, resolveAlmProviderKind, resolveVcsSettings } from '@simplysf/simply-core';
+
+const { config } = loadCicdSfDevRc();
+const { kind, host } = resolveVcsSettings(config, { provider: flags['vcs-provider'] });
+const vcs = createVcsProvider(kind, { host, token: process.env.VCS_TOKEN! });
+const alm = createAlmProvider(resolveAlmProviderKind(config, flags['alm-provider']));
+const projectKeys = resolveAlmProjectKeys(config, flags['alm-project-key']);
 ```

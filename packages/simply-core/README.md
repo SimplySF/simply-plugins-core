@@ -2,7 +2,7 @@
 
 [![NPM](https://img.shields.io/npm/v/@simplysf/simply-core?label=@simplysf/simply-core)](https://npmjs.com/@simplysf/simply-core) [![Downloads/week](https://img.shields.io/npm/dw/@simplysf/simply-core.svg)](https://npmjs.com/@simplysf/simply-core) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://raw.githubusercontent.com/SimplySF/simply-plugins-core/main/LICENSE.txt)
 
-Shared internal utilities for [`@simplysf`](https://github.com/SimplySF/simply-plugins-core) Salesforce CLI plugins. This is not a Salesforce CLI plugin itself — it's a plain library consumed by the other packages in this monorepo.
+Everyday helpers for Node.js code that talks to Salesforce: query and export records, write CSV, retry flaky calls, check API limits, and work with GitHub or GitLab. It's a plain library, not a Salesforce CLI plugin, and the other `@simplysf` packages are built on it.
 
 It deliberately does **not** depend on `@salesforce/sf-plugins-core`. Anything needing the oclif flag or command layer belongs in [`@simplysf/simply-plugin-kit`](https://github.com/SimplySF/simply-plugins/tree/main/packages/simply-plugin-kit) instead.
 
@@ -12,7 +12,46 @@ It deliberately does **not** depend on `@salesforce/sf-plugins-core`. Anything n
 npm install @simplysf/simply-core
 ```
 
-## API
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
+
+| You want to…                                                         | Use                                                                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loop over any SOQL query, small or huge, as JavaScript values        | [`queryTyped`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#querying-records)                                          |
+| Loop over any SOQL query as CSV text                                 | [`queryRecords`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#querying-records-as-csv-text)                            |
+| Write records to a CSV file                                          | [`writeRecordsToCsvFile`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#exporting-to-csv)                               |
+| Filter a query on a long list of IDs or names                        | [`chunkedInQuery`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#filtering-on-a-long-list-of-values)                    |
+| Run async work over many items, a few at a time                      | [`mapConcurrent`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#running-work-in-batches)                                |
+| Retry a flaky call, waiting longer each time                         | [`retryWithBackoff`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#retrying-a-flaky-call)                               |
+| Check that a run fits in the org's remaining daily API requests      | [`checkApiBudget`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#checking-the-daily-api-budget)                         |
+| Work with branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#talking-to-github-or-gitlab)                        |
+| Log in to an org with a Connected App's client credentials           | [`authenticateClientCredentials`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#authenticating-with-client-credentials) |
+
+## Quick start
+
+```ts
+import { Org } from '@salesforce/core';
+import { queryRecords, queryTyped, writeRecordsToCsvFile } from '@simplysf/simply-core';
+
+// Any org you've logged in to with `sf`.
+const org = await Org.create({ aliasOrUsername: 'my-org' });
+const connection = org.getConnection();
+
+// Work with the records...
+type Account = { Id: string; Name: string; AnnualRevenue: number | null };
+for await (const account of queryTyped<Account>(connection, 'SELECT Id, Name, AnnualRevenue FROM Account')) {
+  console.log(account.Name, account.AnnualRevenue ?? 0);
+}
+
+// ...or save them to a file.
+const soql = 'SELECT Id, Name, AnnualRevenue FROM Account';
+await writeRecordsToCsvFile(queryRecords(connection, soql), './accounts.csv', ['Id', 'Name', 'AnnualRevenue']);
+```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 Everything below is exported from the package root. For worked examples, when to use each helper,
 and the gotchas, see the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).

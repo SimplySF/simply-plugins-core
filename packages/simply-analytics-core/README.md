@@ -21,21 +21,18 @@ npm install @simplysf/simply-analytics-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()`. This package ships ESM only.
 
-## API
+## Primary functions
 
-Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+Start here. Each link goes to a worked example in the [simply-analytics-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/).
 
-| Export                                                                                        | Description                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `parseReport(xml)`                                                                            | Reads `.report-meta.xml` text into a `ReportDefinition`. Throws `InvalidReportXml` for anything that isn't a `<Report>`.                                                                                                       |
-| `readOrgReport(connection, idOrFullName)`                                                     | Reads a report from an org through the Metadata API, by ID (`00O…`) or `<FolderDeveloperName>/<ReportDeveloperName>`. Throws `ReportNotFound`, including for a report in a personal folder, which the Metadata API can't read. |
-| `isReportId(value)`                                                                           | Whether a value looks like a report ID.                                                                                                                                                                                        |
-| `reportToSoql(report, options?)`                                                              | The conversion. Returns the `soql`, its FROM `object`, the `mode` (`detail`, `parent-child` or `aggregate`), `warnings` for each part left out, and `notices` for each value filled in, such as the running user's ID.         |
-| `projectSchemaResolver(projectDir)`                                                           | Reads custom report types and custom fields from an SFDX project's package directories.                                                                                                                                        |
-| `orgSchemaResolver(connection)`                                                               | Reads object describes and custom report types from an org, and knows the running user, which "My" scope needs.                                                                                                                |
-| `chainResolvers(...resolvers)`, `builtInSchemaResolver()`                                     | Combines resolvers, the first answer winning; the built-in one knows the standard relationships between the supported standard objects.                                                                                        |
-| `parseReportType(xml, name)`, `reportFromMetadata(raw)`, `reportTypeFromMetadata(raw, name?)` | Lower-level readers: a `.reportType-meta.xml` file, and `readMetadata`'s object form of either.                                                                                                                                |
-| `STANDARD_REPORT_TYPES`, `KNOWN_INTERVALS`                                                    | The standard report types with a column map (`Opportunity`, `AccountList`, `ContactList`, `LeadList`, `CaseList`), and the time frame intervals that convert to date literals.                                                 |
+| You want to…                                                    | Use                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn a report into the SOQL query for the same records          | [`reportToSoql`](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/#converting-a-report-from-an-org)                                                                                                                                               |
+| Read a report from an org                                       | [`readOrgReport`](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/#converting-a-report-from-an-org)                                                                                                                                              |
+| Read a report from a `.report-meta.xml` file                    | [`parseReport`](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/#converting-a-report-from-source)                                                                                                                                                |
+| Tell the conversion about your fields, from an org or a project | [`orgSchemaResolver`](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/#converting-a-report-from-source), [`projectSchemaResolver`](https://simplysf.github.io/simply-plugins-core/guides/simply-analytics-core/#converting-a-report-from-source) |
+
+## Examples
 
 ```ts
 import {
@@ -69,7 +66,7 @@ Without an org, field types come only from the project's field metadata. A value
 isn't known is written as text, with a `field-type` warning, and "My" scope is left out with a
 `scope` warning because there's no running user. Pass an org resolver for an exact conversion.
 
-### What converts
+## What converts
 
 - **Report types:** any custom report type, and the standard types listed in `STANDARD_REPORT_TYPES`.
   An inner-joined custom report type is queried from its deepest inner-joined object; each
@@ -83,6 +80,24 @@ isn't known is written as text, with a `field-type` warning, and "My" scope is l
 - **Groupings and summaries:** with `aggregate`, groupings become `GROUP BY` (date groupings with
   `CALENDAR_*`/`FISCAL_*` functions), with `COUNT(Id)` and each column's summaries. Without it,
   groupings become the sort order.
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
+
+Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+
+| Export                                                                                        | Description                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `parseReport(xml)`                                                                            | Reads `.report-meta.xml` text into a `ReportDefinition`. Throws `InvalidReportXml` for anything that isn't a `<Report>`.                                                                                                       |
+| `readOrgReport(connection, idOrFullName)`                                                     | Reads a report from an org through the Metadata API, by ID (`00O…`) or `<FolderDeveloperName>/<ReportDeveloperName>`. Throws `ReportNotFound`, including for a report in a personal folder, which the Metadata API can't read. |
+| `isReportId(value)`                                                                           | Whether a value looks like a report ID.                                                                                                                                                                                        |
+| `reportToSoql(report, options?)`                                                              | The conversion. Returns the `soql`, its FROM `object`, the `mode` (`detail`, `parent-child` or `aggregate`), `warnings` for each part left out, and `notices` for each value filled in, such as the running user's ID.         |
+| `projectSchemaResolver(projectDir)`                                                           | Reads custom report types and custom fields from an SFDX project's package directories.                                                                                                                                        |
+| `orgSchemaResolver(connection)`                                                               | Reads object describes and custom report types from an org, and knows the running user, which "My" scope needs.                                                                                                                |
+| `chainResolvers(...resolvers)`, `builtInSchemaResolver()`                                     | Combines resolvers, the first answer winning; the built-in one knows the standard relationships between the supported standard objects.                                                                                        |
+| `parseReportType(xml, name)`, `reportFromMetadata(raw)`, `reportTypeFromMetadata(raw, name?)` | Lower-level readers: a `.reportType-meta.xml` file, and `readMetadata`'s object form of either.                                                                                                                                |
+| `STANDARD_REPORT_TYPES`, `KNOWN_INTERVALS`                                                    | The standard report types with a column map (`Opportunity`, `AccountList`, `ContactList`, `LeadList`, `CaseList`), and the time frame intervals that convert to date literals.                                                 |
 
 ## Issues
 

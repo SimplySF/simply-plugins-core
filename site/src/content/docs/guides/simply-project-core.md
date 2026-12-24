@@ -1,6 +1,6 @@
 ---
 title: simply-project-core
-description: Usage examples for @simplysf/simply-project-core.
+description: The primary functions of @simplysf/simply-project-core, with worked examples.
 ---
 
 Logic for maintaining a Salesforce DX project's repository, run by a person from a local clone
@@ -12,6 +12,16 @@ npm install @simplysf/simply-project-core
 ```
 
 It runs `git`, so `git` must be on the `PATH`.
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                         | Use                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Cut the next release branch, with its version bumped | [`createRelease`](#cutting-a-release-branch)                                  |
+| Merge each release branch into the next one          | [`rollForward`](#rolling-release-branches-forward)                            |
+| Connect `createRelease` to GitHub or GitLab          | [`resolveReleaseVcs`](#publishing-the-release-and-setting-the-default-branch) |
 
 ## Rolling release branches forward
 

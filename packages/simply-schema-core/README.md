@@ -12,7 +12,44 @@ npm install @simplysf/simply-schema-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` — this package ships ESM only.
 
-## API
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-schema-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-schema-core/).
+
+| You want to…                                                                    | Use                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Render an interactive report of objects and their relationships                 | [`buildSchemaReportHtml`](https://simplysf.github.io/simply-plugins-core/guides/simply-schema-core/#rendering-an-interactive-schema-report)                                                                                                                                                                                                                                                |
+| Read an object's definition, fields, and picklist values from an Excel workbook | [`getObjectInfo`](https://simplysf.github.io/simply-plugins-core/guides/simply-schema-core/#parsing-an-excel-schema-workbook), [`getFieldInfo`](https://simplysf.github.io/simply-plugins-core/guides/simply-schema-core/#parsing-an-excel-schema-workbook), [`getValuesInfo`](https://simplysf.github.io/simply-plugins-core/guides/simply-schema-core/#parsing-an-excel-schema-workbook) |
+
+## Examples
+
+```ts
+import { getObjectInfo, getFieldInfo, getValuesInfo } from '@simplysf/simply-schema-core';
+import ExcelJS from 'exceljs';
+
+const workbook = new ExcelJS.Workbook();
+await workbook.xlsx.readFile('./schema.xlsx');
+const objectInfo = getObjectInfo(workbook);
+const fieldRows = getFieldInfo(workbook);
+const values = getValuesInfo(workbook.getWorksheet('Status__c')); // a worksheet of picklist values
+```
+
+```ts
+import { toBoolean, blankToUndefined } from '@simplysf/simply-schema-core';
+
+const required = toBoolean(csvRow.Required);
+const description = blankToUndefined(csvRow.Description);
+```
+
+```ts
+import { buildSchemaReportHtml } from '@simplysf/simply-schema-core';
+
+const html = buildSchemaReportHtml({ username: org.username, nodes, edges, relationships });
+```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
 
@@ -31,29 +68,6 @@ Everything below is exported from the package root. Removing or renaming an expo
 | `PicklistValueSet`, `PicklistValueSetDefinition`, `PicklistValueSetValue`, `PicklistValueSettingEntry` | The `valueSet` node structure of a `Picklist`/`MultiselectPicklist` `CustomField`.                                                      |
 | `ExcelObjectInfo`, `ExcelFieldRow`, `ExcelValueRow`                                                    | Row shapes returned by `getObjectInfo`/`getFieldInfo`/`getValuesInfo`.                                                                  |
 | `SchemaRelationship`, `SchemaDiagramNode`, `SchemaDiagramEdge`                                         | `buildSchemaReportHtml`'s relationship rows and `vis-network` node/edge inputs.                                                         |
-
-```ts
-import { getObjectInfo, getFieldInfo, getValuesInfo } from '@simplysf/simply-schema-core';
-import ExcelJS from 'exceljs';
-
-const workbook = new ExcelJS.Workbook();
-await workbook.xlsx.readFile('./schema.xlsx');
-const objectInfo = getObjectInfo(workbook);
-const fieldRows = getFieldInfo(workbook);
-```
-
-```ts
-import { toBoolean, blankToUndefined } from '@simplysf/simply-schema-core';
-
-const required = toBoolean(csvRow.Required);
-const description = blankToUndefined(csvRow.Description);
-```
-
-```ts
-import { buildSchemaReportHtml } from '@simplysf/simply-schema-core';
-
-const html = buildSchemaReportHtml({ username: org.username, nodes, edges, relationships });
-```
 
 ## Issues
 
