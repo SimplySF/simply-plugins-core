@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { CsvRecord } from './csvFormat.js';
+import type { ColumnDelimiter, CsvRecord } from './csvFormat.js';
 
 /**
  * The APIs `importRecords` can load through: `rest` (sObject Collections), `bulk` (Bulk API v1), and
@@ -57,6 +57,8 @@ export type ImportRecordsOptions = {
   batchSize?: number;
   /** Run a Bulk API v1 job's batches one at a time. `bulk` only. */
   serial?: boolean;
+  /** The delimiter of the CSV file, when importing from a file path. Defaults to `COMMA`. */
+  columnDelimiter?: ColumnDelimiter;
   /** The external ID field to match on. Required for `upsert`, rejected otherwise. */
   externalIdField?: string;
   /** How long to wait for a Bulk job, in milliseconds. Defaults to 30 minutes. */

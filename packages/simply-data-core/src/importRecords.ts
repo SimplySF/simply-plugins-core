@@ -15,6 +15,7 @@
  */
 
 import { SfError, type Connection } from '@salesforce/core';
+import { readCsvRecords } from './csvFormat.js';
 import { MAX_BATCH_SIZE, type ImportApi, type ImportRecordResult, type ImportRecordsOptions } from './importTypes.js';
 import { isDelete } from './importRecordUtils.js';
 import { restImport } from './restImport.js';
@@ -150,38 +151,63 @@ async function* prepend<R>(first: R, iterator: AsyncIterator<R> | Iterator<R>): 
  * on the API: see each one's notes in docs/design/0074-data-export-import.md.
  *
  * @param connection - The org connection.
- * @param records - The records to write, keyed by field API name: an array, a generator, or any other
- * iterable. Relationship columns like `Account.External__c` work on every API.
+ * @param source - The path of a CSV file whose header names the fields, or the records themselves, keyed
+ * by field API name: an array, a generator, or any other iterable. Relationship columns like
+ * `Account.External__c` work on every API.
  * @param options - The object, operation, API, and API settings.
  * @yields One result per record. REST and Bulk API v1 yield in input order; Bulk API 2.0 yields
  * successes, then failures, then unprocessed records, then records that weren't sent.
- * @throws {SfError} From the validators, before any request; and `BulkJobIncompleteError` when a Bulk
+ * @throws {SfError} From the validators, before any request; `ColumnDelimiterNotSupportedError` when
+ * `columnDelimiter` is given without a file path; and `BulkJobIncompleteError` when a Bulk
  * API 2.0 job doesn't finish.
  */
-export async function* importRecords<R extends object>(
+export function importRecords(
+  connection: Connection,
+  filePath: string,
+  options: ImportRecordsOptions,
+): AsyncGenerator<ImportRecordResult>;
+export function importRecords<R extends object>(
   connection: Connection,
   records: AsyncIterable<R> | Iterable<R>,
   options: ImportRecordsOptions,
-): AsyncGenerator<ImportRecordResult<R>> {
+): AsyncGenerator<ImportRecordResult<R>>;
+export async function* importRecords(
+  connection: Connection,
+  source: string | AsyncIterable<object> | Iterable<object>,
+  options: ImportRecordsOptions,
+): AsyncGenerator<ImportRecordResult<object>> {
   validateImportOptions(options);
 
-  const iterator = Symbol.asyncIterator in records ? records[Symbol.asyncIterator]() : records[Symbol.iterator]();
-  const first = await iterator.next();
-  if (first.done) {
-    return;
+  const isFile = typeof source === 'string';
+  if (!isFile && options.columnDelimiter) {
+    throw new SfError('A column delimiter applies only to a CSV file path.', 'ColumnDelimiterNotSupportedError', [
+      'Pass the delimiter to readCsvRecords instead, if that is where the records come from.',
+    ]);
   }
-  validateImportColumns(options, Object.keys(first.value));
+  const records = isFile ? readCsvRecords(source, { columnDelimiter: options.columnDelimiter }) : source;
+  const iterator = Symbol.asyncIterator in records ? records[Symbol.asyncIterator]() : records[Symbol.iterator]();
 
-  const all = prepend(first.value, iterator);
-  switch (options.api) {
-    case 'rest':
-      yield* restImport(connection, all, options);
+  try {
+    const first = await iterator.next();
+    if (first.done) {
       return;
-    case 'bulk':
-      yield* bulkV1Import(connection, all, options);
-      return;
-    case 'bulk2':
-      yield* bulkV2Import(connection, all, options);
-      return;
+    }
+    validateImportColumns(options, Object.keys(first.value));
+
+    const all = prepend(first.value, iterator);
+    switch (options.api) {
+      case 'rest':
+        yield* restImport(connection, all, options);
+        return;
+      case 'bulk':
+        yield* bulkV1Import(connection, all, options);
+        return;
+      case 'bulk2':
+        yield* bulkV2Import(connection, all, options);
+        return;
+    }
+  } finally {
+    // Close a file this function opened, when the import stops before the end of it.
+    if (isFile) await iterator.return?.();
   }
 }

@@ -16,9 +16,12 @@
 
 /* eslint-disable camelcase -- Salesforce field names and Bulk API result columns */
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { Readable } from 'node:stream';
 import type { Connection } from '@salesforce/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   estimateImportRequests,
   importRecords,
@@ -757,5 +760,75 @@ describe('importRecords with JavaScript values', () => {
     await collect(importRecords(connection, accounts, base));
 
     expect(calls[0].records).toStrictEqual([{ Name: 'A', Parent: null }]);
+  });
+});
+
+describe('importRecords from a CSV file', () => {
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-records-'));
+    file = path.join(dir, 'in.csv');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each(['rest', 'bulk', 'bulk2'] as const)('reads the file and its delimiter over %s', async (api) => {
+    fs.writeFileSync(file, 'Name\tParent.Ext__c\nAcme, Inc\tP-1\n');
+    const rest = restConnection();
+    const v1 = bulkV1Connection();
+    const v2 = bulkV2Connection({ successfulResults: [], failedResults: [], unprocessedRecords: [] });
+    const connection = { ...rest.connection, ...v1.connection, ...v2.connection } as unknown as Connection;
+
+    await collect(importRecords(connection, file, { ...base, api, columnDelimiter: 'TAB' }));
+
+    if (api === 'rest') {
+      expect(rest.calls[0].records).toStrictEqual([{ Name: 'Acme, Inc', Parent: { Ext__c: 'P-1' } }]);
+    } else if (api === 'bulk') {
+      expect(v1.state.batches[0]).toStrictEqual([{ Name: 'Acme, Inc', 'Parent.Ext__c': 'P-1' }]);
+    } else {
+      expect(v2.state.uploaded).toBe('Name,Parent.Ext__c\n"Acme, Inc",P-1\n');
+    }
+  });
+
+  it('rejects a missing file before any request', async () => {
+    const { connection, calls } = restConnection();
+
+    await expect(collect(importRecords(connection, path.join(dir, 'none.csv'), base))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('closes the file when the caller stops early or a column is missing', async () => {
+    fs.writeFileSync(file, `Name\n${'x'.repeat(100)}\n`.padEnd(5_000_000, 'Acme\n'));
+    const { connection } = restConnection();
+    const open = vi.spyOn(fs, 'createReadStream');
+
+    for await (const result of importRecords(connection, file, base)) {
+      expect(result.record.Name).toHaveLength(100);
+      break;
+    }
+    await expect(collect(importRecords(connection, file, { ...base, operation: 'update' }))).rejects.toMatchObject({
+      name: 'MissingIdColumnError',
+    });
+
+    // Streams close shortly after they're told to.
+    await vi.waitFor(() =>
+      expect(open.mock.results.map(({ value }) => (value as fs.ReadStream).destroyed)).toStrictEqual([true, true]),
+    );
+  });
+
+  it('rejects a column delimiter without a file', async () => {
+    const { connection, calls } = restConnection();
+
+    await expect(
+      collect(importRecords(connection, rows(1), { ...base, columnDelimiter: 'TAB' })),
+    ).rejects.toMatchObject({ name: 'ColumnDelimiterNotSupportedError' });
+    expect(calls).toHaveLength(0);
   });
 });

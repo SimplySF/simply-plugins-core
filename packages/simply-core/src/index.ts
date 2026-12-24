@@ -40,6 +40,13 @@ export {
 export { queryRecords, type QueryRecordsOptions } from './query/queryRecords.js';
 export { queryTyped, type QueryTypedOptions } from './query/queryTyped.js';
 export { createCsvFileWriter, writeRecordsToCsvFile, type CsvFileWriter } from './csv/createCsvFileWriter.js';
+export {
+  COLUMN_DELIMITERS,
+  readCsvRecords,
+  type ColumnDelimiter,
+  type CsvReadOptions,
+  type CsvRecord,
+} from './csv/readCsvRecords.js';
 export { chunk, mapChunked } from './collection/chunk.js';
 export {
   loadJsonConfig,

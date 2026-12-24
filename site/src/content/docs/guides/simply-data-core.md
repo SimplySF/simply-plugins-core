@@ -28,7 +28,7 @@ Start with these. Each one links to a worked example below.
 
 ## Importing records with a choice of API
 
-`importRecords` writes CSV rows to an object through the REST API (sObject Collections), Bulk API
+`importRecords` writes a CSV file, or records from your code, to an object through the REST API (sObject Collections), Bulk API
 v1, or Bulk API 2.0. It exists for the loads Bulk API 2.0 can't tune, since Bulk API 2.0 takes no
 batch size and always runs in parallel. Pick the API from the failure you're seeing:
 
@@ -46,10 +46,10 @@ automation fewer records per transaction, use `api: 'rest'`.
 :::
 
 ```ts
-import { importRecords, readCsvRecords } from '@simplysf/simply-data-core';
+import { importRecords } from '@simplysf/simply-data-core';
 
 let failures = 0;
-for await (const result of importRecords(connection, readCsvRecords('./contacts.csv'), {
+for await (const result of importRecords(connection, './contacts.csv', {
   sobject: 'Contact',
   operation: 'insert', // or 'update', 'upsert', 'delete', 'hard-delete'
   api: 'rest',
@@ -59,6 +59,27 @@ for await (const result of importRecords(connection, readCsvRecords('./contacts.
     failures++;
     console.error(result.record, result.error);
   }
+}
+```
+
+The header row names the fields by API name. If the file isn't comma-separated, add `columnDelimiter`, such as
+`'TAB'` or `'SEMICOLON'`. Line endings are detected.
+
+To filter or change rows on the way, read them with `readCsvRecords` and pass the result instead of the path:
+
+```ts
+import { readCsvRecords } from '@simplysf/simply-core';
+import { importRecords } from '@simplysf/simply-data-core';
+
+async function* withEmail(filePath: string) {
+  for await (const row of readCsvRecords(filePath)) {
+    if (row.Email) yield { ...row, Email: row.Email.toLowerCase() };
+  }
+}
+
+const options = { sobject: 'Contact', operation: 'insert', api: 'bulk2' } as const;
+for await (const result of importRecords(connection, withEmail('./contacts.csv'), options)) {
+  if (!result.success) console.error(result.error);
 }
 ```
 
@@ -87,7 +108,7 @@ What to know:
 
 ### Values, and clearing a field
 
-Records can come from any iterable, such as an array, a generator, or `queryTyped`, and can hold JavaScript values as well as
+Records can come from a CSV file or any iterable, such as an array, a generator, or `queryTyped`, and can hold JavaScript values as well as
 CSV text. How a field is cleared follows the API you chose:
 
 | Value                       | `rest`                            | `bulk` and `bulk2`                |

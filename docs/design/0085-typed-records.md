@@ -65,10 +65,17 @@ An async generator of `T`.
   under `auto`. Under `bulk2` they fail before a job is created. `toLabel()` and `FORMAT()` give text, and
   `convertCurrency()` a number.
 
-### `importRecords(connection, records, options)`
+### `importRecords(connection, source, options)`
 
-`records` is any iterable or async iterable of records, so an array, a generator, `queryTyped`, and
-`readCsvRecords` all work. Today it must be async, and its values must be text.
+**Added in 2.1.0:** `source` can be the path of a CSV file, read as `readCsvRecords` reads it, with a
+`columnDelimiter` option. It pairs with `exportRecords`, which writes a file. `readCsvRecords` stays
+exported for filtering or changing rows first. `columnDelimiter` without a path is rejected, since it
+would do nothing. `readCsvRecords` moved to `simply-core`, next to the CSV writers, since it reads any
+CSV. `simply-data-core` still exports it.
+
+Otherwise `source` is the records: any iterable or async iterable of records, so an array, a generator,
+`queryTyped`, and `readCsvRecords` all work. Before 2.0.0 it had to be async, and its values had to be
+text.
 
 ```ts
 importRecords(connection, records, {

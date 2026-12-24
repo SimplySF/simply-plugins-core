@@ -180,13 +180,16 @@ const result = await streamBulkQueryToFile(connection, 'SELECT Id, Name FROM Acc
 // { jobId: '750...', numberRecordsProcessed: 42 }
 ```
 
-### CSV output
+### CSV files
 
-| Export                                                | Description                                                                                                          |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `createCsvFileWriter(outputPath, columns)`            | Opens a streaming CSV writer, for writing rows incrementally without holding them all in memory.                     |
-| `writeRecordsToCsvFile(records, outputPath, columns)` | Pipes an `AsyncIterable` of records — e.g. `queryRecords()` — straight to a CSV file. Resolves to `{ recordCount }`. |
-| `CsvFileWriter`                                       | The writer handle returned by `createCsvFileWriter`.                                                                 |
+| Export                                                | Description                                                                                                                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCsvFileWriter(outputPath, columns)`            | Opens a streaming CSV writer, for writing rows incrementally without holding them all in memory.                                                                                  |
+| `writeRecordsToCsvFile(records, outputPath, columns)` | Pipes an `AsyncIterable` of records — e.g. `queryRecords()` — straight to a CSV file. Resolves to `{ recordCount }`.                                                              |
+| `readCsvRecords(filePath, options?)`                  | Streams a CSV file's rows as string-valued records keyed by the header. Strips a BOM and detects line endings. `options.columnDelimiter` names the delimiter, `COMMA` by default. |
+| `COLUMN_DELIMITERS`                                   | The delimiters `columnDelimiter` accepts, by the names the Bulk APIs use, and their characters.                                                                                   |
+| `ColumnDelimiter`, `CsvReadOptions`, `CsvRecord`      | Types for `readCsvRecords`.                                                                                                                                                       |
+| `CsvFileWriter`                                       | The writer handle returned by `createCsvFileWriter`.                                                                                                                              |
 
 Use `writeRecordsToCsvFile` when every record goes to one file. Use `createCsvFileWriter` to route records
 between files or write from concurrent tasks: `await` each `write()` (it respects backpressure) and always

@@ -33,6 +33,7 @@ Start with these. Each one links to a worked example below.
 | You want to…                                                   | Use                                                               |
 | -------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Write CSV rows one at a time, or to several files              | [`createCsvFileWriter`](#exporting-to-csv)                        |
+| Read a CSV file's rows, one at a time                          | [`readCsvRecords`](#reading-a-csv-file)                           |
 | Get the raw Bulk API v2 CSV, or write it straight to disk      | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
 | Put user input inside a SOQL string literal                    | [`escapeSoqlLiteral`](#escaping-soql-string-literals)             |
 | Run async work over an array, N at a time, keeping input order | [`mapChunked`](#running-work-in-batches)                          |
@@ -188,6 +189,22 @@ try {
 ```
 
 Boolean values are written as `true`/`false`, not `1`/`''` as `csv-stringify` writes them by default.
+
+## Reading a CSV file
+
+`readCsvRecords` streams a CSV file's rows as records keyed by the header row, so a large file isn't loaded into
+memory. Every value is text. A byte-order mark is stripped, and line endings are detected:
+
+```ts
+import { readCsvRecords } from '@simplysf/simply-core';
+
+for await (const row of readCsvRecords('./contacts.tsv', { columnDelimiter: 'TAB' })) {
+  console.log(row.Email);
+}
+```
+
+To load a CSV into an org, you don't need this: pass the file's path to
+[`importRecords`](/guides/simply-data-core/#importing-records-with-a-choice-of-api).
 
 ## Raw Bulk API v2 export
 
