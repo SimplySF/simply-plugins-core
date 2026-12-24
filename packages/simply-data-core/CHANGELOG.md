@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.2...@simplysf/simply-data-core@1.0.3) (2026-12-24)
+
+### Bug Fixes
+
+- **simply-data-core:** clear the field for a null over Bulk API v1 ([#371](https://github.com/SimplySF/simply-plugins-core/issues/371)) ([238089f](https://github.com/SimplySF/simply-plugins-core/commit/238089f7f0b4694d236f0b3eba5280fe668c06d9))
+
 ## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.1...@simplysf/simply-data-core@1.0.2) (2026-12-24)
 
 ### Bug Fixes
