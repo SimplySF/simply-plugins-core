@@ -56,7 +56,8 @@ for (const page of pages) {
 
   for (const [tag] of html.matchAll(tagPattern)) {
     for (const [, double, single, bare] of tag.matchAll(urlPattern)) {
-      const link = (double ?? single ?? bare).replaceAll('&amp;', '&').replaceAll('&#38;', '&');
+      // One pass, so the `&` from a decoded `&amp;` can't start a second entity.
+      const link = (double ?? single ?? bare).replace(/&(?:amp|#38|#x26);/gi, '&');
       const url = URL.parse(link, pageUrl);
       const target = url === null ? link : url.origin === origin ? url.pathname : undefined;
       if (target === undefined) continue;
