@@ -16,9 +16,10 @@
 
 import { pipeline } from 'node:stream';
 import { parse } from 'csv-parse';
-import { ConfigAggregator, Connection, Lifecycle, OrgConfigProperties, SfError } from '@salesforce/core';
+import { Connection, SfError } from '@salesforce/core';
 import { streamBulkQuery } from '../bulk/streamBulkQuery.js';
-import { readSoqlClauses } from './soqlClauses.js';
+import { iterateRestRecords } from './iterateRestRecords.js';
+import { fitsInRest, readSoqlClauses } from './soqlClauses.js';
 
 export type QueryRecordsOptions = {
   /** Query all records, including archived/deleted ones. Defaults to `false`. */
@@ -34,7 +35,7 @@ export type QueryRecordsOptions = {
   pollTimeout?: number;
 };
 
-const DEFAULT_BULK_THRESHOLD = 2000;
+export const DEFAULT_BULK_THRESHOLD = 2000;
 
 /**
  * Flatten a REST query result record into the same shape Bulk API v2's CSV results use: parent
@@ -93,52 +94,6 @@ function flattenRestRecord(
 }
 
 /**
- * Run a query over REST, fetching each page only once the records of the one before it have been read,
- * so at most one page is held in memory. `Connection#autoFetchQuery` collects every page first, and
- * stops at 10,000 records.
- *
- * Like `autoFetchQuery`, this stops at the user's `org-max-query-limit`, with a warning, if they set one.
- *
- * @param conn - The org connection to run the query on.
- * @param soql - The SOQL query to run.
- * @param scanAll - Include deleted and archived records.
- * @yields The records, in REST's own shape.
- */
-async function* iterateRestRecords(
-  conn: Connection,
-  soql: string,
-  scanAll: boolean | undefined,
-): AsyncGenerator<Record<string, unknown>> {
-  const config = await ConfigAggregator.create();
-  const configuredLimit = config.getInfo(OrgConfigProperties.ORG_MAX_QUERY_LIMIT).value;
-  const limit = configuredLimit ? Number(configuredLimit) : Infinity;
-
-  let page = await conn.query(soql, { scanAll });
-  const { totalSize } = page;
-  let count = 0;
-
-  for (;;) {
-    for (const record of page.records) {
-      if (count === limit) {
-        // eslint-disable-next-line no-await-in-loop -- the loop ends here
-        await Lifecycle.getInstance().emitWarning(
-          `The query result is missing ${totalSize - count} records due to the org-max-query-limit setting of ${limit}.`,
-        );
-        return;
-      }
-      count++;
-      yield record;
-    }
-
-    if (!page.nextRecordsUrl) {
-      return;
-    }
-    // eslint-disable-next-line no-await-in-loop -- each page names the next
-    page = await conn.queryMore(page.nextRecordsUrl);
-  }
-}
-
-/**
  * Run a SOQL query, automatically choosing the REST API or Bulk API v2 based on how many rows
  * it actually returns, and yield the results as a stream of flat, string-valued records
  * regardless of which one was used.
@@ -175,14 +130,7 @@ export async function* queryRecords(
     throw new SfError(`Unable to derive a COUNT() query from: ${soql}`, 'InvalidQueryError');
   }
 
-  let useRest = clauses.restOnly;
-  if (!useRest) {
-    // COUNT() doesn't accept a field list, ORDER BY, LIMIT, or OFFSET, so only the source is kept.
-    const { totalSize } = await conn.query(`SELECT COUNT() ${clauses.source}`, { scanAll: options.scanAll });
-    useRest = Math.min(totalSize, clauses.limit ?? Infinity) <= threshold;
-  }
-
-  if (useRest) {
+  if (clauses.restOnly || (await fitsInRest(conn, clauses, threshold, options.scanAll))) {
     for await (const record of iterateRestRecords(conn, soql, options.scanAll)) {
       yield flattenRestRecord(record, clauses.parentFields);
     }

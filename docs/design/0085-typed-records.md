@@ -1,6 +1,6 @@
 # 0085 — Typed records across REST and Bulk: `queryTyped` and `importRecords`
 
-**Status:** Draft
+**Status:** In progress
 **Package:** `packages/simply-core` (`queryTyped`), `packages/simply-data-core` (`importRecords`)
 **Date:** 2026-12-24
 
@@ -49,15 +49,21 @@ An async generator of `T`.
 | Null                                            | `null`, never `''`                                                                                   |
 | Parent field, `Owner.Name`                      | Nested, `Owner: { Name }`. `Owner` is `null` when every selected parent field is null, on every API. |
 
-- REST results already carry JSON types, so only datetimes and parents are normalized. Bulk results are
-  text, so each selected field's type comes from a describe call, cached per connection: one extra
-  request per object in the query.
+- REST results already carry JSON types, so only datetimes and parents are normalized, and `attributes` is
+  removed. A value that looks like a datetime is checked against the field's type, so a text field holding
+  the same characters is left alone.
+- Bulk results are text, so each selected field's type comes from a describe call, cached per connection: one
+  extra request per object in the query. A lookup to several objects, such as `Owner`, uses the `Name`
+  object's fields, as SOQL does.
 - Results are streamed on every API. REST pages are fetched one at a time, as the caller reaches them, and
   Bulk results are parsed as they download, so memory doesn't grow with the result. This shares the page
   iterator `queryRecords` uses.
 - `T` is a compile-time claim by the caller, not a run-time check.
 - `api` is `auto` (default), `rest`, or `bulk2`. Queries Bulk API 2.0 can't run (aggregates, `GROUP BY`,
   `OFFSET`, `TYPEOF`, child subqueries) use REST under `auto`, and fail before any request under `bulk2`.
+- Compound fields, `base64` fields, and items whose type can't be looked up, such as `DISTANCE()`, also use REST
+  under `auto`. Under `bulk2` they fail before a job is created. `toLabel()` and `FORMAT()` give text, and
+  `convertCurrency()` a number.
 
 ### `importRecords(connection, records, options)`
 
@@ -139,8 +145,8 @@ way: blank cells are sent, and can clear fields. The default, `--api bulk2`, and
    type; what REST does with the text `#N/A`, and with `''` for each field type, for a parent's external ID,
    and for `Id` on an insert; which text REST accepts for numbers and checkboxes, since CSV rows sent over
    REST are all text; and that Bulk results echo the input columns unchanged (`matchInput` depends on it).
-2. `simply-core`: move `selectColumns` here from `simply-data-core`, which keeps exporting it. Add the field
-   type lookup, the Bulk value decoder, and `queryTyped`.
+2. `simply-core`: add the field type lookup, the Bulk value decoder, and `queryTyped`. `selectColumns` stays in
+   `simply-data-core`: `queryTyped` needs each selected item's field and function, not only its column name.
 3. `simply-data-core` 2.0.0: add the REST and Bulk value encoders, structured errors, `matchInput`, and the
    wider input to `importRecords`.
 4. READMEs and docs-site guides: lead reading with `queryTyped`, give the write table above, and add a 2.0.0

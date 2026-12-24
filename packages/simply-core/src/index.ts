@@ -38,6 +38,7 @@ export {
   type StreamBulkQueryToFileResult,
 } from './bulk/streamBulkQuery.js';
 export { queryRecords, type QueryRecordsOptions } from './query/queryRecords.js';
+export { queryTyped, type QueryTypedOptions } from './query/queryTyped.js';
 export { createCsvFileWriter, writeRecordsToCsvFile, type CsvFileWriter } from './csv/createCsvFileWriter.js';
 export { chunk, mapChunked } from './collection/chunk.js';
 export {
