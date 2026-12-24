@@ -58,7 +58,9 @@ An async generator of `T`.
 
 **The input format sets the rules, not the API that ends up running.** CSV input follows the Bulk API's
 rules, and JSON input follows REST's, on every API. Under `auto` the caller doesn't choose the API, so
-the same records have to mean the same thing on either.
+the same records have to mean the same thing on either. It also matches how people already use
+Salesforce's own APIs: `#N/A` in a CSV, and `null` in JSON. Where a case below isn't covered, that is the
+tie-breaker.
 
 ```ts
 writeRecords(connection, records, { input: 'json', sobject: 'Account', operation: 'update' });
