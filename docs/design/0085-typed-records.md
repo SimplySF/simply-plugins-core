@@ -68,11 +68,14 @@ An async generator of `T`.
 ### `importRecords(connection, source, options)`
 
 **Added in 2.1.0:** `source` can be the path of a CSV file, read as `readCsvRecords` reads it, with a
-`columnDelimiter` option. It pairs with `exportRecords`, which writes a file. `readCsvRecords` stays exported for
-filtering or changing rows first. `columnDelimiter` without a path is rejected, since it would do nothing.
+`columnDelimiter` option. It pairs with `exportRecords`, which writes a file. `readCsvRecords` stays
+exported for filtering or changing rows first. `columnDelimiter` without a path is rejected, since it
+would do nothing. `readCsvRecords` moved to `simply-core`, next to the CSV writers, since it reads any
+CSV. `simply-data-core` still exports it.
 
-Otherwise `source` is the records: any iterable or async iterable of records, so an array, a generator, `queryTyped`, and
-`readCsvRecords` all work. Before 2.0.0 it had to be async, and its values had to be text.
+Otherwise `source` is the records: any iterable or async iterable of records, so an array, a generator,
+`queryTyped`, and `readCsvRecords` all work. Before 2.0.0 it had to be async, and its values had to be
+text.
 
 ```ts
 importRecords(connection, records, {

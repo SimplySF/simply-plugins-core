@@ -68,7 +68,8 @@ The header row names the fields by API name. If the file isn't comma-separated, 
 To filter or change rows on the way, read them with `readCsvRecords` and pass the result instead of the path:
 
 ```ts
-import { importRecords, readCsvRecords } from '@simplysf/simply-data-core';
+import { readCsvRecords } from '@simplysf/simply-core';
+import { importRecords } from '@simplysf/simply-data-core';
 
 async function* withEmail(filePath: string) {
   for await (const row of readCsvRecords(filePath)) {
