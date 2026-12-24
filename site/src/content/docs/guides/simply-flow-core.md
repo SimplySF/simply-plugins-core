@@ -1,6 +1,6 @@
 ---
 title: simply-flow-core
-description: Usage examples for @simplysf/simply-flow-core.
+description: The primary functions of @simplysf/simply-flow-core, with worked examples.
 ---
 
 Flow deactivation/deletion and obsolete Flow version pruning logic. Full signatures and types are in
@@ -15,6 +15,16 @@ Every example below assumes you already have an authenticated `@salesforce/core`
 
 Per-item failures (a Flow that won't deactivate, a version that won't delete, a name that matches no
 Flow in the org) are collected into the result's `failures` and never thrown, so one bad Flow doesn't stop the rest. A failed query rejects.
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                    | Use                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| Deactivate and delete Flows, with every version | [`deleteFlows`](#deleting-flows-before-a-destructive-deploy)   |
+| Delete the obsolete versions of your Flows      | [`pruneObsoleteFlowVersions`](#pruning-obsolete-flow-versions) |
+| List the Flows in your source                   | [`findFlowNamesInSource`](#pruning-obsolete-flow-versions)     |
 
 ## Deleting Flows before a destructive deploy
 

@@ -147,6 +147,16 @@ non-overlapping `output` path) in `astro.config.mjs`, plus a row in both its `si
 Everything under `site/src/content/docs/guides/` is hand-authored — one file per package, with
 realistic usage examples pulled from real call sites (in this repo's own tests, or in
 [`simply-plugins`](https://github.com/SimplySF/simply-plugins), which consumes every package here).
+Each package has a short list of **primary functions**: the few a consumer is most likely to call, as
+opposed to building blocks, types, and constants. When you add a function that belongs on it, or remove
+one, update all four places:
+
+- `site/primary-functions.mjs`, which puts them first in the API reference. The site build fails if a
+  name there isn't exported.
+- the "Primary functions" table at the top of the package's guide
+- the same table in the package's README
+- the package's table in `site/src/content/docs/functions.md`
+
 Keep a guide in sync with a package's public API when you change it: an example that no longer
 compiles is worse than no example.
 

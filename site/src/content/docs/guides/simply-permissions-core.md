@@ -1,6 +1,6 @@
 ---
 title: simply-permissions-core
-description: Usage examples for @simplysf/simply-permissions-core.
+description: The primary functions of @simplysf/simply-permissions-core, with worked examples.
 ---
 
 Permission set generation, permission set XML, and permissions report rendering. Full signatures
@@ -10,35 +10,17 @@ and types are in the [API reference](/api/simply-permissions-core/readme/).
 npm install @simplysf/simply-permissions-core
 ```
 
-## Rendering a PermissionSet metadata document
+## Primary functions
 
-```ts
-import { buildPermissionSetXml, type PermissionSetTemplateData } from '@simplysf/simply-permissions-core';
+Start with these. Each one links to a worked example below.
 
-const data: PermissionSetTemplateData = {
-  label: 'My Permission Set',
-  hasActivationRequired: false,
-  objectPermissions: [
-    {
-      object: 'Account',
-      allowCreate: true,
-      allowDelete: false,
-      allowEdit: true,
-      allowRead: true,
-      modifyAllRecords: false,
-      viewAllRecords: true,
-      viewAllFields: false,
-    },
-  ],
-  fieldPermissions: [],
-  tabSettings: [],
-  recordTypeVisibilities: [],
-  userPermissions: [],
-};
-
-const xml = buildPermissionSetXml(data);
-// write xml to a `.permissionset-meta.xml` file
-```
+| You want to…                                                         | Use                                                                                                                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generate permission sets from source metadata                        | [`generatePermissionSets`](#generating-permission-sets-from-source)                                                                               |
+| Check that committed permission sets still match their source        | [`checkPermissionSets`](#checking-permission-sets-in-ci)                                                                                          |
+| See why a generated permission set grants what it does               | [`explainPermissionSets`](#explaining-a-generated-permission-set)                                                                                 |
+| Find and load the `*.psbuild.json` files that define permission sets | [`findPermissionSetBuildFiles`](#generating-permission-sets-from-source), [`loadPermissionSetBuildFile`](#generating-permission-sets-from-source) |
+| Render an HTML report of permission sets and groups                  | [`buildPermissionsReportHtml`](#rendering-a-permissions-report)                                                                                   |
 
 ## Generating permission sets from source
 
@@ -93,6 +75,8 @@ assertUniquePermissionSetNames(entries);
 await generatePermissionSets(entries.map(({ spec }) => spec));
 ```
 
+### Checking permission sets in CI
+
 To check in CI that the committed permission sets still match their source metadata, check the
 same specs instead of generating them. Nothing is written, and formatting differences (indentation,
 line endings, comments) don't count as drift:
@@ -145,6 +129,11 @@ for (const { object, path, git } of findUntrackedSources(explanation)) {
 To get the same explanations while generating or checking, without scanning twice, pass an
 `onExplanation` callback as the third argument to `generatePermissionSets` or `checkPermissionSets`.
 
+### Building from your own scan
+
+`generatePermissionSets` is made of three steps you can also call yourself: scan the source, compile the
+permission set, and write it.
+
 ```ts
 import { compilePermissionSet, scanPermissionSetSource, writePermissionSet } from '@simplysf/simply-permissions-core';
 
@@ -164,4 +153,34 @@ const html = buildPermissionsReportHtml({
   groupedData: new Map([['', { permissionSets: [], permissionSetGroups: [] }]]),
 });
 // write html to a report file
+```
+
+## Rendering a PermissionSet metadata document
+
+```ts
+import { buildPermissionSetXml, type PermissionSetTemplateData } from '@simplysf/simply-permissions-core';
+
+const data: PermissionSetTemplateData = {
+  label: 'My Permission Set',
+  hasActivationRequired: false,
+  objectPermissions: [
+    {
+      object: 'Account',
+      allowCreate: true,
+      allowDelete: false,
+      allowEdit: true,
+      allowRead: true,
+      modifyAllRecords: false,
+      viewAllRecords: true,
+      viewAllFields: false,
+    },
+  ],
+  fieldPermissions: [],
+  tabSettings: [],
+  recordTypeVisibilities: [],
+  userPermissions: [],
+};
+
+const xml = buildPermissionSetXml(data);
+// write xml to a `.permissionset-meta.xml` file
 ```

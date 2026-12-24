@@ -12,20 +12,18 @@ npm install @simplysf/simply-sobject-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` — this package ships ESM only.
 
-## API
+## Primary functions
 
-Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+Start here. Each link goes to a worked example in the [simply-sobject-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/).
 
-| Export                                                                                                       | Description                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `getHistoryObjectName(sobject)`                                                                              | Derives a field history object's API name for a tracked sobject (e.g. `Account` → `AccountHistory`).                          |
-| `getParentIdField(sobject)`                                                                                  | Derives a field history object's lookup field back to its parent record.                                                      |
-| `buildWhereClause(filter, parentFieldName, soqlFilterableFields)`                                            | Builds a SOQL WHERE clause from the SOQL-filterable subset of a filter tree.                                                  |
-| `recordMatchesClientFilters(record, filter, parentFieldName, soqlFilterableFields)`                          | Evaluates the non-SOQL-filterable subset of a filter tree against a queried record.                                           |
-| `discoverRelationshipFields(connection, fields)`                                                             | Discovers identifying-field relationship paths (e.g. `RecordType.Name`) for an SObject's describe result.                     |
-| `buildFieldHistorySchemaReportHtml(options)`                                                                 | Pure function: renders a self-contained HTML report of field-history-tracked objects/fields.                                  |
-| `FilterConditionSchema`, `FilterGroupSchema`, `FilterConfigSchema`                                           | zod schemas for parsing/validating a filter tree (the JSON shape `simply sobject history` commands' `--filter` flag accepts). |
-| `FilterCondition`, `FilterGroup`, `FilterConfig`, `FieldHistorySchemaEntry`, `GroupedFieldHistorySchemaData` | Supporting types.                                                                                                             |
+| You want to…                                                                      | Use                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find an object's field history object and the field that points to its parent     | [`getHistoryObjectName`](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/#deriving-a-field-history-objects-name-and-parent-lookup), [`getParentIdField`](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/#deriving-a-field-history-objects-name-and-parent-lookup) |
+| Turn a saved filter into a SOQL `WHERE` clause                                    | [`buildWhereClause`](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/#filtering-field-history-records)                                                                                                                                                                                       |
+| Apply the parts of that filter SOQL can't                                         | [`recordMatchesClientFilters`](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/#filtering-field-history-records)                                                                                                                                                                             |
+| Find the readable parent fields of an object's lookups, such as `RecordType.Name` | [`discoverRelationshipFields`](https://simplysf.github.io/simply-plugins-core/guides/simply-sobject-core/#discovering-relationship-fields)                                                                                                                                                                             |
+
+## Examples
 
 ```ts
 import { getHistoryObjectName, getParentIdField } from '@simplysf/simply-sobject-core';
@@ -49,6 +47,23 @@ import { discoverRelationshipFields } from '@simplysf/simply-sobject-core';
 const describeResult = await connection.describe('Account');
 const relationshipPaths = await discoverRelationshipFields(connection, describeResult.fields);
 ```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
+
+Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+
+| Export                                                                                                       | Description                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `getHistoryObjectName(sobject)`                                                                              | Derives a field history object's API name for a tracked sobject (e.g. `Account` → `AccountHistory`).                          |
+| `getParentIdField(sobject)`                                                                                  | Derives a field history object's lookup field back to its parent record.                                                      |
+| `buildWhereClause(filter, parentFieldName, soqlFilterableFields)`                                            | Builds a SOQL WHERE clause from the SOQL-filterable subset of a filter tree.                                                  |
+| `recordMatchesClientFilters(record, filter, parentFieldName, soqlFilterableFields)`                          | Evaluates the non-SOQL-filterable subset of a filter tree against a queried record.                                           |
+| `discoverRelationshipFields(connection, fields)`                                                             | Discovers identifying-field relationship paths (e.g. `RecordType.Name`) for an SObject's describe result.                     |
+| `buildFieldHistorySchemaReportHtml(options)`                                                                 | Pure function: renders a self-contained HTML report of field-history-tracked objects/fields.                                  |
+| `FilterConditionSchema`, `FilterGroupSchema`, `FilterConfigSchema`                                           | zod schemas for parsing/validating a filter tree (the JSON shape `simply sobject history` commands' `--filter` flag accepts). |
+| `FilterCondition`, `FilterGroup`, `FilterConfig`, `FieldHistorySchemaEntry`, `GroupedFieldHistorySchemaData` | Supporting types.                                                                                                             |
 
 ## Issues
 

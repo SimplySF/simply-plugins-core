@@ -26,6 +26,16 @@ npm install @simplysf/simply-project-core
 Requires Node.js `>=22`, `git` on the `PATH`, and either `"type": "module"` or a dynamic `import()` —
 this package ships ESM only.
 
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-project-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-project-core/).
+
+| You want to…                                         | Use                                                                                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cut the next release branch, with its version bumped | [`createRelease`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-core/#cutting-a-release-branch)                                  |
+| Merge each release branch into the next one          | [`rollForward`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-core/#rolling-release-branches-forward)                            |
+| Connect `createRelease` to GitHub or GitLab          | [`resolveReleaseVcs`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-core/#publishing-the-release-and-setting-the-default-branch) |
+
 ## Rolling release branches forward
 
 ```ts

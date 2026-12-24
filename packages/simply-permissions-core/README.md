@@ -12,16 +12,43 @@ npm install @simplysf/simply-permissions-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` — this package ships ESM only.
 
-## API
+## Primary functions
 
-Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+Start here. Each link goes to a worked example in the [simply-permissions-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/).
 
-| Export                                                                                                                                 | Description                                                                                        |
-| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `buildPermissionSetXml(data)`                                                                                                          | Pure function: renders a complete `PermissionSet` metadata XML document from typed template data.  |
-| `buildPermissionsReportHtml(options)`                                                                                                  | Pure function: renders a self-contained HTML report of permission sets/groups, grouped by package. |
-| `ObjectPermission`, `FieldPermission`, `TabSetting`, `RecordTypeVisibility`, `UserPermission`, `PermissionSetTemplateData`             | Types for `buildPermissionSetXml`'s input.                                                         |
-| `ObjectPermissionEntry`, `FieldPermissionEntry`, `PermissionSetReportEntry`, `PermissionSetGroupReportEntry`, `GroupedPermissionsData` | Types for `buildPermissionsReportHtml`'s input.                                                    |
+| You want to…                                                         | Use                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generate permission sets from source metadata                        | [`generatePermissionSets`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#generating-permission-sets-from-source)                                                                                                                                                             |
+| Check that committed permission sets still match their source        | [`checkPermissionSets`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#checking-permission-sets-in-ci)                                                                                                                                                                        |
+| See why a generated permission set grants what it does               | [`explainPermissionSets`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#explaining-a-generated-permission-set)                                                                                                                                                               |
+| Find and load the `*.psbuild.json` files that define permission sets | [`findPermissionSetBuildFiles`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#generating-permission-sets-from-source), [`loadPermissionSetBuildFile`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#generating-permission-sets-from-source) |
+| Render an HTML report of permission sets and groups                  | [`buildPermissionsReportHtml`](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#rendering-a-permissions-report)                                                                                                                                                                 |
+
+## Examples
+
+Define each permission set in a `*.psbuild.json` file. The
+[guide](https://simplysf.github.io/simply-plugins-core/guides/simply-permissions-core/#generating-permission-sets-from-source)
+shows the format.
+
+```ts
+import {
+  assertUniquePermissionSetNames,
+  checkPermissionSets,
+  findPermissionSetBuildFiles,
+  generatePermissionSets,
+  loadPermissionSetBuildFile,
+} from '@simplysf/simply-permissions-core';
+
+const files = await findPermissionSetBuildFiles();
+const entries = await Promise.all(files.map(async (file) => ({ file, spec: await loadPermissionSetBuildFile(file) })));
+assertUniquePermissionSetNames(entries);
+const specs = entries.map(({ spec }) => spec);
+
+await generatePermissionSets(specs); // write them
+
+const results = await checkPermissionSets(specs); // or, in CI, check the committed files without writing
+if (results.some((result) => result.status !== 'up-to-date')) process.exitCode = 1;
+```
 
 ```ts
 import { buildPermissionSetXml, type PermissionSetTemplateData } from '@simplysf/simply-permissions-core';
@@ -61,6 +88,25 @@ const html = buildPermissionsReportHtml({
 });
 // write html to a report file
 ```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
+
+Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+
+| Export                                                                                                                                                             | Description                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `generatePermissionSets(specs, onPermissionSet?, onExplanation?)`                                                                                                  | Scans each spec's source directory and writes its permission set.                                                           |
+| `checkPermissionSets(specs, onPermissionSet?, onExplanation?)`                                                                                                     | Compares each committed permission set with what would be generated: `up-to-date`, `drifted`, or `missing`. Writes nothing. |
+| `explainPermissionSets(specs)`, `findUntrackedSources(explanation)`                                                                                                | Says what access each object got, why, and which files decided it, and picks out the deciding files git doesn't track.      |
+| `findPermissionSetBuildFiles()`, `loadPermissionSetBuildFile(filePath)`, `assertUniquePermissionSetNames(entries)`                                                 | Finds the `*.psbuild.json` files under the current directory, loads and validates one, and refuses two that share a name.   |
+| `scanPermissionSetSource(directory)`, `compilePermissionSet(scan, options)`, `writePermissionSet(data, name, directory)`, `loadPermissionSetBuildConfig(filePath)` | The steps `generatePermissionSets` is made of, and the overrides-file loader.                                               |
+| `PermissionSetBuildError`, `PERMISSION_SET_BUILD_FILE_SUFFIX`, `PermissionSetBuildFileSchema`, `PermissionSetBuildConfigSchema`                                    | The error these throw, with a `code`; the build-file suffix; and the zod schemas for a build file and an overrides file.    |
+| `buildPermissionSetXml(data)`                                                                                                                                      | Pure function: renders a complete `PermissionSet` metadata XML document from typed template data.                           |
+| `buildPermissionsReportHtml(options)`                                                                                                                              | Pure function: renders a self-contained HTML report of permission sets/groups, grouped by package.                          |
+| `ObjectPermission`, `FieldPermission`, `TabSetting`, `RecordTypeVisibility`, `UserPermission`, `PermissionSetTemplateData`                                         | Types for `buildPermissionSetXml`'s input.                                                                                  |
+| `ObjectPermissionEntry`, `FieldPermissionEntry`, `PermissionSetReportEntry`, `PermissionSetGroupReportEntry`, `GroupedPermissionsData`                             | Types for `buildPermissionsReportHtml`'s input.                                                                             |
 
 ## Issues
 
