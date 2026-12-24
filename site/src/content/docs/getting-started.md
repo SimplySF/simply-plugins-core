@@ -51,9 +51,9 @@ for await (const account of queryTyped<Account>(connection, 'SELECT Id, Name, An
 `importRecords` takes an array, a CSV file, or any other iterable, and yields a result for each record:
 
 ```ts
-import { importRecords, readCsvRecords } from '@simplysf/simply-data-core';
+import { importRecords } from '@simplysf/simply-data-core';
 
-for await (const result of importRecords(connection, readCsvRecords('./contacts.csv'), {
+for await (const result of importRecords(connection, './contacts.csv', {
   sobject: 'Contact',
   operation: 'insert',
   api: 'bulk2',
