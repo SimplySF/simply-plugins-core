@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@2.0.2...@simplysf/simply-data-core@2.1.0) (2026-12-24)
+
+### Features
+
+- import a CSV file by its path, and move readCsvRecords to simply-core ([#377](https://github.com/SimplySF/simply-plugins-core/issues/377)) ([84dc08b](https://github.com/SimplySF/simply-plugins-core/commit/84dc08bfac38ad6d570f086837051d29e563f8c4))
+
 ## [2.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@2.0.1...@simplysf/simply-data-core@2.0.2) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-data-core
