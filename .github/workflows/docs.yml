@@ -50,10 +50,7 @@ jobs:
       - run: pnpm --filter site run build
 
       - name: Check for broken internal links
-        run: |
-          pnpm --filter site run preview &
-          npx --yes wait-on http://localhost:4321/simply-plugins-core/
-          pnpm exec linkinator http://localhost:4321/simply-plugins-core/ --recurse --skip "^https?://(?!localhost)"
+        run: pnpm --filter site run check:links
 
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4

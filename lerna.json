@@ -4,6 +4,7 @@
   "packages": ["packages/*"],
   "command": {
     "version": {
+      "changelogPreset": "conventionalcommits",
       "message": "chore(release): publish [skip ci]",
       "granularPathspec": false
     }

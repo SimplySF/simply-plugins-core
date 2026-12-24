@@ -126,6 +126,7 @@ The [docs site](https://simplysf.github.io/simply-plugins-core/) lives in [`site
 ```sh
 pnpm --filter site run dev     # local preview at http://localhost:4321/simply-plugins-core/
 pnpm --filter site run build   # production build to site/dist, run before opening a PR that touches site/
+pnpm --filter site run check:links   # check internal links in site/dist (run the build first; CI runs this too)
 ```
 
 Every page under `site/src/content/docs/api/` is generated at build time by the
@@ -155,6 +156,23 @@ chore: bump a dependency
 ```
 
 If your change only affects one package, scope the commit to it, e.g. `feat(simply-core): add chunked bulk query support`.
+
+Mark a breaking change with `!` after the type or scope, a `BREAKING CHANGE:` footer, or both. The footer's text goes in the changelog, so use it to say what callers need to change:
+
+```text
+feat(simply-core)!: rename the query options
+
+BREAKING CHANGE: `QueryRecordsOptions.limit` is now `maxRecords`.
+```
+
+What a breaking change does to the version depends on the package's current version:
+
+| Current version  | `fix` | `feat` | Breaking change |
+| ---------------- | ----- | ------ | --------------- |
+| `1.0.0` or later | patch | minor  | major           |
+| `0.x`            | patch | minor  | minor           |
+
+Every published package is at `1.0.0` or later, so the `0.x` row only matters for a new package. Lerna never moves a `0.x` package to `1.0.0` by itself. When one is ready, set its `version` to `1.0.0-0` in a pull request, update the `workspace:` ranges of any packages that depend on it to `workspace:^1.0.0-0`, and run `pnpm install`. The release after the merge publishes it as `1.0.0`. Don't write `1.0.0` directly: the release would bump that to `1.0.1` or higher.
 
 ## Pull Requests
 
