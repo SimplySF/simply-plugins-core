@@ -15,15 +15,15 @@
   },
   "packageManager": "pnpm@11.21.0",
   "scripts": {
-    "build": "lerna run build",
-    "compile": "lerna run compile",
-    "format": "lerna run format",
-    "lint": "lerna run lint",
+    "build": "turbo run compile lint",
+    "compile": "turbo run compile",
+    "format": "turbo run format",
+    "lint": "turbo run lint",
     "prepare": "husky",
     "reset": "node scripts/reset.mjs",
     "reset:install": "node scripts/reset.mjs --install",
-    "test": "lerna run test",
-    "test:only": "lerna run test:only"
+    "test": "turbo run test:compile test:only lint",
+    "test:only": "turbo run test:only"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.1.0",
@@ -50,8 +50,8 @@
     "prettier": "^3.10.3",
     "sinon": "^22.1.0",
     "ts-node": "^10.9.2",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0",
-    "wireit": "^0.14.13"
+    "typescript-eslint": "^8.75.0"
   }
 }

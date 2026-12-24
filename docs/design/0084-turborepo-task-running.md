@@ -1,6 +1,6 @@
 # 0084 — Turborepo for build, lint, and test tasks
 
-**Status:** Draft
+**Status:** Implemented
 **Package:** repo tooling — root config, every `packages/*/package.json` (`scripts` and `wireit` only), CI, and git hooks
 **Date:** 2026-12-22
 
@@ -38,7 +38,7 @@ Keep Lerna for versioning, changelogs, GitHub releases, and publishing, where it
 
 The root commands contributors type stay the same:
 
-| Command              | Runs today            | Would run                                                 |
+| Command              | Ran before            | Runs now                                                  |
 | -------------------- | --------------------- | --------------------------------------------------------- |
 | `pnpm run build`     | `lerna run build`     | `turbo run compile lint`                                  |
 | `pnpm run compile`   | `lerna run compile`   | `turbo run compile`                                       |
@@ -59,6 +59,25 @@ Task rules:
 A task's cache key covers its package's files, the keys of the tasks it waits for, the lockfile, and
 the shared root config (`tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `vitest.setup.ts`).
 The link to upstream tasks is what fixes the hidden-failure problem.
+
+`CHANGELOG.md` and `README.md` are left out of the key. `package.json` cannot be: Turborepo always
+hashes it. So a release, which bumps versions, invalidates every bumped package and everything that
+depends on it. A bump to `simply-core` alone invalidates 12 of the 18.
+
+In CI:
+
+| Workflow      | Turborepo cache                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| `test.yml`    | Restores and saves one per OS, Node version, and commit                                   |
+| `docs.yml`    | Restores only. Now runs `compile` instead of `build`, because linting is `test.yml`'s job |
+| `release.yml` | None. What gets published is always built from scratch                                    |
+
+`test.yml` also runs on `main` when the release workflow completes, not on the push. GitHub lets a
+branch read caches from `main`, and new branches start from the release commit. A cache saved on the
+push would hold keys from before the version bump and mostly miss.
+
+Entries older than 14 days are evicted (`cacheMaxAge`), which also keeps the CI cache from growing
+without limit.
 
 ## Alternatives considered
 
@@ -95,20 +114,23 @@ It is out of scope.
 - With a warm cache, removing an export that another package uses fails the build.
 - `pnpm pack` lists the same files for a package before and after the change.
 
-Already confirmed on Linux with Node 22 in a throwaway clone: all 72 tasks pass, including every unit
-test suite; a repeat run is fully cached (0.7s); and the removed export fails in `simply-data-core`.
-Windows, other Node versions, and CI caching are untested.
+Confirmed locally on Linux with Node 22: 72 tasks and 2,804 tests pass from a cold cache; a repeat
+run is fully cached; the removed export fails in `simply-data-core`; editing `tsconfig.json`
+invalidates every task; and the packed file lists of `simply-core`, `simply-cicd-core`, and
+`simply-aep-core` match what is on npm.
 
-## Open questions
+## Decisions made during review
 
-Each needs a maintainer's decision:
+- **Releases do not use a saved cache.** It costs about four minutes per release.
+- **Tests run on `main`** to give new branches a cache, using GitHub's cache rather than a Turborepo
+  remote cache, which would mean another service or a paid account.
+- **No environment variables are declared.** Turborepo hides undeclared variables from tasks, and
+  the test suites pass that way. A test that needs one must list it in `turbo.json`.
+- **Telemetry is off in CI** through `TURBO_TELEMETRY_DISABLED`. `CONTRIBUTING.md` says how to turn
+  it off locally.
 
-- **Should `release.yml` use the cache?** Publishing from a clean build is the safer default, and
-  costs about four minutes per release. This doc assumes no cache there.
-- **Is GitHub's Actions cache enough?** A branch can read caches from itself and from `main`, but
-  `test.yml` skips `main`, so each new branch starts cold. Either run the tests on `main` as well, or
-  use a Turborepo remote cache, which means another service or a paid account.
-- **Which environment variables do tests need?** Turborepo hides undeclared variables from tasks by
-  default. Anything CI-specific must be listed in `turbo.json`.
-- **Telemetry.** Turborepo sends anonymous usage data unless `TURBO_TELEMETRY_DISABLED=1` is set.
-  Decide whether to set it in CI.
+## Known limitation
+
+Wireit deleted a package's old output when a source file was removed. Turborepo does not, so a
+deleted file's output stays in a local `lib/` until `lib/` and `tsconfig.tsbuildinfo` are deleted.
+Published packages are not affected, because releases build from a fresh checkout.

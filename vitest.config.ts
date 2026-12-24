@@ -27,7 +27,7 @@ const setupFile = fileURLToPath(new URL('./vitest.setup.ts', import.meta.url));
 // overrides. Building explicit project entries here — one per package — makes each project
 // actually inherit `setupFiles`, `include`, `environment`, and `globals` below, and also makes
 // them resolve correctly regardless of which directory `vitest run` is invoked from (each
-// package's `test:only` wireit task runs it from that package's own directory).
+// package's `test:only` task runs it from that package's own directory).
 const packageProjects = fs
   .readdirSync(packagesDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())

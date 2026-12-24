@@ -26,6 +26,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,17 +38,26 @@ jobs:
       - uses: pnpm/setup@v2
 
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version: 'lts/*'
           cache: pnpm
+
+      # Reads the cache test.yml saves, and never saves one itself.
+      - uses: actions/cache/restore@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       # TypeDoc resolves cross-package imports (e.g. simply-apex-core's `import ... from
       # '@simplysf/simply-core'`) through node module resolution, same as any other consumer -
-      # that means each package's compiled `lib/*.d.ts` output, not its `src/`. Build every
+      # that means each package's compiled `lib/*.d.ts` output, not its `src/`. Compile every
       # package first so those types exist before the site tries to generate API docs from them.
-      - run: pnpm run build
+      # Linting is test.yml's job.
+      - run: pnpm run compile
 
       - run: pnpm --filter site run build
 
