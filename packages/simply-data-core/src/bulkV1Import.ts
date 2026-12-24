@@ -16,7 +16,7 @@
 
 import type { Connection } from '@salesforce/core';
 import type { CsvRecord } from './csvFormat.js';
-import type { ImportRecordResult, ImportRecordsOptions } from './importTypes.js';
+import type { ImportRecordError, ImportRecordResult, ImportRecordsOptions } from './importTypes.js';
 import { MAX_BATCH_SIZE } from './importTypes.js';
 import {
   batchesOf,
@@ -24,8 +24,12 @@ import {
   columnsOf,
   DEFAULT_POLL_INTERVAL,
   DEFAULT_WAIT_TIMEOUT,
+  errorCode,
   errorMessage,
+  parseBulkError,
   toBulkRecord,
+  tryEncode,
+  type Encoded,
 } from './importRecordUtils.js';
 
 /** One row of a Bulk API v1 batch result, in the same position as its input row. */
@@ -47,9 +51,10 @@ type V1Job = {
   close(): Promise<unknown>;
 };
 
-/** A submitted batch: its input rows, and its outcome once it settles. */
-type SubmittedBatch = {
-  records: CsvRecord[];
+/** A submitted batch: its input records, what each was sent as, and its outcome once it settles. */
+type SubmittedBatch<R> = {
+  records: R[];
+  encoded: Array<Encoded<CsvRecord>>;
   outcome: Promise<{ rows: BatchResultRow[] } | { error: unknown; batchId?: string }>;
 };
 
@@ -76,18 +81,18 @@ function batchFailureMessage(error: unknown, jobId: string | null, batchId: stri
  * Each batch's input rows are kept until its results arrive, since Bulk API v1 returns results by
  * position rather than with the input columns.
  *
- * A batch that fails or times out marks each of its records failed. The job is closed either way.
+ * A record with a value the API can't take fails without being sent. A batch that fails or times out marks each of its records failed. The job is closed either way.
  *
  * @param connection - The org connection.
  * @param records - The records, already validated.
  * @param options - The import options, already validated.
  * @yields One result per record, in input order.
  */
-export async function* bulkV1Import(
+export async function* bulkV1Import<R extends object>(
   connection: Connection,
-  records: AsyncIterable<CsvRecord>,
+  records: AsyncIterable<R>,
   options: ImportRecordsOptions,
-): AsyncGenerator<ImportRecordResult> {
+): AsyncGenerator<ImportRecordResult<R>> {
   const job = connection.bulk.createJob(options.sobject, bulkOperation(options.operation), {
     extIdField: options.externalIdField,
     concurrencyMode: options.serial ? 'Serial' : 'Parallel',
@@ -98,54 +103,74 @@ export async function* bulkV1Import(
 
   const deadline = Date.now() + (options.waitTimeout ?? DEFAULT_WAIT_TIMEOUT);
   const interval = options.pollInterval ?? DEFAULT_POLL_INTERVAL;
-  const submitted: SubmittedBatch[] = [];
+  const submitted: Array<SubmittedBatch<R>> = [];
+  let jobUsed = false;
 
   try {
     for await (const batchRecords of batchesOf(records, options.batchSize ?? MAX_BATCH_SIZE.bulk)) {
+      const encoded = batchRecords.map((record) => tryEncode(() => toBulkRecord(record, options.operation)));
+      const rows = encoded.flatMap((item) => ('sent' in item ? [item.sent] : []));
+      if (rows.length === 0) {
+        submitted.push({ records: batchRecords, encoded, outcome: Promise.resolve({ rows: [] }) });
+        continue;
+      }
+
+      jobUsed = true;
       const batch = job.createBatch();
       // Every batch shares one deadline, so `waitTimeout` bounds the whole job, not each batch.
       batch.on('queue', () => batch.poll(interval, Math.max(1, deadline - Date.now())));
 
       // jsforce takes the CSV header from the first row, so give every row the batch's full set of
       // columns. A blank cell is ignored, the same as a missing one.
-      const rows = batchRecords.map((record) => toBulkRecord(record, options.operation));
       const columns = columnsOf(rows);
       const outcome = Promise.resolve(
-        batch.execute(
-          rows.map((row) =>
-            Object.fromEntries(columns.map((column) => [column, Object.hasOwn(row, column) ? row[column] : ''])),
-          ),
-        ),
+        batch.execute(rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column] ?? ''])))),
       ).then(
         (results) => ({ rows: results as BatchResultRow[] }),
         (error: unknown) => ({ error, batchId: batch.id }),
       );
-      submitted.push({ records: batchRecords, outcome });
+      submitted.push({ records: batchRecords, encoded, outcome });
     }
 
-    for (const { records: batchRecords, outcome } of submitted) {
+    for (const { records: batchRecords, encoded, outcome } of submitted) {
       // eslint-disable-next-line no-await-in-loop -- results are yielded in batch order
       const settled = await outcome;
 
-      if ('error' in settled) {
-        const message = batchFailureMessage(settled.error, job.id, settled.batchId);
-        for (const record of batchRecords) {
-          yield { record, success: false, error: message };
-        }
-        continue;
-      }
+      const failure: ImportRecordError | undefined =
+        'error' in settled
+          ? {
+              code: errorCode(settled.error),
+              message: batchFailureMessage(settled.error, job.id, settled.batchId),
+              fields: [],
+            }
+          : undefined;
 
+      // Results are in the order of the rows sent, which leaves out the records that couldn't be.
+      let position = 0;
       for (const [index, record] of batchRecords.entries()) {
-        const row = settled.rows[index];
+        const item = encoded[index];
+        if ('errors' in item) {
+          yield { record, success: false, error: item.errors[0].message, errors: item.errors };
+          continue;
+        }
+        if (failure || 'error' in settled) {
+          yield { record, success: false, error: failure?.message, errors: failure && [failure] };
+          continue;
+        }
+
+        const row = settled.rows[position++];
         if (row?.success) {
           yield { record, success: true, id: row.id ?? undefined, created: row.created };
+        } else if (row) {
+          yield { record, success: false, error: row.errors.join('; '), errors: row.errors.map(parseBulkError) };
         } else {
-          yield { record, success: false, error: row ? row.errors.join('; ') : 'No result was returned.' };
+          const message = 'No result was returned.';
+          yield { record, success: false, error: message, errors: [{ code: 'NOT_PROCESSED', message, fields: [] }] };
         }
       }
     }
   } finally {
     // Closing a job only stops it taking new batches; batches already queued still run.
-    await job.close().catch(() => undefined);
+    if (jobUsed) await job.close().catch(() => undefined);
   }
 }

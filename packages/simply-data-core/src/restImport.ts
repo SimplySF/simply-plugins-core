@@ -15,10 +15,10 @@
  */
 
 import type { Connection } from '@salesforce/core';
-import type { CsvRecord } from './csvFormat.js';
-import type { ImportRecordResult, ImportRecordsOptions } from './importTypes.js';
+import type { ImportRecordError, ImportRecordResult, ImportRecordsOptions } from './importTypes.js';
 import { MAX_BATCH_SIZE } from './importTypes.js';
-import { batchesOf, errorMessage, valueOf } from './importRecordUtils.js';
+import { batchesOf, errorCode, errorMessage, idOf, isDelete, tryEncode, type Encoded } from './importRecordUtils.js';
+import { toRestRecord } from './importValues.js';
 
 /** The per-record result shape jsforce's sObject Collections calls return. */
 type RestResult = {
@@ -41,55 +41,17 @@ type RestSObject = {
 };
 
 /**
- * Turn a CSV row into the record sObject Collections expect.
- *
- * Dotted relationship columns become nested objects: `Account.External__c` becomes
- * `{ Account: { External__c: … } }`, the REST form of the reference the Bulk APIs take as a column.
- * Blank cells are left out, as the Bulk APIs ignore them, so a file behaves the same on every API.
- * An `id` column in any case is sent as `Id`, which is the key jsforce reads for updates.
- *
- * @param record - The CSV row.
- * @returns The REST record.
- */
-export function toRestRecord(record: CsvRecord): Record<string, unknown> {
-  const rest: Record<string, unknown> = {};
-
-  for (const [column, value] of Object.entries(record)) {
-    if (value === '') {
-      continue;
-    }
-
-    const path = column.split('.');
-    if (path.length === 1 && column.toLowerCase() === 'id') {
-      rest.Id = value;
-      continue;
-    }
-
-    let target = rest;
-    for (const segment of path.slice(0, -1)) {
-      const existing = target[segment];
-      const next = typeof existing === 'object' && existing !== null ? (existing as Record<string, unknown>) : {};
-      target[segment] = next;
-      target = next;
-    }
-    target[path[path.length - 1]] = value;
-  }
-
-  return rest;
-}
-
-/**
  * Describe a failed record's errors in one line, as Bulk API result files do.
  *
  * @param errors - The API's errors for the record.
  * @returns `CODE: message (Field, Field); CODE: message`.
  */
-function formatErrors(errors: RestResult['errors']): string {
+function formatErrors(errors: ImportRecordError[]): string {
   return errors
     .map((error) =>
-      error.fields?.length
-        ? `${error.errorCode}: ${error.message} (${error.fields.join(', ')})`
-        : `${error.errorCode}: ${error.message}`,
+      error.fields.length
+        ? `${error.code}: ${error.message} (${error.fields.join(', ')})`
+        : `${error.code}: ${error.message}`,
     )
     .join('; ');
 }
@@ -98,13 +60,13 @@ function formatErrors(errors: RestResult['errors']): string {
  * Send one batch as one sObject Collections request.
  *
  * @param sobject - The jsforce SObject.
- * @param batch - The records.
+ * @param batch - The encoded records.
  * @param options - The import options.
  * @returns One result per record, in order.
  */
 async function sendBatch(
   sobject: RestSObject,
-  batch: CsvRecord[],
+  batch: Array<Record<string, unknown>>,
   options: ImportRecordsOptions,
 ): Promise<RestResult[]> {
   // Partial success, as the Bulk APIs give: one bad record doesn't fail the others.
@@ -112,16 +74,13 @@ async function sendBatch(
 
   switch (options.operation) {
     case 'insert':
-      return sobject.create(batch.map(toRestRecord), dml);
+      return sobject.create(batch, dml);
     case 'update':
-      return sobject.update(batch.map(toRestRecord), dml);
+      return sobject.update(batch, dml);
     case 'upsert':
-      return sobject.upsert(batch.map(toRestRecord), options.externalIdField!, dml);
+      return sobject.upsert(batch, options.externalIdField!, dml);
     case 'delete':
-      return sobject.destroy(
-        batch.map((record) => valueOf(record, 'Id') ?? ''),
-        dml,
-      );
+      return sobject.destroy(batch.map(idOf), dml);
     case 'hard-delete':
       // validateImportOptions rejects this before any request.
       throw new Error('Hard delete needs a Bulk API.');
@@ -133,39 +92,64 @@ async function sendBatch(
  *
  * Each request is one transaction, so `batchSize` is how many records triggers and flows see at once.
  * A request that fails outright (rather than per record) marks each of its records failed with the
- * request's error, and the import carries on with the next batch.
+ * request's error, and the import carries on with the next batch. A record with a value REST can't take
+ * fails without being sent.
  *
  * @param connection - The org connection.
  * @param records - The records, already validated.
  * @param options - The import options, already validated.
  * @yields One result per record, in input order.
  */
-export async function* restImport(
+export async function* restImport<R extends object>(
   connection: Connection,
-  records: AsyncIterable<CsvRecord>,
+  records: AsyncIterable<R>,
   options: ImportRecordsOptions,
-): AsyncGenerator<ImportRecordResult> {
+): AsyncGenerator<ImportRecordResult<R>> {
   const sobject = connection.sobject(options.sobject) as unknown as RestSObject;
 
   for await (const batch of batchesOf(records, options.batchSize ?? MAX_BATCH_SIZE.rest)) {
-    let results: RestResult[];
-    try {
-      // One request at a time is the point: see the design doc.
-      results = await sendBatch(sobject, batch, options);
-    } catch (error) {
-      const message = errorMessage(error);
-      for (const record of batch) {
-        yield { record, success: false, error: message };
+    const encoded: Array<Encoded<Record<string, unknown>>> = batch.map((record) =>
+      tryEncode(() => (isDelete(options.operation) ? { Id: idOf(record) } : toRestRecord(record))),
+    );
+    const sent = encoded.flatMap((item) => ('sent' in item ? [item.sent] : []));
+
+    let results: RestResult[] = [];
+    let failure: ImportRecordError | undefined;
+    if (sent.length > 0) {
+      try {
+        // One request at a time is the point: see the design doc.
+        results = await sendBatch(sobject, sent, options);
+      } catch (error) {
+        failure = { code: errorCode(error), message: errorMessage(error), fields: [] };
       }
-      continue;
     }
 
+    // Results are in the order of the records sent, which leaves out the ones that couldn't be.
+    let position = 0;
     for (const [index, record] of batch.entries()) {
-      const result = results[index];
+      const item = encoded[index];
+      if ('errors' in item) {
+        yield { record, success: false, error: formatErrors(item.errors), errors: item.errors };
+        continue;
+      }
+      if (failure) {
+        yield { record, success: false, error: failure.message, errors: [failure] };
+        continue;
+      }
+
+      const result = results[position++];
       if (result?.success) {
         yield { record, success: true, id: result.id, created: result.created ?? options.operation === 'insert' };
+      } else if (result) {
+        const errors = result.errors.map((error) => ({
+          code: error.errorCode,
+          message: error.message,
+          fields: error.fields ?? [],
+        }));
+        yield { record, success: false, error: formatErrors(errors), errors };
       } else {
-        yield { record, success: false, error: result ? formatErrors(result.errors) : 'No result was returned.' };
+        const message = 'No result was returned.';
+        yield { record, success: false, error: message, errors: [{ code: 'NOT_PROCESSED', message, fields: [] }] };
       }
     }
   }

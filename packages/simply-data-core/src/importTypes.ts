@@ -63,14 +63,36 @@ export type ImportRecordsOptions = {
   waitTimeout?: number;
   /** How often to poll a Bulk job, in milliseconds. Defaults to 5 seconds. */
   pollInterval?: number;
+  /**
+   * `bulk2` only: return the caller's own record in each result, instead of Salesforce's text copy of
+   * the row. Off by default, because it keeps every record in memory until the job ends. The other APIs
+   * always return the caller's own record.
+   */
+  matchInput?: boolean;
   /** Called with each Bulk job's ID as soon as the job exists, so a caller can report it early. */
   onJob?: (jobId: string) => void;
 };
 
-/** The outcome for one input record. */
-export type ImportRecordResult = {
-  /** The input record, as given. */
-  record: CsvRecord;
+/** One reason a record failed. */
+export type ImportRecordError = {
+  /**
+   * Salesforce's status code, such as `UNABLE_TO_LOCK_ROW`. `INVALID_VALUE` for a record that wasn't
+   * sent because of a value no API takes, `NOT_PROCESSED` when there is no result for the record, and
+   * the error's name when a whole request or batch failed.
+   */
+  code: string;
+  message: string;
+  /** The fields the error names, if any. */
+  fields: string[];
+};
+
+/** The outcome for one input record. `R` is the type of the records passed in. */
+export type ImportRecordResult<R = CsvRecord> = {
+  /**
+   * The input record, as given. Over `bulk2` without `matchInput`, Salesforce's text copy of the row
+   * instead (only `Id`, for deletes).
+   */
+  record: R | CsvRecord;
   success: boolean;
   /** The record's ID, when the API returned one. */
   id?: string;
@@ -78,4 +100,6 @@ export type ImportRecordResult = {
   created?: boolean;
   /** Why the record failed. Set only when `success` is `false`. */
   error?: string;
+  /** The same failure in parts, for testing its code. Set only when `success` is `false`. */
+  errors?: ImportRecordError[];
 };

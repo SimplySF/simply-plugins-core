@@ -112,6 +112,9 @@ The input's line endings are detected, so `import` has no `--line-ending` flag. 
 ignored on every API (REST leaves them out of the request, as the Bulk APIs do), so a blank can't
 clear a field.
 
+> **Changed in `simply-data-core` 2.0.0:** REST is now sent blank cells, so they can clear fields. See
+> [0085](0085-typed-records.md).
+
 JSON output (`--json`): `{ jobIds, api, operation, processed, successCount, errorCount, successFile, errorFile }`.
 
 **Exit code.** If any record failed, the command exits with code 1 after writing both files, so a CI

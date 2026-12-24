@@ -17,7 +17,8 @@
 // Helpers shared by the per-API import implementations. Not exported from the package.
 
 import type { CsvRecord } from './csvFormat.js';
-import type { ImportOperation } from './importTypes.js';
+import type { ImportOperation, ImportRecordError } from './importTypes.js';
+import { INVALID_VALUE, InvalidValueError, toBulkRow } from './importValues.js';
 
 /** Default Bulk job wait: 30 minutes, as `sf data import bulk` uses. */
 export const DEFAULT_WAIT_TIMEOUT = 30 * 60 * 1000;
@@ -53,10 +54,10 @@ export async function* batchesOf<T>(source: AsyncIterable<T>, size: number): Asy
  * @param field - The field name.
  * @returns The value, or `undefined` when there is no such column.
  */
-export function valueOf(record: CsvRecord, field: string): string | undefined {
+export function valueOf(record: object, field: string): unknown {
   const lower = field.toLowerCase();
   const key = Object.keys(record).find((name) => name.toLowerCase() === lower);
-  return key === undefined ? undefined : record[key];
+  return key === undefined ? undefined : (record as Record<string, unknown>)[key];
 }
 
 /**
@@ -76,14 +77,70 @@ export function isDelete(operation: ImportOperation): boolean {
 
 /**
  * The record a Bulk API is sent. Deletes send only `Id`, since that's all the API reads; other
- * operations send the row as it is, and the API ignores blank cells as it does for any CSV upload.
+ * operations send every field as text, and the API ignores blank cells as it does for any CSV upload.
  *
- * @param record - The input row.
+ * @param record - The input record.
  * @param operation - The operation.
  * @returns The row to upload.
+ * @throws {SfError} `InvalidValueError` for a value a Bulk API can't take.
  */
-export function toBulkRecord(record: CsvRecord, operation: ImportOperation): CsvRecord {
-  return isDelete(operation) ? { Id: valueOf(record, 'Id') ?? '' } : record;
+export function toBulkRecord(record: object, operation: ImportOperation): CsvRecord {
+  return isDelete(operation) ? { Id: idOf(record) } : toBulkRow(record);
+}
+
+/**
+ * The ID of a record to delete.
+ *
+ * @param record - The input record.
+ * @returns The ID, or `''` when it has none, for Salesforce to reject.
+ */
+export function idOf(record: object): string {
+  const id = valueOf(record, 'Id');
+  return typeof id === 'string' ? id : '';
+}
+
+/** An encoded record, or why it can't be sent. */
+export type Encoded<T> = { sent: T } | { errors: ImportRecordError[] };
+
+/**
+ * Encode a record, turning an unusable value into that record's failure.
+ *
+ * @param encode - Encodes the record.
+ * @returns The encoded record, or its errors.
+ */
+export function tryEncode<T>(encode: () => T): Encoded<T> {
+  try {
+    return { sent: encode() };
+  } catch (error) {
+    if (error instanceof InvalidValueError) {
+      return { errors: [{ code: INVALID_VALUE, message: error.message, fields: [error.field] }] };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Read a Bulk API error, which is text like `CODE:message:Field__c Other__c --`.
+ *
+ * @param text - The error.
+ * @returns Its parts. Text in any other form is the message of an `UNKNOWN_ERROR`.
+ */
+export function parseBulkError(text: string): ImportRecordError {
+  const [, code, message, fields] = /^([A-Z][A-Z0-9_]*):([\s\S]*?)(?::([\w.,\s]*)--)?\s*$/.exec(text) ?? [];
+  return code
+    ? { code, message, fields: (fields ?? '').split(/[\s,]+/).filter(Boolean) }
+    : { code: 'UNKNOWN_ERROR', message: text, fields: [] };
+}
+
+/**
+ * The error code of a whole request, batch, or job that failed.
+ *
+ * @param error - Whatever was thrown.
+ * @returns Salesforce's code if it gave one, or the error's name.
+ */
+export function errorCode(error: unknown): string {
+  const { errorCode: code, name } = (error ?? {}) as { errorCode?: unknown; name?: unknown };
+  return [code, name].find((item): item is string => typeof item === 'string' && item !== '') ?? 'UNKNOWN_ERROR';
 }
 
 /**
