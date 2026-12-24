@@ -25,8 +25,9 @@ depends on which API ran:
 
 Add `queryTyped` to `simply-core` and `writeRecords` to `simply-data-core`. They take and return
 JavaScript values, and behave the same on every API. A record read with one can be edited and passed to
-the other without converting anything. `queryRecords`, `exportRecords`, and `importRecords` keep their
-behavior and stay the functions for CSV. Everything is additive, so it ships in 1.x minor releases.
+the other without converting its values. `queryRecords`, `exportRecords`, and `importRecords` stay the
+functions for CSV, and `importRecords` gains the `nullValues` option below. Everything is additive, so it
+ships in 1.x minor releases.
 
 ## Behavior
 
@@ -56,31 +57,45 @@ An async generator of `T`.
 
 ### `writeRecords(connection, records, options)`
 
-**The input format sets the rules, not the API that ends up running.** CSV input follows the Bulk API's
-rules, and JSON input follows REST's, on every API. Under `auto` the caller doesn't choose the API, so
-the same records have to mean the same thing on either. It also matches how people already use
-Salesforce's own APIs: `#N/A` in a CSV, and `null` in JSON. Where a case below isn't covered, that is the
-tie-breaker.
+`records` is any iterable or async iterable, so an array, a generator, `queryTyped`, and `readCsvRecords` all
+work. Values can be text or JavaScript values, mixed freely.
+
+**The caller says which values clear a field**, with `nullValues`. The same values clear it whichever API
+runs, since under `auto` the caller doesn't choose one.
 
 ```ts
-writeRecords(connection, records, { input: 'json', sobject: 'Account', operation: 'update' });
-writeRecords(connection, readCsvRecords('./accounts.csv'), { input: 'csv', sobject: 'Account', operation: 'update' });
+const target = { sobject: 'Account', operation: 'update' };
+
+writeRecords(connection, records, target); // null and '#N/A' clear a field; '' leaves it alone
+writeRecords(connection, records, { ...target, nullValues: ['#N/A', ''] }); // blanks clear it too
+writeRecords(connection, records, { ...target, nullValues: ['NULL', '-'] }); // another system's markers
 ```
 
-`input` is required. A CSV row and a JSON record whose values are all text are the same JavaScript object,
-so the format can't be detected. A default of `json` would be dangerous: a CSV with blank cells, passed
-without the option, would clear every blank field.
+| Value                                  | What happens                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `null`                                 | Clears the field, always                                                        |
+| Listed in `nullValues`                 | Clears the field. The default list is `['#N/A']`.                               |
+| `''`, when not listed                  | Leaves the field alone                                                          |
+| `undefined`, or key absent             | Leaves the field alone                                                          |
+| `'#N/A'`, when not listed              | Is text. Over Bulk that record fails, since Bulk would clear the field.         |
+| Any other text                         | Sent as it is                                                                   |
+| `boolean`, `number`                    | Sent as that value; `false` is always sent                                      |
+| `Date`                                 | Sent as an ISO datetime. For a date-only field, pass `'YYYY-MM-DD'`.            |
+| Parent by external ID                  | `Account: { External__c }`, or the dotted key `Account.External__c`             |
+| `NaN`, infinity, arrays, other objects | Fails that record before it is sent, naming the field. The other records go on. |
 
-| Value                       | `input: 'json'` (REST rules)                                          | `input: 'csv'` (Bulk rules)     |
-| --------------------------- | --------------------------------------------------------------------- | ------------------------------- |
-| `null`                      | Clear the field                                                       | Not a CSV value; type error     |
-| `'#N/A'`                    | The literal text. Over Bulk the record fails, since Bulk would clear. | Clear the field                 |
-| `''`                        | Clear the field                                                       | Leave the field alone           |
-| `undefined`, or key absent  | Leave the field alone                                                 | Leave the field alone           |
-| `boolean`, `number`, `Date` | Sent as that value, `Date` as an ISO datetime                         | Not a CSV value; type error     |
-| Parent by external ID       | `Account: { External__c }`, or the dotted key                         | An `Account.External__c` column |
+- **Matching** is exact: no trimming, and case matters. A list replaces the default, so keep `'#N/A'` in it if
+  it should still clear.
+- **`null` needs no listing.** Otherwise a caller who set `nullValues: ['NULL']` would find that real nulls
+  had silently stopped clearing fields. To leave a field alone, use `undefined` or omit the key.
+- **The default follows how people already use Salesforce's APIs:** `#N/A` and blank cells in a Bulk CSV,
+  and `null` in REST JSON. The exception is `''` in JSON. REST clears a text field sent `''`, and this
+  leaves it alone, because a row with blank cells looks the same and must not erase data by default.
 
-What each API is sent to get there:
+- **Parents read for display** shouldn't be passed back. `Owner: { Name }` in a write means "find the owner by
+  this field", so pick out the fields to write, as with Salesforce's own APIs.
+
+What each API is sent:
 
 | Meaning               | REST                | Bulk API v1 and 2.0             |
 | --------------------- | ------------------- | ------------------------------- |
@@ -88,30 +103,29 @@ What each API is sent to get there:
 | Leave the field alone | The key is left out | A blank cell, or no such column |
 | `false`               | `false`             | `false`                         |
 
-- **What the APIs do themselves.** REST clears a field sent `null`, and a text field sent `''`. The Bulk
-  APIs ignore a blank cell and clear on `#N/A`. REST has no `#N/A` convention, so it takes that as text.
-  REST is expected to reject `''` for a number, date, or checkbox; `writeRecords` sends `null` for `''`
-  instead, so JSON input behaves the same for every field type and on every API.
-- **Values with no meaning in JSON input** (`NaN`, infinity, arrays, other objects) fail that record before
-  it is sent, naming the field. The other records go on. For a date-only field, pass `'YYYY-MM-DD'`
-  rather than a `Date`.
 - **`api`** defaults to `auto`: REST up to 2,000 rows, then Bulk API 2.0. At most that many rows are
   buffered to decide. `hard-delete` always uses Bulk.
 - **Columns** follow `importRecords`: the union of the buffered rows, and `UnexpectedColumnError` for one
   that first appears later. A `fields` option names them up front instead.
-- **Each result** has `index`, the caller's own `record`, and `errors: { code, message, fields }[]`, on
-  every API.
+- **Results** are yielded one at a time, as `importRecords` does. REST and Bulk API v1 results arrive as each
+  batch finishes, and Bulk API 2.0 results once the job ends. Each has `success`, `id`, `created`, `index`,
+  the caller's own `record`, and `errors: { code, message, fields }[]`, which is empty on success.
 - **Memory.** Matching Bulk API 2.0 results back to the input means holding the input until the job
   ends. `matchInput: false` turns that off for very large loads.
 
+### `nullValues` on `importRecords`
+
+`importRecords` gets the same option, with the same default. Today it sends `#N/A` over REST as text, while
+the Bulk APIs clear the field, so the default also fixes that difference. Blank cells are still left alone
+unless `''` is listed. This can ship on its own, before `writeRecords`.
+
 ## Alternatives considered
 
-- **One set of value rules for all input to `writeRecords`.** An earlier draft cleared the field for both
-  `null` and `''`. A CSV with blank cells would then have erased data.
+- **A required `input: 'csv' | 'json'` option that selects Bulk or REST rules.** An earlier draft had this. It
+  makes every caller label their data, though the format is only a proxy for which values mean null.
+- **Clear the field for `''` by default.** A CSV with blank cells would erase data.
 - **Let the API that runs set the rules.** Under `auto`, the row count would decide whether `''` clears a
   field.
-- **Detect CSV input from where it came from**, by marking what `readCsvRecords` returns. The mark is lost
-  as soon as the caller maps the rows through a generator, and the rules would change silently.
 - **A `typed: true` option on the existing functions.** One function would have two return shapes and two
   meanings for `''`, and callers would have to know to ask for the safe one.
 - **Change the existing functions in 2.0.** It breaks CSV callers for no benefit to them. Treating `''` as
@@ -126,9 +140,9 @@ What each API is sent to get there:
 ## Implementation plan
 
 1. Confirm in a scratch org: how Bulk API 2.0 writes numbers and datetimes; that `#N/A` clears each field
-   type; what REST does with `''` for each type and with the text `#N/A`; which text REST accepts for
-   numbers and checkboxes, since CSV input sent over REST is all text; and that Bulk results echo the input
-   columns unchanged (`matchInput` depends on it).
+   type; what REST does with the text `#N/A`; which text REST accepts for numbers and checkboxes, since CSV
+   rows sent over REST are all text; and that Bulk results echo the input columns unchanged (`matchInput`
+   depends on it).
 2. `simply-core`: move `selectColumns` here from `simply-data-core`, which keeps exporting it. Add the
    field type lookup, the Bulk value decoder, and `queryTyped`.
 3. `simply-data-core`: add the REST and Bulk value encoders, structured errors, and `writeRecords`.
@@ -142,9 +156,9 @@ What each API is sent to get there:
 
 - The same rows through REST and Bulk give deeply equal `queryTyped` output, for every type in the table,
   including null parents.
-- Every value in the write table, for both input formats on all three APIs, checked against the request
-  body sent. The same records give the same outcome whichever API `auto` picks.
-- Records from `queryTyped` pass through `writeRecords` unchanged, as `input: 'json'`.
+- Every value in the write table, on all three APIs, checked against the request body sent, with the default
+  `nullValues`, a custom list, and an empty one.
+- A record's own fields from `queryTyped` pass through `writeRecords` unchanged.
 - Bulk API 2.0 results map to the right `index` when they arrive out of order, and with duplicate rows.
 - A REST page isn't requested until the caller has read the one before it.
 - NUT against a scratch org: read, edit, write, and read back, on each API.
@@ -154,6 +168,3 @@ What each API is sent to get there:
 - **Names.** `queryTyped` and `writeRecords` are suggestions.
 - **Very large numbers.** JavaScript loses precision above about 16 digits. This accepts that, as
   `connection.query()` does.
-- **`#N/A` in `importRecords`.** It takes CSV rows, but over REST it sends `#N/A` as text instead of
-  clearing the field, unlike the Bulk APIs. By the rule above that is a bug, and fixing it separately is
-  recommended.
