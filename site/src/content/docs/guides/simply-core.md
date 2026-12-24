@@ -32,7 +32,8 @@ see [Authenticating with Client Credentials](#authenticating-with-client-credent
 
 | You want to…                                                    | Use                                                               |
 | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Loop over the results of any SOQL query, small or huge          | [`queryRecords`](#querying-records)                               |
+| Loop over the results of any SOQL query, small or huge          | [`queryTyped`](#querying-records)                                 |
+| Loop over a query's results as CSV text                         | [`queryRecords`](#querying-records-as-csv-text)                   |
 | Dump a query's results to a CSV file                            | [`writeRecordsToCsvFile`](#exporting-to-csv)                      |
 | Write CSV rows one at a time, or to several files               | [`createCsvFileWriter`](#exporting-to-csv)                        |
 | Get the raw Bulk API v2 CSV, or write it straight to disk       | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
@@ -49,8 +50,40 @@ see [Authenticating with Client Credentials](#authenticating-with-client-credent
 
 ## Querying records
 
-`queryRecords` runs any SOQL query and yields the results as an async iterable, so you can loop over
-a million rows without holding them in memory. It picks the transport for you: up to `bulkThreshold`
+`queryTyped` runs any SOQL query and yields the results as an async iterable, so you can loop over a
+million rows without holding them in memory. Values are JavaScript values, the same whichever API ran
+the query:
+
+```ts
+import { queryTyped } from '@simplysf/simply-core';
+
+type Account = { Id: string; Name: string; AnnualRevenue: number | null; Owner: { Name: string } | null };
+
+const soql = 'SELECT Id, Name, AnnualRevenue, Owner.Name FROM Account';
+for await (const account of queryTyped<Account>(connection, soql)) {
+  console.log(account.Name, account.AnnualRevenue ?? 0, account.Owner?.Name);
+}
+```
+
+- **Checkboxes are booleans, and number, currency, and percent fields are numbers.**
+- **An empty field is `null`,** never `''`.
+- **Datetimes are ISO text in UTC,** such as `'2024-01-31T09:30:00.000Z'`. Dates are `'2024-01-31'`. Every
+  other type is text.
+- **Parents are nested.** `Owner` is `null` when every field you selected from it is null.
+- **The type parameter is your claim.** It isn't checked against the org.
+
+`api` picks the API: `auto` (the default), `rest`, or `bulk2`. `auto` counts the rows first, which is one
+extra API request, then uses REST up to `bulkThreshold` rows (default 2,000) and Bulk API 2.0 above
+that. It also uses REST for anything Bulk API 2.0 can't run or return as a typed value, such as aggregates, child
+subqueries, and compound addresses. With `bulk2`, those fail with `BulkQueryNotSupportedError`.
+
+Bulk API 2.0 returns only text, so `queryTyped` describes each object in the query to learn its field
+types, once per connection. The other options are the same as `queryRecords`'s, below.
+
+## Querying records as CSV text
+
+`queryRecords` is the CSV form of `queryTyped`: every value is text, ready for a CSV file. It streams
+in the same way, and picks the transport for you: up to `bulkThreshold`
 rows (default 2,000) it uses the REST API, and above that Bulk API v2.
 
 ```ts
@@ -63,7 +96,8 @@ for await (const record of queryRecords(connection, 'SELECT Id, Name, AnnualReve
 ```
 
 Every record has the same shape whichever API was used. That shape is the one Bulk API v2's CSV uses,
-which surprises people used to `connection.query()`:
+which surprises people used to `connection.query()`. If you want values to work with, use
+`queryTyped` instead:
 
 - **Every value is a string.** Numbers, booleans, and dates arrive as text (`'true'`, `'1500000'`),
   so convert them yourself.

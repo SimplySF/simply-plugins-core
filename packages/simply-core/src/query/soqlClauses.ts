@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import type { Connection } from '@salesforce/core';
+
 // Just enough SOQL reading to decide how to run a query. Not exported from the package.
 
 /**
@@ -55,6 +57,8 @@ function maskNested(soql: string): string {
 
 /** What {@link readSoqlClauses} finds in a query. */
 export type SoqlClauses = {
+  /** Each selected item as the query spells it, such as `Owner.Name` or `toLabel(Status) label`. */
+  items: string[];
   /** `FROM` up to, but not including, any `ORDER BY`, `LIMIT`, `OFFSET`, or `FOR`. */
   source: string;
   /** Selected parent fields, such as `Owner.Name`, as the query spells them. */
@@ -77,16 +81,22 @@ export function readSoqlClauses(soql: string): SoqlClauses | undefined {
     return undefined;
   }
 
-  const selected = masked
-    .slice(0, fromIndex)
-    .replace(/^\s*SELECT\s/i, '')
-    .split(',')
-    .map((item) => item.trim());
+  const selectLength = /^\s*SELECT\s/i.exec(masked)?.[0].length ?? 0;
+  const items: string[] = [];
+  const selected: string[] = [];
+  let start = selectLength;
+  // Masking keeps every character's position, so the pieces line up with the original text.
+  for (const item of masked.slice(selectLength, fromIndex).split(',')) {
+    items.push(soql.slice(start, start + item.length).trim());
+    selected.push(item.trim());
+    start += item.length + 1;
+  }
   const rest = masked.slice(fromIndex);
   const end = rest.search(/\b(?:ORDER\s+BY|LIMIT\s+\d+|OFFSET\s+\d+|FOR\s+(?:VIEW|REFERENCE|UPDATE))\b/i);
   const limit = /\bLIMIT\s+(\d+)\b/i.exec(rest)?.[1];
 
   return {
+    items,
     source: soql.slice(fromIndex, end === -1 ? undefined : fromIndex + end).trim(),
     parentFields: selected.filter((item) => /^\w+(?:\.\w+)+$/.test(item)),
     limit: limit === undefined ? undefined : Number(limit),
@@ -94,4 +104,24 @@ export function readSoqlClauses(soql: string): SoqlClauses | undefined {
       /\b(?:GROUP\s+BY|OFFSET\s+\d+)\b/i.test(rest) ||
       selected.some((item) => /^(?:\(|TYPEOF\b|(?:COUNT|COUNT_DISTINCT|SUM|AVG|MIN|MAX)\s*\()/i.test(item)),
   };
+}
+
+/**
+ * Count a query's rows to decide whether REST should run it.
+ *
+ * @param connection - The org connection.
+ * @param clauses - The query's clauses.
+ * @param threshold - The most rows to read over REST.
+ * @param scanAll - Whether to count archived and deleted records too.
+ * @returns Whether the result is at or under the threshold.
+ */
+export async function fitsInRest(
+  connection: Connection,
+  clauses: SoqlClauses,
+  threshold: number,
+  scanAll: boolean | undefined,
+): Promise<boolean> {
+  // COUNT() doesn't accept a field list, ORDER BY, LIMIT, or OFFSET, so only the source is kept.
+  const { totalSize } = await connection.query(`SELECT COUNT() ${clauses.source}`, { scanAll });
+  return Math.min(totalSize, clauses.limit ?? Infinity) <= threshold;
 }

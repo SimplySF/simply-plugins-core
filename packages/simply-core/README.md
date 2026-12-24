@@ -41,21 +41,38 @@ The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes
 
 ### Querying
 
-| Export                                             | Description                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `queryRecords(conn, soql, options?)`               | Async generator yielding flat, string-valued records. Picks its own transport: up to `bulkThreshold` (default 2000) it uses REST, one page at a time; above it, `streamBulkQuery`, so memory stays flat at any result size. Not for Tooling API queries — Bulk API v2 doesn't support them. |
-| `chunkedInQuery(conn, values, buildSoql, options)` | Runs a query once per chunk of `values`, splicing each chunk into a quoted `IN (...)` clause, and returns every record from every chunk. Use when an `IN` list would otherwise exceed SOQL's length limit.                                                                                  |
-| `escapeSoqlLiteral(value)`                         | Escapes a value for use inside a single-quoted SOQL string literal.                                                                                                                                                                                                                         |
-| `ChunkedInQueryOptions`, `QueryRecordsOptions`     | Option types for the two query helpers.                                                                                                                                                                                                                                                     |
+| Export                                                              | Description                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queryTyped<T>(conn, soql, options?)`                               | Async generator yielding records with JavaScript values: booleans, numbers, `null`, and nested parents, the same over REST and Bulk API 2.0. `api` is `auto` (default), `rest`, or `bulk2`.                                                                                                          |
+| `queryRecords(conn, soql, options?)`                                | Async generator yielding flat, string-valued records, for CSV. Picks its own transport: up to `bulkThreshold` (default 2000) it uses REST, one page at a time; above it, `streamBulkQuery`, so memory stays flat at any result size. Not for Tooling API queries — Bulk API v2 doesn't support them. |
+| `chunkedInQuery(conn, values, buildSoql, options)`                  | Runs a query once per chunk of `values`, splicing each chunk into a quoted `IN (...)` clause, and returns every record from every chunk. Use when an `IN` list would otherwise exceed SOQL's length limit.                                                                                           |
+| `escapeSoqlLiteral(value)`                                          | Escapes a value for use inside a single-quoted SOQL string literal.                                                                                                                                                                                                                                  |
+| `ChunkedInQueryOptions`, `QueryRecordsOptions`, `QueryTypedOptions` | Option types for the query helpers.                                                                                                                                                                                                                                                                  |
+
+```ts
+import { queryTyped } from '@simplysf/simply-core';
+
+type Account = { Id: string; AnnualRevenue: number | null; Owner: { Name: string } | null };
+
+for await (const account of queryTyped<Account>(connection, 'SELECT Id, AnnualRevenue, Owner.Name FROM Account')) {
+  console.log(account.Id, account.AnnualRevenue ?? 0, account.Owner?.Name);
+}
+```
+
+`queryTyped` returns datetimes as ISO text in UTC, dates as `YYYY-MM-DD` text, and a parent as `null` when every
+selected field of it is null. The type parameter isn't checked at run time. Bulk API 2.0 returns only text, so its
+field types come from describing each object in the query, once per connection. `auto` uses REST for queries whose
+fields Bulk API 2.0 can't return as typed values, such as compound addresses; `bulk2` fails with
+`BulkQueryNotSupportedError` instead.
 
 `queryRecords` yields the same record shape on both transports, the shape of Bulk API v2's CSV:
 every value is a string, `null` is `''`, and relationship fields are flat keys (`record['Owner.Name']`).
 To decide on a transport it first runs a `SELECT COUNT()` version of the query, which is one extra API request.
 Queries Bulk API v2 can't run (aggregates, `GROUP BY`, `OFFSET`, `TYPEOF`, child subqueries) skip the count and use REST.
 
-`queryRecords` and `chunkedInQuery` return every matching record over REST, not the first 10,000 that
+`queryTyped`, `queryRecords`, and `chunkedInQuery` return every matching record over REST, not the first 10,000 that
 `Connection#autoFetchQuery` stops at by default. A limit the user has set themselves, with the
-Salesforce CLI's `org-max-query-limit`, still applies. `queryRecords` streams them a page at a time;
+Salesforce CLI's `org-max-query-limit`, still applies. `queryTyped` and `queryRecords` stream them a page at a time;
 `chunkedInQuery` returns an array, so it holds them all.
 
 ```ts
