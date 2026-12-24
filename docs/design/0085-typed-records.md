@@ -60,21 +60,23 @@ An async generator of `T`.
 `records` is any iterable or async iterable, so an array, a generator, `queryTyped`, and `readCsvRecords` all
 work. Values can be text or JavaScript values, mixed freely.
 
-**The caller says which values clear a field**, with `nullValues`. The same values clear it whichever API
-runs, since under `auto` the caller doesn't choose one.
+**The caller says which values clear a field**, with `nullValues`. It is required, so the handling is always
+visible at the call, without the caller having to say how the records were provided. The same values clear a
+field whichever API runs, since under `auto` the caller doesn't choose one.
 
 ```ts
 const target = { sobject: 'Account', operation: 'update' };
 
-writeRecords(connection, records, target); // null and '#N/A' clear a field; '' leaves it alone
-writeRecords(connection, records, { ...target, nullValues: ['#N/A', ''] }); // blanks clear it too
-writeRecords(connection, records, { ...target, nullValues: ['NULL', '-'] }); // another system's markers
+writeRecords(connection, records, { ...target, nullValues: [null] }); // REST's convention
+writeRecords(connection, records, { ...target, nullValues: ['#N/A'] }); // a Bulk CSV's convention
+writeRecords(connection, records, { ...target, nullValues: [null, '#N/A', ''] }); // blanks clear it too
+writeRecords(connection, records, { ...target, nullValues: [] }); // nothing clears a field
 ```
 
 | Value                                  | What happens                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
-| `null`                                 | Clears the field, always                                                        |
-| Listed in `nullValues`                 | Clears the field. The default list is `['#N/A']`.                               |
+| Listed in `nullValues`                 | Clears the field                                                                |
+| `null`, when not listed                | Fails that record, naming the field (see Open questions)                        |
 | `''`, when not listed                  | Leaves the field alone                                                          |
 | `undefined`, or key absent             | Leaves the field alone                                                          |
 | `'#N/A'`, when not listed              | Is text. Over Bulk that record fails, since Bulk would clear the field.         |
@@ -84,14 +86,12 @@ writeRecords(connection, records, { ...target, nullValues: ['NULL', '-'] }); // 
 | Parent by external ID                  | `Account: { External__c }`, or the dotted key `Account.External__c`             |
 | `NaN`, infinity, arrays, other objects | Fails that record before it is sent, naming the field. The other records go on. |
 
-- **Matching** is exact: no trimming, and case matters. A list replaces the default, so keep `'#N/A'` in it if
-  it should still clear.
-- **`null` needs no listing.** Otherwise a caller who set `nullValues: ['NULL']` would find that real nulls
-  had silently stopped clearing fields. To leave a field alone, use `undefined` or omit the key.
-- **The default follows how people already use Salesforce's APIs:** `#N/A` and blank cells in a Bulk CSV,
-  and `null` in REST JSON. The exception is `''` in JSON. REST clears a text field sent `''`, and this
-  leaves it alone, because a row with blank cells looks the same and must not erase data by default.
-
+- **Matching** is exact: no trimming, and case matters.
+- **Leaving `nullValues` out** is a compile error in TypeScript, and in JavaScript throws
+  `MissingNullValuesError` before any request. `delete` and `hard-delete` don't take it, since they send only
+  `Id`.
+- **An unlisted `''`** leaves the field alone, as a blank cell does in a Bulk CSV. REST clears a text field
+  sent `''`; a caller who wants that lists it.
 - **Parents read for display** shouldn't be passed back. `Owner: { Name }` in a write means "find the owner by
   this field", so pick out the fields to write, as with Salesforce's own APIs.
 
@@ -103,8 +103,11 @@ What each API is sent:
 | Leave the field alone | The key is left out | A blank cell, or no such column |
 | `false`               | `false`             | `false`                         |
 
-- **`api`** defaults to `auto`: REST up to 2,000 rows, then Bulk API 2.0. At most that many rows are
-  buffered to decide. `hard-delete` always uses Bulk.
+- **`api`** defaults to `auto`: REST up to `bulkThreshold` rows, then Bulk API 2.0. `hard-delete` always uses
+  Bulk.
+- **`bulkThreshold`** defaults to 2,000, as in `queryRecords`. That many rows are held in memory to decide,
+  so raising it uses more memory, and more REST requests: one per 200 rows. `0` always uses Bulk. It has no
+  effect when `api` names an API.
 - **Columns** follow `importRecords`: the union of the buffered rows, and `UnexpectedColumnError` for one
   that first appears later. A `fields` option names them up front instead.
 - **Results** are yielded one at a time, as `importRecords` does. REST and Bulk API v1 results arrive as each
@@ -115,15 +118,17 @@ What each API is sent:
 
 ### `nullValues` on `importRecords`
 
-`importRecords` gets the same option, with the same default. Today it sends `#N/A` over REST as text, while
-the Bulk APIs clear the field, so the default also fixes that difference. Blank cells are still left alone
-unless `''` is listed. This can ship on its own, before `writeRecords`.
+`importRecords` gets the same option, but optional, since requiring it would break existing callers in 1.x.
+The default is `['#N/A']`. Today it sends `#N/A` over REST as text, while the Bulk APIs clear the field, so
+the default also fixes that difference. Blank cells are still left alone unless `''` is listed. This can
+ship on its own, before `writeRecords`.
 
 ## Alternatives considered
 
 - **A required `input: 'csv' | 'json'` option that selects Bulk or REST rules.** An earlier draft had this. It
   makes every caller label their data, though the format is only a proxy for which values mean null.
-- **Clear the field for `''` by default.** A CSV with blank cells would erase data.
+- **A default for `nullValues`, such as `[null, '#N/A']`.** Callers would have to look up how their values are
+  handled. Requiring one short option costs little and makes it plain.
 - **Let the API that runs set the rules.** Under `auto`, the row count would decide whether `''` clears a
   field.
 - **A `typed: true` option on the existing functions.** One function would have two return shapes and two
@@ -156,15 +161,18 @@ unless `''` is listed. This can ship on its own, before `writeRecords`.
 
 - The same rows through REST and Bulk give deeply equal `queryTyped` output, for every type in the table,
   including null parents.
-- Every value in the write table, on all three APIs, checked against the request body sent, with the default
-  `nullValues`, a custom list, and an empty one.
-- A record's own fields from `queryTyped` pass through `writeRecords` unchanged.
+- Every value in the write table, on all three APIs, checked against the request body sent, with several
+  `nullValues` lists, including an empty one.
+- A record's own fields from `queryTyped` pass through `writeRecords` unchanged, with `nullValues: [null]`.
+- `auto` picks REST at `bulkThreshold` rows and Bulk at one more, and `0` always picks Bulk.
 - Bulk API 2.0 results map to the right `index` when they arrive out of order, and with duplicate rows.
 - A REST page isn't requested until the caller has read the one before it.
 - NUT against a scratch org: read, edit, write, and read back, on each API.
 
 ## Open questions
 
+- **An unlisted `null` in `writeRecords`.** The table fails that record, so the list is the whole rule and
+  nothing is skipped or cleared silently. The alternative is that `null` always clears, listed or not.
 - **Names.** `queryTyped` and `writeRecords` are suggestions.
 - **Very large numbers.** JavaScript loses precision above about 16 digits. This accepts that, as
   `connection.query()` does.
