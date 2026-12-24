@@ -15,6 +15,7 @@
  */
 
 import chalk from 'chalk';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { installDeploymentPlugins } from '../sfPlugins.js';
 
@@ -69,6 +70,7 @@ export async function runDeployStage(
     const job = (error as Error & { job?: string }).job;
 
     logger.raw('\n' + '='.repeat(BANNER_WIDTH));
+    logErrorSource(error);
     logger.error(
       `Failed stage ${chalk.bold(stage)}${job ? ` for ${chalk.bold(job)}` : ''} after ${elapsedSeconds(startTime)}s`,
     );

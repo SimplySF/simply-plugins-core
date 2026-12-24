@@ -16,6 +16,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { VcsCommitLogEntry, VcsMergeability, VcsMergeRequest, VcsProvider } from '../../src/vcs/index.js';
+import { setErrorSource } from '../../src/errorSource.js';
 import {
   branchSyncFailed,
   syncEnvironmentBranches,
@@ -295,11 +296,16 @@ describe('syncEnvironmentBranches', () => {
 
   it('turns an error on one target into Failed and goes on', async () => {
     const { result, spies } = run({ compare: { [`${UAT}..${SHA}`]: commits(1) } });
-    spies.compareRefs.mockRejectedValueOnce(new Error('500 Internal Server Error'));
+    spies.compareRefs.mockRejectedValueOnce(setErrorSource(new Error('500 Internal Server Error'), 'the GitLab API'));
 
     const synced = await result;
 
-    expect(synced.targets[0]).toMatchObject({ target: LDV, status: 'Failed', detail: '500 Internal Server Error' });
+    expect(synced.targets[0]).toMatchObject({
+      target: LDV,
+      status: 'Failed',
+      detail: '500 Internal Server Error',
+      errorSource: 'the GitLab API',
+    });
     expect(synced.targets[1].status).toBe('Merged');
   });
 

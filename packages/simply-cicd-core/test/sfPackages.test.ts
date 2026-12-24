@@ -132,6 +132,37 @@ describe('installPackageDependencies', () => {
     expect(options.wait?.minutes).toBe(Duration.minutes(120).minutes);
   });
 
+  it('says a failed install came from Salesforce before reporting it', async () => {
+    const error = Object.assign(new Error('Encountered errors installing the package!'), {
+      name: 'PackageInstallError',
+    });
+    installPackageDependenciesCoreMock.mockRejectedValueOnce(error);
+
+    await expect(installPackageDependencies()).rejects.toBe(error);
+
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      [
+        'This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.',
+      ],
+      ['Failed to install packaged dependencies.'],
+      ['PackageInstallError: Encountered errors installing the package!'],
+    ]);
+  });
+
+  it.each([
+    'ApiVersionTooLowError',
+    'InvalidPackage2IdError',
+    'InvalidSubscriberPackageVersionIdError',
+    'PackageInstallCanceledError',
+    'TargetDevHubMissingError',
+  ])("doesn't blame Salesforce for %s, a check made before calling it", async (name) => {
+    installPackageDependenciesCoreMock.mockRejectedValueOnce(Object.assign(new Error('bad config'), { name }));
+
+    await expect(installPackageDependencies()).rejects.toThrow('bad config');
+
+    expect(vi.mocked(logger.error).mock.calls[0]).toEqual(['Failed to install packaged dependencies.']);
+  });
+
   it('forwards library progress to the logger, de-duplicating repeated status updates', async () => {
     installPackageDependenciesCoreMock.mockImplementationOnce(
       async ({ progress }: InstallPackageDependenciesOptions) => {

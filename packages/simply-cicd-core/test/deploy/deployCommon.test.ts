@@ -26,6 +26,7 @@ import { createVcsProvider } from '../../src/vcs/index.js';
 // Deterministic, non-ANSI log output for exact-string assertions below (chalk.bold(...) is used
 // throughout deployCommon.ts for terminal emphasis).
 chalk.level = 0;
+import { getErrorSource } from '../../src/errorSource.js';
 import { logger } from '../../src/logger.js';
 import { runApexTests as runApexTestsCommon } from '../../src/sfApex.js';
 import { installPackageDependencies as installPackageDependenciesCommon } from '../../src/sfPackages.js';
@@ -683,6 +684,7 @@ describe('deployCommon', () => {
         await runDeploymentSteps({ ...baseRunConfig, stage: 'deploy-unpackaged' });
       } catch (e) {
         expect((e as Error & { job?: string }).job).toBe('JOB-FAIL');
+        expect(getErrorSource(e)).toMatch(/^the deploy script job-fail\/bin\/\S+$/);
       }
 
       const wasCompleted = vi.mocked(fsPromises.writeFile).mock.calls.some((call) => {

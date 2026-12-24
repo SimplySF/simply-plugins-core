@@ -18,6 +18,7 @@ import { promises as fs } from 'node:fs';
 import { execa } from 'execa';
 import { getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { VersionTagFormat } from './versionTagFormat.js';
 
@@ -96,6 +97,7 @@ export async function determinePackageChanges(options: DeterminePackageChangesOp
   try {
     ({ packageChanged, lastTag } = await detectPackageChanges());
   } catch (err) {
+    logErrorSource(err);
     logger.error(`Error during change detection: ${(err as Error).message}. Defaulting to full build.`);
     packageChanged = true;
     lastTag = '';
