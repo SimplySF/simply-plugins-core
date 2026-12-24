@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.4...@simplysf/simply-data-core@2.0.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+- **simply-data-core:** over REST, blank values are sent to Salesforce instead
+  of being left out, so they can clear fields. toRestRecord changes in the
+  same way. To leave a field alone, omit its key or use a Bulk API.
+
+### Features
+
+- **simply-data-core:** take JavaScript values in importRecords ([#374](https://github.com/SimplySF/simply-plugins-core/issues/374)) ([5e36cf4](https://github.com/SimplySF/simply-plugins-core/commit/5e36cf4f9c9f5554c70dfd061ece58a6dfb11ba5))
+
 ## [1.0.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.3...@simplysf/simply-data-core@1.0.4) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-data-core
