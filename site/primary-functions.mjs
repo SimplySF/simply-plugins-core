@@ -16,7 +16,6 @@ export const primaryFunctions = {
   ],
   'simply-data-core': [
     'importRecords',
-    'readCsvRecords',
     'exportRecords',
     'uploadContentVersion',
     'downloadContentVersion',

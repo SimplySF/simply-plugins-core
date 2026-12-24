@@ -21,7 +21,6 @@ Start with these. Each one links to a worked example below.
 | You want to…                                                               | Use                                                                        |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Insert, update, upsert, or delete records through the REST or Bulk API     | [`importRecords`](#importing-records-with-a-choice-of-api)                 |
-| Read a CSV file as records, ready to import                                | [`readCsvRecords`](#importing-records-with-a-choice-of-api)                |
 | Export a query to a CSV file, choosing the API, delimiter, and line ending | [`exportRecords`](#exporting-a-query-to-csv)                               |
 | Upload a file to an org                                                    | [`uploadContentVersion`](#uploading-and-downloading-files)                 |
 | Download a file from an org                                                | [`downloadContentVersion`](#uploading-and-downloading-files)               |

@@ -31,7 +31,6 @@ Import and export records, files, and notes. [Guide](/guides/simply-data-core/) 
 | You want to…                                                               | Use                                                                                                 |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Insert, update, upsert, or delete records through the REST or Bulk API     | [`importRecords`](/guides/simply-data-core/#importing-records-with-a-choice-of-api)                 |
-| Read a CSV file as records, ready to import                                | [`readCsvRecords`](/guides/simply-data-core/#importing-records-with-a-choice-of-api)                |
 | Export a query to a CSV file, choosing the API, delimiter, and line ending | [`exportRecords`](/guides/simply-data-core/#exporting-a-query-to-csv)                               |
 | Upload a file to an org                                                    | [`uploadContentVersion`](/guides/simply-data-core/#uploading-and-downloading-files)                 |
 | Download a file from an org                                                | [`downloadContentVersion`](/guides/simply-data-core/#uploading-and-downloading-files)               |
