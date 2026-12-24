@@ -111,7 +111,11 @@ export async function* bulkV1Import(
       const rows = batchRecords.map((record) => toBulkRecord(record, options.operation));
       const columns = columnsOf(rows);
       const outcome = Promise.resolve(
-        batch.execute(rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column] ?? ''])))),
+        batch.execute(
+          rows.map((row) =>
+            Object.fromEntries(columns.map((column) => [column, Object.hasOwn(row, column) ? row[column] : ''])),
+          ),
+        ),
       ).then(
         (results) => ({ rows: results as BatchResultRow[] }),
         (error: unknown) => ({ error, batchId: batch.id }),
