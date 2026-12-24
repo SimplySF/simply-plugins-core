@@ -15,7 +15,7 @@
  */
 
 import fs from 'node:fs';
-import { Readable, Transform, type TransformCallback } from 'node:stream';
+import { pipeline as pipelineCallback, Readable, Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { QueryJobV2, type QueryJobInfoV2 } from '@jsforce/jsforce-node/lib/api/bulk2.js';
 import { Connection, SfError } from '@salesforce/core';
@@ -167,7 +167,10 @@ async function* iterateResultChunks(conn: Connection, resultsPath: string): Asyn
 
   while (locator !== 'null') {
     const page = await fetchResultPage(conn, locator ? `${resultsPath}?locator=${locator}` : resultsPath); // eslint-disable-line no-await-in-loop
-    const source: AsyncIterable<Buffer> = firstPage ? page.stream : page.stream.pipe(new SkipFirstLineTransform());
+    // Not pipe(), which would leave a connection lost mid-page uncaught.
+    const source: AsyncIterable<Buffer> = firstPage
+      ? page.stream
+      : pipelineCallback(page.stream, new SkipFirstLineTransform(), () => undefined);
 
     // eslint-disable-next-line no-await-in-loop
     for await (const chunk of source) {

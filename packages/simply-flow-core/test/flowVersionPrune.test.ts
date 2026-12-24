@@ -62,7 +62,7 @@ describe('obsolete Flow version pruning', () => {
       const [soql, options] = autoFetchQuery.firstCall.args;
       expect(soql).toContain("Status = 'Obsolete'");
       expect(soql).toContain("Definition.DeveloperName IN ('My_Flow','Other_Flow')");
-      expect(options).toStrictEqual({ tooling: true });
+      expect(options).toMatchObject({ tooling: true });
     });
 
     it('returns [] without querying when given no names', async () => {

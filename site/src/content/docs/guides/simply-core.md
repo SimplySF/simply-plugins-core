@@ -84,8 +84,8 @@ queryRecords(connection, soql, {
 
 :::note
 Before it fetches anything, `queryRecords` runs a `SELECT COUNT()` version of your query to decide
-which API to use. That's one extra API request per call, and it means any `LIMIT` in your query
-isn't counted when deciding. It's also not usable for Tooling API objects, since Bulk API v2 can't
+which API to use. That's one extra API request per call. Queries Bulk API v2 can't run (aggregates,
+`GROUP BY`, `OFFSET`, `TYPEOF`, child subqueries) skip it and use REST. It's not usable for Tooling API objects, since Bulk API v2 can't
 query them. Use `connection.tooling.query()` or [`chunkedInQuery`](#filtering-on-a-long-list-of-values)
 with `tooling: true` instead.
 :::

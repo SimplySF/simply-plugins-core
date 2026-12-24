@@ -65,8 +65,15 @@ export async function chunkedInQuery<T>(
 
     try {
       // eslint-disable-next-line no-await-in-loop -- chunks must run in sequence to stay within org query limits
-      const result = await connection.autoFetchQuery(buildSoql(inClause), { tooling: options.tooling });
-      records.push(...(result.records as unknown as T[]));
+      const result = await connection.autoFetchQuery(buildSoql(inClause), {
+        tooling: options.tooling,
+        // Without this, autoFetchQuery stops at 10,000 records.
+        maxFetch: Number.MAX_SAFE_INTEGER,
+      });
+      // Not push(...records): a large result would exceed the engine's argument limit.
+      for (const record of result.records as unknown as T[]) {
+        records.push(record);
+      }
     } catch (error) {
       if (!options.tolerateFailure) {
         throw error;

@@ -15,6 +15,7 @@
  */
 
 import fs from 'node:fs';
+import { pipeline } from 'node:stream';
 import { parse } from 'csv-parse';
 
 /**
@@ -54,7 +55,10 @@ export type CsvReadOptions = {
  * @returns The rows, read lazily.
  */
 export function readCsvRecords(filePath: string, options: CsvReadOptions = {}): AsyncIterable<CsvRecord> {
-  return fs
-    .createReadStream(filePath)
-    .pipe(parse({ bom: true, columns: true, delimiter: COLUMN_DELIMITERS[options.columnDelimiter ?? 'COMMA'] }));
+  // pipeline(), not pipe(), so a file that can't be read reaches the caller's loop as an error.
+  return pipeline(
+    fs.createReadStream(filePath),
+    parse({ bom: true, columns: true, delimiter: COLUMN_DELIMITERS[options.columnDelimiter ?? 'COMMA'] }),
+    () => undefined,
+  );
 }

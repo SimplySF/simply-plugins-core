@@ -45,4 +45,12 @@ describe('readCsvRecords', () => {
     ]);
     expect(await countCsvRows(file, { columnDelimiter: 'TAB' })).toBe(2);
   });
+
+  it('rejects when the file cannot be read', async () => {
+    await expect(
+      (async () => {
+        for await (const record of readCsvRecords('/no/such/file.csv')) void record;
+      })(),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 });

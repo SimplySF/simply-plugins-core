@@ -64,6 +64,9 @@ What to know:
   only `Id`).
 - **Same file on every API.** Relationship columns like `Account.External__c` work everywhere (REST
   sends them as nested objects). Blank cells are skipped everywhere, so a blank can't clear a field.
+- **Columns.** Records don't all need the same keys. Bulk API 2.0 needs its columns up front, though, so
+  they're read from the first 2,000 records. If a later record has another column, the job is aborted
+  with `UnexpectedColumnError`.
 - **Memory.** Rows are read lazily, except that Bulk API v1 keeps each batch's rows until its results
   arrive, because it returns results by position.
 
