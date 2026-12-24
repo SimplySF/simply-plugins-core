@@ -15,7 +15,6 @@
  */
 
 import { SfError, type Connection } from '@salesforce/core';
-import type { CsvRecord } from './csvFormat.js';
 import { MAX_BATCH_SIZE, type ImportApi, type ImportRecordResult, type ImportRecordsOptions } from './importTypes.js';
 import { isDelete } from './importRecordUtils.js';
 import { restImport } from './restImport.js';
@@ -121,7 +120,7 @@ export function estimateImportRequests(api: ImportApi, rowCount: number, batchSi
  * @param iterator - The source, positioned after `first`.
  * @yields Every record, in order.
  */
-async function* prepend(first: CsvRecord, iterator: AsyncIterator<CsvRecord>): AsyncGenerator<CsvRecord> {
+async function* prepend<R>(first: R, iterator: AsyncIterator<R> | Iterator<R>): AsyncGenerator<R> {
   yield first;
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- reading a stream in order
@@ -138,26 +137,35 @@ async function* prepend(first: CsvRecord, iterator: AsyncIterator<CsvRecord>): A
  * {@link validateImportColumns}), all before any request. Records are read lazily, so a large file
  * isn't loaded into memory, except that Bulk API v1 keeps each batch's rows until its results arrive.
  *
+ * Values can be CSV text or JavaScript values: numbers, booleans, `Date`, `null`, and parents as nested
+ * objects or dotted columns. The chosen API decides how a field is cleared, as when calling it directly:
+ *
+ * - `rest`: `null` clears the field. `''` is sent too, and Salesforce decides; `#N/A` is ordinary text.
+ * - `bulk` and `bulk2`: `null` and `#N/A` clear the field. `''` leaves it alone.
+ *
+ * `undefined` or a missing key leaves the field alone on every API. A record with a value no API takes,
+ * such as `NaN` or an array, fails without being sent.
+ *
  * Per-record failures are results, not exceptions. What happens to a whole batch that fails depends
  * on the API: see each one's notes in docs/design/0074-data-export-import.md.
  *
  * @param connection - The org connection.
- * @param records - The rows to write, keyed by field API name. Relationship columns like
- * `Account.External__c` work on every API.
+ * @param records - The records to write, keyed by field API name: an array, a generator, or any other
+ * iterable. Relationship columns like `Account.External__c` work on every API.
  * @param options - The object, operation, API, and API settings.
  * @yields One result per record. REST and Bulk API v1 yield in input order; Bulk API 2.0 yields
- * successes, then failures, then unprocessed records.
+ * successes, then failures, then unprocessed records, then records that weren't sent.
  * @throws {SfError} From the validators, before any request; and `BulkJobIncompleteError` when a Bulk
  * API 2.0 job doesn't finish.
  */
-export async function* importRecords(
+export async function* importRecords<R extends object>(
   connection: Connection,
-  records: AsyncIterable<CsvRecord>,
+  records: AsyncIterable<R> | Iterable<R>,
   options: ImportRecordsOptions,
-): AsyncGenerator<ImportRecordResult> {
+): AsyncGenerator<ImportRecordResult<R>> {
   validateImportOptions(options);
 
-  const iterator = records[Symbol.asyncIterator]();
+  const iterator = Symbol.asyncIterator in records ? records[Symbol.asyncIterator]() : records[Symbol.iterator]();
   const first = await iterator.next();
   if (first.done) {
     return;

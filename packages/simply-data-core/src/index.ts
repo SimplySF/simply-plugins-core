@@ -51,6 +51,7 @@ export {
   MAX_BATCH_SIZE,
   type ImportApi,
   type ImportOperation,
+  type ImportRecordError,
   type ImportRecordResult,
   type ImportRecordsOptions,
 } from './importTypes.js';
@@ -60,7 +61,7 @@ export {
   validateImportColumns,
   validateImportOptions,
 } from './importRecords.js';
-export { toRestRecord } from './restImport.js';
+export { toRestRecord } from './importValues.js';
 export {
   EXPORT_APIS,
   exportRecords,

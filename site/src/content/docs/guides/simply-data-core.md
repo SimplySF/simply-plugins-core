@@ -61,14 +61,50 @@ What to know:
   naming the job, since its results can't be read until it finishes.
 - **Order.** REST and Bulk API v1 yield results in input order. Bulk API 2.0 yields successes, then
   failures, then unprocessed records, and each `record` is the row as the API returns it (for deletes,
-  only `Id`).
-- **Same file on every API.** Relationship columns like `Account.External__c` work everywhere (REST
-  sends them as nested objects). Blank cells are skipped everywhere, so a blank can't clear a field.
+  only `Id`). `matchInput: true` gives you your own record back instead, but holds them all in memory until
+  the job ends.
+- **Relationships.** Name a parent by its external ID, as a nested object, `Account: { External__c }`, or a
+  dotted column, `Account.External__c`. Both work on every API.
+- **Errors.** `error` is one line of text. `errors` has each failure's `code`, `message`, and `fields`, so you
+  can test for `UNABLE_TO_LOCK_ROW` without reading text.
 - **Columns.** Records don't all need the same keys. Bulk API 2.0 needs its columns up front, though, so
   they're read from the first 2,000 records. If a later record has another column, the job is aborted
   with `UnexpectedColumnError`.
 - **Memory.** Rows are read lazily, except that Bulk API v1 keeps each batch's rows until its results
   arrive, because it returns results by position.
+
+### Values, and clearing a field
+
+Records can come from any iterable, such as an array, a generator, or `queryTyped`, and can hold JavaScript values as well as
+CSV text. How a field is cleared follows the API you chose:
+
+| Value                       | `rest`                            | `bulk` and `bulk2`                |
+| --------------------------- | --------------------------------- | --------------------------------- |
+| `null`                      | Clears the field                  | Clears the field (sent as `#N/A`) |
+| `'#N/A'`                    | Sent as text                      | Clears the field                  |
+| `''`, or a blank CSV cell   | Sent as it is; Salesforce decides | Leaves the field alone            |
+| `undefined`, or no such key | Leaves the field alone            | Leaves the field alone            |
+| Number, boolean, `Date`     | Sent as that value                | Sent as text                      |
+
+```ts
+const accounts = [{ Id: '001…', IsActive__c: false, AnnualRevenue: null }];
+
+for await (const result of importRecords(connection, accounts, {
+  sobject: 'Account',
+  operation: 'update',
+  api: 'rest',
+})) {
+  if (!result.success) console.error(result.record.Id, result.errors);
+}
+```
+
+For a date-only field, pass `'YYYY-MM-DD'` text rather than a `Date`. A record with `NaN`, infinity, or an array
+fails without being sent, with the code `INVALID_VALUE`, and the other records go on.
+
+:::caution[Upgrading from 1.x]
+Blank values used to be left out over REST. They're now sent, so they can clear fields. If a CSV has blank
+cells that should leave the field alone, remove the column or use a Bulk API.
+:::
 
 For an API budget check, `estimateImportRequests(api, rowCount, batchSize)` counts the requests that
 are known up front. Polling isn't counted.

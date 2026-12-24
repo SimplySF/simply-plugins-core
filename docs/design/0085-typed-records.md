@@ -95,8 +95,10 @@ importRecords(connection, records, {
 - **To leave a field alone over REST,** leave out its key. From a CSV, that means removing the column, or using
   a Bulk API.
 - **`NaN` and infinity** are rejected because JSON turns them into `null`, which would clear the field.
-- **A null parent object** (`Account: null`) fails the record over Bulk, since it doesn't say which column to
-  clear. Use `Account: { External__c: null }` or the lookup field itself.
+- **A null parent object** (`Account: null`) is sent as a field called `Account`, which Salesforce rejects, since
+  nothing shows whether a key is a parent or a field. To clear a lookup, use `Account: { External__c: null }` or
+  the lookup field itself.
+- **`attributes`**, which `connection.query()` puts on records, is left out.
 - **Parents read for display** shouldn't be passed back. `Owner: { Name }` in a write means "find the owner by
   this field", so pick out the fields to write, as with Salesforce's own APIs.
 - **Deletes** send only `Id`, so none of this applies to them.
@@ -104,11 +106,12 @@ importRecords(connection, records, {
 
 **Results** keep their shape, with additions:
 
-- `error` stays one line of text. `errors: { code, message, fields }[]` is added next to it.
+- `error` stays one line of text. `errors: { code, message, fields }[]` is added next to it, on failures only.
 - `record` is the caller's own record over `rest` and `bulk`. Over `bulk2` it is Salesforce's text copy of the
   row, as today, because results arrive out of order.
 - `matchInput: true` makes `bulk2` return the caller's own record too. It is off by default because it holds
-  the whole input in memory until the job ends.
+  the whole input in memory until the job ends. Rows are matched by their content, and one that Salesforce returns with
+  different text keeps Salesforce's copy.
 
 ### `simply data import` in `simply-plugins`
 
