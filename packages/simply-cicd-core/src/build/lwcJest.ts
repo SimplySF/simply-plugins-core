@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execa } from 'execa';
+import { logErrorSource, withErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 
 /** Where `runLwcJest` writes the JUnit report, mirroring `runApexTests`'s `./test-results/apex`. */
@@ -76,6 +77,7 @@ export default async () => {
 }
 
 function failRun(options: RunLwcJestOptions, message: string, error: unknown): RunLwcJestResult {
+  logErrorSource(error);
   logger.error(message);
   if (options.failOnTestFailure) {
     throw new Error(message, { cause: error });
@@ -120,11 +122,13 @@ export async function runLwcJest(options: RunLwcJestOptions): Promise<RunLwcJest
       reporterArgs = [`--config=${wrapperConfig}`];
     }
 
-    await execa('npx', ['sfdx-lwc-jest', '--coverage', '--', '--passWithNoTests', ...reporterArgs], {
-      cwd: projectDir,
-      stdio: 'inherit',
-      env: { JEST_JUNIT_OUTPUT_DIR: LWC_JEST_RESULTS_DIR, JEST_JUNIT_OUTPUT_NAME: LWC_JEST_RESULTS_FILE },
-    });
+    await withErrorSource('LWC Jest', () =>
+      execa('npx', ['sfdx-lwc-jest', '--coverage', '--', '--passWithNoTests', ...reporterArgs], {
+        cwd: projectDir,
+        stdio: 'inherit',
+        env: { JEST_JUNIT_OUTPUT_DIR: LWC_JEST_RESULTS_DIR, JEST_JUNIT_OUTPUT_NAME: LWC_JEST_RESULTS_FILE },
+      }),
+    );
   } catch (error) {
     return failRun(options, 'LWC Jest tests failed.', error);
   } finally {

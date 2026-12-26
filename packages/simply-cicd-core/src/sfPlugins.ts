@@ -21,6 +21,7 @@ import { execa } from 'execa';
 import { DEFAULT_DEPLOYMENT_PLUGINS } from './config/defaultDeploymentPlugins.js';
 import { TRUSTED_PLUGINS } from './config/trustedPlugins.js';
 import { runSf } from './exec/sfCli.js';
+import { logErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { loadCicdSfDevRc } from './sfConfig.js';
 
@@ -32,6 +33,7 @@ export async function installPlugin(plugin: string, debug = false, cwd: string =
     await runSf(['plugins', 'install', plugin], { stdio: 'pipe', cwd });
     logger.success(`Successfully installed ${plugin} plugin.`);
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Failed to install ${plugin} plugin.`);
     logger.error(String(error));
     throw error;
@@ -133,6 +135,7 @@ export async function installFlowDeltaPlugin(debug = false): Promise<void> {
     await execa('npm', ['install', '@syntax-syllogism/flow-delta', '--global'], { stdio: 'pipe' });
     logger.success('Successfully installed @syntax-syllogism/flow-delta plugin.');
   } catch (error) {
+    logErrorSource(error);
     logger.error('Failed to install @syntax-syllogism/flow-delta plugin.');
     logger.error(String(error));
     throw error;

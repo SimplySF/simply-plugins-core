@@ -20,7 +20,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { rollForward } from '../../src/release/rollForward.js';
-import { realGitRunner } from './realGitRunner.js';
 
 // These run real git against a bare remote: the guarantees are about git's behavior, so mocking it
 // would prove little.
@@ -119,7 +118,7 @@ afterEach(() => {
 
 describe('rollForward', () => {
   it('resolves the first roll identity conflict and keeps the source tags in the target history', async () => {
-    const result = await rollForward({ git: realGitRunner, cwd: lead });
+    const result = await rollForward({ cwd: lead });
 
     const hop = result.hops.find(({ target }) => target === 'release/v1.2.0');
     expect(hop?.status).toBe('Rolled');
@@ -133,15 +132,15 @@ describe('rollForward', () => {
     const before = git(remote, 'rev-parse', 'release/v1.2.0');
     const sourceTip = git(remote, 'rev-parse', 'release/v1.1.0');
 
-    await rollForward({ git: realGitRunner, cwd: lead });
+    await rollForward({ cwd: lead });
 
     expect(git(remote, 'rev-parse', 'release/v1.2.0^1')).toBe(before);
     expect(git(remote, 'rev-parse', 'release/v1.2.0^2')).toBe(sourceTip);
   });
 
   it('reports up to date on a second run, and rolls clean when the source moves', async () => {
-    await rollForward({ git: realGitRunner, cwd: lead });
-    const again = await rollForward({ git: realGitRunner, cwd: lead });
+    await rollForward({ cwd: lead });
+    const again = await rollForward({ cwd: lead });
     expect(again.hops.every(({ status }) => status === 'Up to date')).toBe(true);
 
     git(lead, 'switch', '-q', 'release/v1.1.0');
@@ -150,7 +149,7 @@ describe('rollForward', () => {
     git(lead, 'tag', '-a', 'v1.1.0.14', '-m', '04t');
     git(lead, 'push', '-q', 'origin', 'release/v1.1.0', 'v1.1.0.14');
 
-    const third = await rollForward({ git: realGitRunner, cwd: lead });
+    const third = await rollForward({ cwd: lead });
     expect(third.hops.at(-1)?.status).toBe('Rolled');
     expect(git(remote, 'tag', '--merged', 'release/v1.2.0')).toContain('v1.1.0.14');
   });
@@ -161,7 +160,7 @@ describe('rollForward', () => {
     pushAll();
     git(lead, 'switch', '-q', 'release/v1.0.0');
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead, source: 'release/v1.1.0' });
+    const { hops } = await rollForward({ cwd: lead, source: 'release/v1.1.0' });
 
     expect(hops.map(({ target }) => target)).toEqual(['release/v1.2.0', 'release/v1.9.0', 'release/v1.10.0']);
     expect(hops.every(({ status }) => status === 'Rolled')).toBe(true);
@@ -178,20 +177,20 @@ describe('rollForward', () => {
     pushAll();
     const target = git(remote, 'rev-parse', 'release/v1.2.0');
 
-    const first = await rollForward({ git: realGitRunner, cwd: lead });
+    const first = await rollForward({ cwd: lead });
     const [conflict, later] = first.hops.filter(({ source }) => source !== 'release/v1.0.0');
     expect(conflict.status).toBe('Conflict');
     expect(conflict.conflictedFiles).toEqual(['shared.txt']);
     expect(later.status).toBe('Not started');
     expect(git(remote, 'rev-parse', 'release/v1.2.0')).toBe(target);
 
-    await expect(rollForward({ git: realGitRunner, cwd: lead })).rejects.toThrow(/merge is still in progress/);
+    await expect(rollForward({ cwd: lead })).rejects.toThrow(/merge is still in progress/);
 
     fs.writeFileSync(path.join(lead, 'shared.txt'), 'both\n');
     git(lead, 'add', '-A');
     git(lead, 'commit', '-qm', 'resolved');
 
-    const second = await rollForward({ git: realGitRunner, cwd: lead });
+    const second = await rollForward({ cwd: lead });
     expect(second.hops.filter(({ status }) => status === 'Rolled').map(({ target: t }) => t)).toEqual([
       'release/v1.2.0',
       'release/v1.3.0',
@@ -206,7 +205,7 @@ describe('rollForward', () => {
     commit(lead, 'sfdx-project.json', project('1.2.0', { dependencies: [{ package: 'Dep@2.0.0-1' }] }));
     pushAll();
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead });
+    const { hops } = await rollForward({ cwd: lead });
 
     expect(hops.at(-1)?.conflictedFiles).toEqual(['sfdx-project.json']);
     const text = fs.readFileSync(path.join(lead, 'sfdx-project.json'), 'utf8');
@@ -222,7 +221,7 @@ describe('rollForward', () => {
     commit(lead, 'sfdx-project.json', `${JSON.stringify(withAlias, undefined, 2)}\n`);
     pushAll();
 
-    await rollForward({ git: realGitRunner, cwd: lead });
+    await rollForward({ cwd: lead });
 
     const merged = remoteProject('release/v1.2.0');
     expect(merged.packageDirectories[0].versionNumber).toBe('1.2.0.NEXT');
@@ -230,7 +229,7 @@ describe('rollForward', () => {
   });
 
   it('uses a merge message by default, and a message template when given', async () => {
-    await rollForward({ git: realGitRunner, cwd: lead });
+    await rollForward({ cwd: lead });
     expect(git(remote, 'log', '-1', '--format=%s', 'release/v1.2.0')).toBe(
       "Merge branch 'release/v1.1.0' into release/v1.2.0",
     );
@@ -239,15 +238,15 @@ describe('rollForward', () => {
     git(lead, 'pull', '-q', 'origin', 'release/v1.1.0');
     commit(lead, 'fix.txt', 'fix');
     git(lead, 'push', '-q', 'origin', 'release/v1.1.0');
-    await rollForward({ git: realGitRunner, cwd: lead, message: 'chore: PROJ-1 $& {SOURCE} into {TARGET}' });
+    await rollForward({ cwd: lead, message: 'chore: PROJ-1 $& {SOURCE} into {TARGET}' });
     expect(git(remote, 'log', '-1', '--format=%s', 'release/v1.2.0')).toBe(
       'chore: PROJ-1 $& release/v1.1.0 into release/v1.2.0',
     );
   });
 
   it('refuses a blank message or an unknown placeholder before changing anything', async () => {
-    await expect(rollForward({ git: realGitRunner, cwd: lead, message: '  ' })).rejects.toThrow(/empty/);
-    await expect(rollForward({ git: realGitRunner, cwd: lead, message: 'roll {SORCE}' })).rejects.toThrow(/\{SORCE\}/);
+    await expect(rollForward({ cwd: lead, message: '  ' })).rejects.toThrow(/empty/);
+    await expect(rollForward({ cwd: lead, message: 'roll {SORCE}' })).rejects.toThrow(/\{SORCE\}/);
     expect(git(lead, 'branch', '--list', 'roll-forward/*')).toBe('');
   });
 
@@ -256,7 +255,7 @@ describe('rollForward', () => {
     const before = git(remote, 'rev-parse', 'release/v1.2.0');
     const sourceTip = git(remote, 'rev-parse', 'release/v1.1.0');
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead });
+    const { hops } = await rollForward({ cwd: lead });
 
     expect(hops.at(-1)?.status).toBe('Rolled');
     expect(git(lead, 'status', '--porcelain')).toBe('');
@@ -272,17 +271,17 @@ describe('rollForward', () => {
     fs.mkdirSync(path.dirname(hook), { recursive: true });
     fs.writeFileSync(hook, '#!/bin/sh\ngrep -q PROJ- "$1" || { echo "needs a ticket"; exit 1; }\n', { mode: 0o755 });
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead });
+    const { hops } = await rollForward({ cwd: lead });
 
     const rejected = hops.at(-1);
     expect(rejected?.status).toBe('Commit rejected');
     expect(rejected?.commitError).toContain('needs a ticket');
     expect(git(remote, 'rev-parse', 'release/v1.2.0')).toBe(target);
-    await expect(rollForward({ git: realGitRunner, cwd: lead })).rejects.toThrow(/merge is still in progress/);
+    await expect(rollForward({ cwd: lead })).rejects.toThrow(/merge is still in progress/);
 
     git(lead, 'commit', '-qm', 'chore: PROJ-1 roll');
 
-    const finished = await rollForward({ git: realGitRunner, cwd: lead });
+    const finished = await rollForward({ cwd: lead });
     expect(finished.hops.at(-1)?.status).toBe('Rolled');
     expect(git(remote, 'log', '-1', '--format=%s', 'release/v1.2.0')).toBe('chore: PROJ-1 roll');
   });
@@ -290,7 +289,7 @@ describe('rollForward', () => {
   it('never publishes a local-only tag', async () => {
     git(lead, 'tag', 'stray');
 
-    await rollForward({ git: realGitRunner, cwd: lead });
+    await rollForward({ cwd: lead });
 
     expect(git(remote, 'tag')).not.toContain('stray');
   });
@@ -311,12 +310,12 @@ describe('rollForward', () => {
       return true;
     };
 
-    await expect(rollForward({ git: realGitRunner, cwd: lead, confirm: hookedConfirm })).rejects.toThrow(
+    await expect(rollForward({ cwd: lead, confirm: hookedConfirm })).rejects.toThrow(
       /Pushing to release\/v1.2.0 failed/,
     );
     expect(git(remote, 'log', '-1', '--format=%s', 'release/v1.2.0')).toBe('race.txt');
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead });
+    const { hops } = await rollForward({ cwd: lead });
     expect(hops.at(-1)?.status).toBe('Rolled');
     expect(git(remote, 'show', 'release/v1.2.0:race.txt')).toBe('race');
   });
@@ -324,10 +323,10 @@ describe('rollForward', () => {
   it('changes nothing on a dry run or a declined confirmation', async () => {
     const target = git(remote, 'rev-parse', 'release/v1.2.0');
 
-    const dry = await rollForward({ git: realGitRunner, cwd: lead, dryRun: true });
+    const dry = await rollForward({ cwd: lead, dryRun: true });
     expect(dry.hops.at(-1)?.status).toBe('Would roll');
 
-    const declined = await rollForward({ git: realGitRunner, cwd: lead, confirm: () => Promise.resolve(false) });
+    const declined = await rollForward({ cwd: lead, confirm: () => Promise.resolve(false) });
     expect(declined.declined).toBe(true);
 
     expect(git(remote, 'rev-parse', 'release/v1.2.0')).toBe(target);
@@ -338,21 +337,19 @@ describe('rollForward', () => {
     git(lead, 'switch', '-q', 'release/v1.0.0');
     const target = git(remote, 'rev-parse', 'release/v1.2.0');
 
-    const { hops } = await rollForward({ git: realGitRunner, cwd: lead, noPush: true });
+    const { hops } = await rollForward({ cwd: lead, noPush: true });
     expect(hops.at(-1)?.status).toBe('Merged, not pushed');
     expect(git(remote, 'rev-parse', 'release/v1.2.0')).toBe(target);
     expect(git(lead, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('release/v1.0.0');
     expect(git(lead, 'branch', '--list', 'roll-forward/v1.1.0-to-v1.2.0')).toContain('roll-forward');
 
-    const later = await rollForward({ git: realGitRunner, cwd: lead });
+    const later = await rollForward({ cwd: lead });
     expect(later.hops.at(-1)?.status).toBe('Rolled');
   });
 
   it('refuses a remote that is not configured, including one that looks like an option', async () => {
-    await expect(rollForward({ git: realGitRunner, cwd: lead, remote: 'upstream' })).rejects.toThrow(
-      /not a configured remote/,
-    );
-    await expect(rollForward({ git: realGitRunner, cwd: lead, remote: '--upload-pack=touch pwned' })).rejects.toThrow(
+    await expect(rollForward({ cwd: lead, remote: 'upstream' })).rejects.toThrow(/not a configured remote/);
+    await expect(rollForward({ cwd: lead, remote: '--upload-pack=touch pwned' })).rejects.toThrow(
       /not a configured remote/,
     );
     expect(fs.existsSync(path.join(lead, 'pwned'))).toBe(false);
@@ -361,18 +358,18 @@ describe('rollForward', () => {
   it('refuses a shallow clone, a dirty tree, a backward roll, and a version that disagrees with its name', async () => {
     const shallow = path.join(root, 'shallow');
     git(root, 'clone', '-q', '--depth', '1', '--no-single-branch', `file://${remote}`, shallow);
-    await expect(rollForward({ git: realGitRunner, cwd: shallow })).rejects.toThrow(/shallow clone/);
+    await expect(rollForward({ cwd: shallow })).rejects.toThrow(/shallow clone/);
 
-    await expect(
-      rollForward({ git: realGitRunner, cwd: lead, source: 'release/v1.2.0', target: 'release/v1.1.0' }),
-    ).rejects.toThrow(/lower version/);
+    await expect(rollForward({ cwd: lead, source: 'release/v1.2.0', target: 'release/v1.1.0' })).rejects.toThrow(
+      /lower version/,
+    );
 
     git(lead, 'switch', '-q', '-c', 'release/v1.4.0', 'release/v1.2.0');
     commit(lead, 'bystander.txt', 'x');
     pushAll();
-    await expect(rollForward({ git: realGitRunner, cwd: lead })).rejects.toThrow(/doesn't match its name/);
+    await expect(rollForward({ cwd: lead })).rejects.toThrow(/doesn't match its name/);
 
     fs.writeFileSync(path.join(lead, 'bystander.txt'), 'dirty');
-    await expect(rollForward({ git: realGitRunner, cwd: lead })).rejects.toThrow(/uncommitted changes/);
+    await expect(rollForward({ cwd: lead })).rejects.toThrow(/uncommitted changes/);
   });
 });

@@ -27,6 +27,7 @@ import {
 } from '@simplysf/simply-core';
 import { withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { appendToEnvFile } from '../env.js';
+import { setErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import {
   getPackage2Info,
@@ -300,10 +301,13 @@ async function stageDependencies(
     // eslint-disable-next-line no-await-in-loop -- as above
     const response = await fetch(location.url, { headers: requestHeaders(target.header) });
     if (!response.ok) {
-      throw new Error(
-        `Could not download the aer package for dependency ${label} from ${forLog(location.url)} ` +
-          // eslint-disable-next-line no-await-in-loop -- as above
-          `(HTTP ${response.status}${await responseExcerpt(response)}). Has its pipeline published it?`,
+      throw setErrorSource(
+        new Error(
+          `Could not download the aer package for dependency ${label} from ${forLog(location.url)} ` +
+            // eslint-disable-next-line no-await-in-loop -- as above
+            `(HTTP ${response.status}${await responseExcerpt(response)}). Has its pipeline published it?`,
+        ),
+        'the aer package repository',
       );
     }
     // eslint-disable-next-line no-await-in-loop -- as above
@@ -364,7 +368,9 @@ async function buildPackage(
       'has no --default-namespace, so this package cannot be built as an aer package yet.';
   }
 
-  throw new Error(message);
+  // No exit code means aer never started, so it isn't what reported this.
+  const error = new Error(message);
+  throw result.exitCode === undefined ? error : setErrorSource(error, 'aer');
 }
 
 /** `PUT` the package, with a SHA-256 header Artifactory verifies and other repositories ignore. */
@@ -381,9 +387,12 @@ async function upload(file: string, target: PublishTarget): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error(
-      `Uploading ${target.location.file} to ${forLog(target.location.url)} failed ` +
-        `(HTTP ${response.status}${await responseExcerpt(response)}).`,
+    throw setErrorSource(
+      new Error(
+        `Uploading ${target.location.file} to ${forLog(target.location.url)} failed ` +
+          `(HTTP ${response.status}${await responseExcerpt(response)}).`,
+      ),
+      'the aer package repository',
     );
   }
 }

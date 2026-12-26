@@ -18,8 +18,11 @@ import { SfError, SfProject } from '@salesforce/core';
 import type { Duration } from '@salesforce/kit';
 import { ComponentSet, ComponentSetBuilder, ComponentStatus, RequestStatus } from '@salesforce/source-deploy-retrieve';
 import { SourceTracking } from '@salesforce/source-tracking';
+import { logErrorSource, setErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { resolveOrg } from './resolveOrg.js';
+
+const ERROR_SOURCE = 'the Salesforce deployment';
 
 export type DeployProjectSourceOptions = {
   /** The org to deploy to. Omit to use the default target org. */
@@ -77,10 +80,12 @@ export async function deployProjectSource(options: DeployProjectSourceOptions): 
   }
 
   logger.info(`Deploying ${componentSet.size} components...`);
-  const deploy = await componentSet.deploy({
-    usernameOrConnection: org.getConnection(),
-    apiOptions: { checkOnly: false, ignoreWarnings, rest: false, rollbackOnError: true, purgeOnDelete: false },
-  });
+  const deploy = await withErrorSource(ERROR_SOURCE, () =>
+    componentSet.deploy({
+      usernameOrConnection: org.getConnection(),
+      apiOptions: { checkOnly: false, ignoreWarnings, rest: false, rollbackOnError: true, purgeOnDelete: false },
+    }),
+  );
   let lastProgress = '';
   deploy.onUpdate((response) => {
     const progress = `Deploy ${response.id}: ${response.status} (${response.numberComponentsDeployed}/${response.numberComponentsTotal} components, ${response.numberTestsCompleted}/${response.numberTestsTotal} tests)`;
@@ -90,19 +95,26 @@ export async function deployProjectSource(options: DeployProjectSourceOptions): 
     }
   });
 
-  const result = await deploy.pollStatus({ timeout: wait });
+  const result = await withErrorSource(ERROR_SOURCE, () => deploy.pollStatus({ timeout: wait }));
   const { status } = result.response;
   if (status !== RequestStatus.Succeeded) {
     const failures = result.getFileResponses().filter((file) => file.state === ComponentStatus.Failed);
+    const errorMessage = result.response.errorMessage ? ` ${result.response.errorMessage}` : '';
+    const error = setErrorSource(
+      new SfError(
+        `Deploy ${deploy.id ?? ''} finished with status ${status} (${failures.length} component failures).${errorMessage}`,
+        'DeployFailed',
+      ),
+      ERROR_SOURCE,
+    );
+    if (failures.length > 0) {
+      logErrorSource(error);
+    }
     for (const failure of failures) {
       const reason = 'error' in failure ? failure.error : '';
       logger.error(`${failure.type} ${failure.fullName}: ${reason}`);
     }
-    const errorMessage = result.response.errorMessage ? ` ${result.response.errorMessage}` : '';
-    throw new SfError(
-      `Deploy ${deploy.id ?? ''} finished with status ${status} (${failures.length} component failures).${errorMessage}`,
-      'DeployFailed',
-    );
+    throw error;
   }
 
   return { deployId: deploy.id, status, componentCount: componentSet.size };

@@ -135,6 +135,10 @@ describe('defaultGitRunner', () => {
     expect(error.message).not.toMatch(/^Command failed/);
   });
 
+  it('refuses a clone URL that names a local path', async () => {
+    await expect(defaultGitRunner(['ls-remote', process.cwd()])).rejects.toThrow("transport 'file' not allowed");
+  });
+
   it('returns trimmed stdout', async () => {
     await expect(defaultGitRunner(['--version'])).resolves.toMatch(/^git version \S+$/);
   });

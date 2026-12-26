@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import { defaultGitRunner, executeGit, type GitRunner } from '@simplysf/simply-core';
+import { defaultGitRunner, executeGit } from '@simplysf/simply-core';
 
 // Git for the developer-run happy-soup commands. Every call passes an argument array, never a shell
 // string, and nothing here forces a checkout, resets, or force-pushes.
 
 /** Runs git without prompting, so a missing credential fails instead of waiting on a hidden prompt. */
-export async function runGit(cwd: string, args: string[], git: GitRunner = defaultGitRunner): Promise<string> {
-  return git(args, { cwd });
+export async function runGit(cwd: string, args: string[]): Promise<string> {
+  return defaultGitRunner(args, { cwd });
 }
 
 export async function gitSucceeds(cwd: string, args: string[]): Promise<boolean> {
@@ -53,8 +53,8 @@ export async function assertCleanWorkingTree(cwd: string): Promise<void> {
 }
 
 /** Fetches the remote's branches into its remote-tracking refs, pruning deleted ones. Tags aren't needed here. */
-export async function fetchRemote(cwd: string, remote: string, git: GitRunner = defaultGitRunner): Promise<void> {
-  await runGit(cwd, ['fetch', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`], git);
+export async function fetchRemote(cwd: string, remote: string): Promise<void> {
+  await runGit(cwd, ['fetch', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`]);
 }
 
 export const localBranchExists = (cwd: string, branch: string): Promise<boolean> =>

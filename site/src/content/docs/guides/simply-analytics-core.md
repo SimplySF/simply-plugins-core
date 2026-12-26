@@ -1,6 +1,6 @@
 ---
 title: simply-analytics-core
-description: Usage examples for @simplysf/simply-analytics-core.
+description: The primary functions of @simplysf/simply-analytics-core, with worked examples.
 ---
 
 Report-to-SOQL conversion: turns a Salesforce report, from a `.report-meta.xml` file or an org,
@@ -13,6 +13,17 @@ npm install @simplysf/simply-analytics-core
 
 The org examples below assume you already have an authenticated `@salesforce/core` `Connection`, as
 described in [Get Started](/getting-started/).
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                    | Use                                                                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Turn a report into the SOQL query for the same records          | [`reportToSoql`](#converting-a-report-from-an-org)                                                                   |
+| Read a report from an org                                       | [`readOrgReport`](#converting-a-report-from-an-org)                                                                  |
+| Read a report from a `.report-meta.xml` file                    | [`parseReport`](#converting-a-report-from-source)                                                                    |
+| Tell the conversion about your fields, from an org or a project | [`orgSchemaResolver`](#converting-a-report-from-source), [`projectSchemaResolver`](#converting-a-report-from-source) |
 
 ## Converting a report from an org
 

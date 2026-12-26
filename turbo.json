@@ -1,0 +1,32 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "cacheMaxAge": "14d",
+  "concurrency": "100%",
+  "globalDependencies": ["eslint.config.mjs", "tsconfig.json", "vitest.config.ts", "vitest.setup.ts"],
+  "tasks": {
+    "compile": {
+      "dependsOn": ["^compile"],
+      "inputs": ["$TURBO_DEFAULT$", "!CHANGELOG.md", "!README.md"],
+      "outputs": ["lib/**", "*.tsbuildinfo"],
+      "outputLogs": "new-only"
+    },
+    "lint": {
+      "dependsOn": ["^compile"],
+      "inputs": ["$TURBO_DEFAULT$", "!CHANGELOG.md", "!README.md"],
+      "outputLogs": "new-only"
+    },
+    "test:compile": {
+      "dependsOn": ["compile"],
+      "inputs": ["$TURBO_DEFAULT$", "!CHANGELOG.md", "!README.md"],
+      "outputLogs": "new-only"
+    },
+    "test:only": {
+      "dependsOn": ["compile"],
+      "inputs": ["$TURBO_DEFAULT$", "!CHANGELOG.md", "!README.md"],
+      "outputLogs": "new-only"
+    },
+    "format": {
+      "cache": false
+    }
+  }
+}

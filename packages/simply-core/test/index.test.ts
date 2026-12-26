@@ -16,7 +16,6 @@
 
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/index.js';
-import { listVcsProviderKinds } from '../src/vcs/registry.js';
 
 /**
  * Pins down this package's public API surface. Types are erased at runtime and so can't be checked
@@ -26,15 +25,16 @@ import { listVcsProviderKinds } from '../src/vcs/registry.js';
  *
  * Updating this list is expected when the API deliberately grows. A test failure from a removed or
  * renamed key is the signal to treat the change as breaking (see `src/index.ts`'s header comment).
- *
- * This file must not import `src/vcs/index.ts`. That module registers the built-in providers on a
- * process-global map, and the registration check below has to see the map before that happens.
  */
 describe('package root', () => {
   it('exports the expected set of runtime values', () => {
     expect(Object.keys(api).sort()).toStrictEqual([
       'ALM_PROVIDER_KINDS',
+      'COLUMN_DELIMITERS',
       'DEFAULT_PROBE_PATH',
+      'GitError',
+      'GitHubProvider',
+      'GitLabProvider',
       'IDENTITY_VERIFICATION_MESSAGE',
       'LEGACY_SFDEVRC_FILENAME',
       'LOCAL_PACKAGE_LABEL',
@@ -59,6 +59,7 @@ describe('package root', () => {
       'chunk',
       'chunkedInQuery',
       'createCsvFileWriter',
+      'createVcsProvider',
       'defaultGitRunner',
       'ensureDirectory',
       'escapeSoqlLiteral',
@@ -72,6 +73,7 @@ describe('package root', () => {
       'isPackage2VersionId',
       'isSubscriberPackageId',
       'isSubscriberPackageVersionId',
+      'listVcsProviderKinds',
       'loadJsonConfig',
       'loadJsonConfigSync',
       'loadSfDevRc',
@@ -81,8 +83,11 @@ describe('package root', () => {
       'openSetupSession',
       'parseJsonConfig',
       'queryRecords',
+      'queryTyped',
+      'readCsvRecords',
       'readPackageManifestMembers',
       'readSfdxProject',
+      'registerVcsProvider',
       'resolveAlmProjectKeys',
       'resolveAlmProviderKind',
       'resolvePackageNamesByApiName',
@@ -97,10 +102,5 @@ describe('package root', () => {
       'timestampForFileName',
       'writeRecordsToCsvFile',
     ]);
-  });
-
-  it('does not register a VCS provider', () => {
-    expect(api).not.toHaveProperty('createVcsProvider');
-    expect(listVcsProviderKinds()).toStrictEqual([]);
   });
 });

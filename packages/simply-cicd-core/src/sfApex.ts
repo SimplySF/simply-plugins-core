@@ -19,8 +19,11 @@ import path from 'node:path';
 import { Duration } from '@salesforce/kit';
 import { runApexTestsWithResults, type RunApexTestsWithResultsOptions } from '@simplysf/simply-apex-core';
 import { readSfdxProject } from '@simplysf/simply-core';
+import { logErrorSource, setErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { getOrgConnection } from './sfOrg.js';
+
+const ERROR_SOURCE = 'the Salesforce Apex test run';
 
 export type HasApexTestsOptions = {
   debugMode?: boolean;
@@ -96,7 +99,8 @@ async function executeTestRun(
   options: Omit<RunApexTestsWithResultsOptions, 'connection'>,
 ): Promise<Error | undefined> {
   try {
-    await runApexTestsWithResults({ ...options, connection: await getOrgConnection(alias) });
+    const connection = await getOrgConnection(alias);
+    await withErrorSource(ERROR_SOURCE, () => runApexTestsWithResults({ ...options, connection }));
     return undefined;
   } catch (e) {
     return e as Error;
@@ -110,6 +114,7 @@ async function resolveTestRunId(testRunIdFile: string, execError: Error | undefi
     return (await fs.readFile(testRunIdFile, 'utf-8')).trim();
   } catch (readIdError) {
     if (execError) {
+      logErrorSource(execError);
       logger.error('Apex test run failed.', execError.message);
       throw execError;
     }
@@ -136,8 +141,12 @@ function reportFailingTests(failingTests: NonNullable<ApexTestResult['tests']>):
 }
 
 /** Reads and reports on the JUnit/JSON result file for a completed test run, returning the run's
- * outcome. A read/parse failure here prefers surfacing the run's own execution error (if any). */
-async function processTestResults(resultFilePath: string, execError: Error | undefined): Promise<string | undefined> {
+ * outcome; `testFailure` is what the caller throws for a failed one. A read/parse failure here prefers surfacing the run's own execution error (if any). */
+async function processTestResults(
+  resultFilePath: string,
+  execError: Error | undefined,
+  testFailure: Error,
+): Promise<string | undefined> {
   try {
     const resultsContent = await fs.readFile(resultFilePath, 'utf-8');
     const results = JSON.parse(resultsContent) as ApexTestResult;
@@ -148,6 +157,7 @@ async function processTestResults(resultFilePath: string, execError: Error | und
       return testRunOutcome;
     }
 
+    logErrorSource(testFailure);
     logger.error('Apex test run failed.');
     const failingTests = results.tests ? results.tests.filter((t) => t.Outcome === 'Fail') : [];
 
@@ -161,6 +171,7 @@ async function processTestResults(resultFilePath: string, execError: Error | und
 
     return testRunOutcome;
   } catch (fileError) {
+    logErrorSource(execError);
     logger.error(`Failed to read or parse test result file at ${resultFilePath}.`, (fileError as Error).message);
     if (execError) {
       throw execError;
@@ -199,13 +210,14 @@ export async function runApexTests(options: RunApexTestsOptions): Promise<void> 
   });
   const testRunId = await resolveTestRunId(path.join(testResultsDir, 'test-run-id.txt'), execError);
 
+  const testFailure = setErrorSource(new Error('Apex test run included failures.'), ERROR_SOURCE);
   let testRunOutcome: string | undefined;
   if (testRunId) {
     const resultFilePath = path.join(testResultsDir, `test-result-${testRunId}.json`);
-    testRunOutcome = await processTestResults(resultFilePath, execError);
+    testRunOutcome = await processTestResults(resultFilePath, execError, testFailure);
   }
 
   if (testRunOutcome === 'Failed') {
-    throw new Error('Apex test run included failures.');
+    throw testFailure;
   }
 }

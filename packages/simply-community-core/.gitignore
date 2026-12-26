@@ -25,7 +25,6 @@ npm-shrinkwrap.json
 # -- CLEAN ALL
 *.tsbuildinfo
 .eslintcache
-.wireit
 node_modules
 
 # os specific files

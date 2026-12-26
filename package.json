@@ -15,15 +15,15 @@
   },
   "packageManager": "pnpm@11.21.0",
   "scripts": {
-    "build": "lerna run build",
-    "compile": "lerna run compile",
-    "format": "lerna run format",
-    "lint": "lerna run lint",
+    "build": "turbo run compile lint",
+    "compile": "turbo run compile",
+    "format": "turbo run format",
+    "lint": "turbo run lint",
     "prepare": "husky",
     "reset": "node scripts/reset.mjs",
     "reset:install": "node scripts/reset.mjs --install",
-    "test": "lerna run test",
-    "test:only": "lerna run test:only"
+    "test": "turbo run test:compile test:only lint",
+    "test:only": "turbo run test:only"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.1.0",
@@ -34,6 +34,7 @@
     "@types/debug": "^4.1.12",
     "@types/node": "^26.6.11",
     "@types/sinon": "^22.0.2",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-header": "^3.1.1",
@@ -43,15 +44,14 @@
     "eslint-plugin-unicorn": "^73.0.0",
     "husky": "^9.1.7",
     "lerna": "^10.1.3",
-    "linkinator": "^8.0.3",
     "lint-staged": "^17.5.1",
     "minimatch": "^11.0.10",
     "oclif": "^4.24.0",
     "prettier": "^3.10.3",
     "sinon": "^22.1.0",
     "ts-node": "^10.9.2",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0",
-    "wireit": "^0.14.13"
+    "typescript-eslint": "^8.75.0"
   }
 }

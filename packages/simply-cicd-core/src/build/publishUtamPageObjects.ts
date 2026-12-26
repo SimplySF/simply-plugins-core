@@ -21,6 +21,7 @@ import { execa } from 'execa';
 import { getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
 import { withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { appendToEnvFile } from '../env.js';
+import { withErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { getPackageVersionReport } from '../sfPackages.js';
 import { determineTagSuffix } from './createPackageVersion.js';
@@ -388,10 +389,12 @@ async function buildStagedPackage(
   logger.info('Compiling page objects...');
   // Run the installed compiler's entry point with this same Node rather than going through npx,
   // which would be free to reach the network for a package that is already sitting right here.
-  await execa(process.execPath, [compiler.entry, '-c', compilerConfigPath], {
-    cwd: stagingDir,
-    stdio: options.debug ? 'inherit' : 'pipe',
-  });
+  await withErrorSource('the UTAM compiler', () =>
+    execa(process.execPath, [compiler.entry, '-c', compilerConfigPath], {
+      cwd: stagingDir,
+      stdio: options.debug ? 'inherit' : 'pipe',
+    }),
+  );
   await assertCompiledOutput(stagingDir, target);
   await publishProfilesConfig(stagingDir, target.npmPackageName);
 

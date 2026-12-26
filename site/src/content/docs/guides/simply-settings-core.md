@@ -1,6 +1,6 @@
 ---
 title: simply-settings-core
-description: Usage examples for @simplysf/simply-settings-core.
+description: The primary functions of @simplysf/simply-settings-core, with worked examples.
 ---
 
 State and Country/Territory picklist automation: creating states through Setup and activating them
@@ -14,6 +14,17 @@ npm install @simplysf/simply-settings-core
 Every example below assumes you already have an authenticated `@salesforce/core` `Connection`, as
 described in [Get Started](/getting-started/). Opening a Setup session also needs that connection's token to
 carry the `web` or `full` OAuth scope, which `sf org login web` grants.
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                  | Use                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------ |
+| Download the ISO list of states and provinces | [`fetchIsoCodesStateDefinitions`](#describing-the-states-you-want) |
+| Read your own list of states from JSON        | [`parseStateDefinitions`](#describing-the-states-you-want)         |
+| Create the states an org is missing           | [`createStates`](#creating-missing-states)                         |
+| Make states active and visible                | [`activateStates`](#activating-states)                             |
 
 ## Describing the states you want
 

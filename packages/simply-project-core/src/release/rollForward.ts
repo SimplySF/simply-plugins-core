@@ -19,7 +19,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { defaultGitRunner, executeGit, type GitRunner } from '@simplysf/simply-core';
+import { executeGit } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 import {
   assertKnownRemote,
@@ -93,11 +93,6 @@ export type RollForwardOptions = {
   /** Asked once before anything is changed, with the hops that will be rolled. */
   confirm?: (hops: RollForwardHop[]) => Promise<boolean>;
   cwd?: string;
-  /**
-   * Runs git for this call. Defaults to {@link defaultGitRunner}. Tests that fetch a local path pass
-   * a runner without the protocol lockdown.
-   */
-  git?: GitRunner;
 };
 
 type Hop = RollForwardHop & { pair: ReleaseBranchPair; remoteSource: string; remoteTarget: string };
@@ -171,7 +166,7 @@ async function mergeText(ours: string, base: string, theirs: string): Promise<{ 
       baseFile,
       theirsFile,
     ]);
-    if (exitCode === undefined || exitCode < 0 || exitCode > 127) {
+    if (exitCode > 127) {
       throw new Error(`git merge-file failed on ${PROJECT_FILE}.`);
     }
     return { text: stdout, conflicted: exitCode !== 0 };
@@ -278,9 +273,9 @@ async function holdsFinishedMerge(cwd: string, hop: Hop): Promise<boolean> {
   );
 }
 
-async function pushHop(cwd: string, remote: string, hop: Hop, git: GitRunner): Promise<void> {
-  await runGit(cwd, ['push', '--', remote, `HEAD:refs/heads/${hop.target}`], git);
-  await runGit(cwd, ['fetch', '--', remote, `+refs/heads/${hop.target}:refs/remotes/${remote}/${hop.target}`], git);
+async function pushHop(cwd: string, remote: string, hop: Hop): Promise<void> {
+  await runGit(cwd, ['push', '--', remote, `HEAD:refs/heads/${hop.target}`]);
+  await runGit(cwd, ['fetch', '--', remote, `+refs/heads/${hop.target}:refs/remotes/${remote}/${hop.target}`]);
 }
 
 async function leaveRollBranch(cwd: string, hop: Hop, returnTo: string): Promise<void> {
@@ -295,7 +290,6 @@ async function runHop(
   hop: Hop,
   message: string,
   noPush: boolean | undefined,
-  git: GitRunner,
 ): Promise<boolean> {
   const resumed = await gitSucceeds(cwd, ['show-ref', '--verify', '-q', `refs/heads/${hop.rollBranch}`]);
   if (resumed) {
@@ -333,7 +327,7 @@ async function runHop(
   }
 
   try {
-    await pushHop(cwd, remote, hop, git);
+    await pushHop(cwd, remote, hop);
   } catch (error) {
     // A merge made by this run can simply be made again; one the lead resolved by hand is theirs to keep.
     if (!resumed) {
@@ -364,14 +358,13 @@ const toResult = (hops: Hop[], declined = false): RollForwardResult => ({
 export async function rollForward(options: RollForwardOptions = {}): Promise<RollForwardResult> {
   const remote = options.remote ?? 'origin';
   const message = options.message ?? DEFAULT_MESSAGE;
-  const git = options.git ?? defaultGitRunner;
   assertValidMessage(message, ['{SOURCE}', '{TARGET}']);
   const prefix = options.packageReleaseBranchPrefix ?? 'release/';
   const cwd = await runGit(options.cwd ?? process.cwd(), ['rev-parse', '--show-toplevel']);
 
   await assertKnownRemote(cwd, remote);
   await assertWorkingTreeReady(cwd);
-  await fetchRemote(cwd, remote, git);
+  await fetchRemote(cwd, remote);
 
   const branches = await listReleaseBranches(cwd, remote, prefix);
   const pairs = selectReleasePairs(branches, options.source, options.target);
@@ -398,7 +391,7 @@ export async function rollForward(options: RollForwardOptions = {}): Promise<Rol
   const startCommit = await runGit(cwd, ['rev-parse', 'HEAD']);
 
   for (const hop of pending) {
-    if (!(await runHop(cwd, remote, hop, message, options.noPush, git))) {
+    if (!(await runHop(cwd, remote, hop, message, options.noPush))) {
       if (hop.status === 'Conflict' || hop.status === 'Commit rejected') {
         return toResult(hops);
       }

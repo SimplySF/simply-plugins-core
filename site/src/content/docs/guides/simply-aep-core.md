@@ -1,6 +1,6 @@
 ---
 title: simply-aep-core
-description: Usage examples for @simplysf/simply-aep-core.
+description: The primary functions of @simplysf/simply-aep-core, with worked examples.
 ---
 
 Apex Enterprise Patterns ([fflib](https://github.com/apex-enterprise-patterns/fflib-apex-common),
@@ -15,10 +15,23 @@ npm install @simplysf/simply-aep-core
 Every example below assumes an authenticated `@salesforce/core`-style connection where relevant — see
 [Get Started](/getting-started/).
 
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                        | Use                                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read AT4DX bindings from source or from an org      | [`scanLocalBindings`](#scanning-local-force-app-source-for-at4dx-bindings), [`scanOrgBindings`](#scanning-local-force-app-source-for-at4dx-bindings)                      |
+| See which binding wins for each interface or object | [`resolveBindings`](#scanning-local-force-app-source-for-at4dx-bindings)                                                                                                  |
+| Find broken, duplicate, or ambiguous bindings       | [`validateBindings`](#validating-bindings-for-problems)                                                                                                                   |
+| Create or change a binding, in source or in an org  | [`createBinding`](#creating-and-updating-a-binding), [`updateBinding`](#creating-and-updating-a-binding)                                                                  |
+| Generate an fflib or AT4DX layer, with its tests    | [`generateSelector`](#generating-a-layer), [`generateDomain`](#generating-a-layer), [`generateService`](#generating-a-layer), [`generateUnitOfWork`](#generating-a-layer) |
+| See which consumers would receive a platform event  | [`resolvePlatformEventDistribution`](#simulating-platform-event-distribution)                                                                                             |
+
 ## Scanning local `force-app` source for AT4DX bindings
 
-`scanLocalBindings` reads `AT4DXBinding__mdt`/`AT4DXDomainProcessBinding__mdt`-style custom metadata
-records out of one or more source directories, without deploying anything:
+`scanLocalBindings` reads `ApplicationFactory_*Binding__mdt` custom metadata records (service, selector,
+domain, and unit of work) out of one or more source directories, without deploying anything:
 
 ```ts
 import { scanLocalBindings, resolveBindings, ALL_BINDING_TYPES } from '@simplysf/simply-aep-core';
@@ -61,42 +74,40 @@ import { scanOrgBindings, ALL_BINDING_TYPES } from '@simplysf/simply-aep-core';
 const scan = await scanOrgBindings(connection, ALL_BINDING_TYPES);
 ```
 
-## Building a binding's metadata XML
+## Creating and updating a binding
 
-Useful for anything that wants to generate or update an `AT4DXBinding__mdt` record's `.md-meta.xml`
-without shelling out to a CLI:
-
-```ts
-import { buildBindingXml } from '@simplysf/simply-aep-core';
-
-const xml = buildBindingXml({
-  bindingType: 'Service',
-  key: 'MyServiceInterface',
-  to: 'MyServiceImpl',
-});
-```
-
-## Simulating platform event distribution
-
-`PlatformEvents_Subscription__mdt` records route platform events to consumer classes. Given a scan,
-`resolvePlatformEventDistribution` answers "which consumers would AT4DX invoke for this event, and why
-not the others?" without publishing anything.
+`createBinding` writes a new record to local source (`sourceDir`), deploys it to an org (`connection`), or
+both. It checks the result first, and refuses to write a binding that `validateBindings` would report as an
+error unless you pass `force: true`.
 
 ```ts
-import {
-  resolvePlatformEventDistribution,
-  scanLocalPlatformEventSubscriptions,
-  validatePlatformEventSubscriptions,
-} from '@simplysf/simply-aep-core';
+import { BindingWriteError, createBinding, updateBinding } from '@simplysf/simply-aep-core';
 
-const scan = scanLocalPlatformEventSubscriptions(['force-app/main/default']);
-const issues = validatePlatformEventSubscriptions(scan);
+try {
+  await createBinding(
+    {
+      bindingType: 'Selector',
+      developerName: 'Account_Selector',
+      sobject: 'Account',
+      to: 'AccountsSelector',
+      priority: 1,
+    },
+    { sourceDir: 'force-app/main/default' },
+  );
+} catch (error) {
+  if (error instanceof BindingWriteError) console.error(error.code, error.issues);
+  throw error;
+}
 
-const { matches, misses } = resolvePlatformEventDistribution(
-  { eventBus: 'Order_Event__e', category: 'Fulfillment', eventName: 'OrderShipped' },
-  scan.records,
+// Only the fields you pass change. `sourceDirs` is where to look for the existing record.
+await updateBinding(
+  { bindingType: 'Selector', developerName: 'Account_Selector', priority: 2 },
+  { sourceDirs: ['force-app'] },
 );
 ```
+
+If you only want the XML text, `buildBindingXml(record, { label })` returns it without checking or writing
+anything.
 
 ## Generating a layer
 
@@ -126,3 +137,35 @@ decimals. `renderGenerationPlan(preview, policy?)` defaults to `EXISTS (will fai
 files; use `'overwrite'` or `'skip'` to reflect the chosen apply policy. Dry runs also refuse
 existing files under the default policy. Writes are not atomic; `write-failed` and `cancelled`
 errors include `data.created` so callers can report partial work.
+
+## Simulating platform event distribution
+
+`PlatformEvents_Subscription__mdt` records route platform events to consumer classes. Given a scan,
+`resolvePlatformEventDistribution` answers "which consumers would AT4DX invoke for this event, and why
+not the others?" without publishing anything.
+
+```ts
+import {
+  resolvePlatformEventDistribution,
+  scanLocalPlatformEventSubscriptions,
+  validatePlatformEventSubscriptions,
+} from '@simplysf/simply-aep-core';
+
+const scan = scanLocalPlatformEventSubscriptions(['force-app/main/default']);
+const issues = validatePlatformEventSubscriptions(scan);
+
+const { matches, misses } = resolvePlatformEventDistribution(
+  { eventBus: 'Order_Event__e', category: 'Fulfillment', eventName: 'OrderShipped' },
+  scan.records,
+);
+```
+
+## Other AT4DX records
+
+The other three AT4DX record types follow the same pattern as the bindings above: scan, validate, then create or update.
+
+| Record type                                            | Scan                                                                       | Check or resolve                                                         | Create or update                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Domain process bindings (trigger actions and criteria) | `scanLocalDomainProcessBindings`, `scanOrgDomainProcessBindings`           | `resolveDomainProcessBindings`, `validateDomainProcessBindings`          | `createDomainProcessBinding`, `updateDomainProcessBinding`           |
+| Selector field set inclusions                          | `scanLocalFieldSetInclusions`, `scanOrgFieldSetInclusions`                 | `validateFieldSetInclusions`                                             | `createFieldSetInclusion`, `updateFieldSetInclusion`                 |
+| Platform event subscriptions                           | `scanLocalPlatformEventSubscriptions`, `scanOrgPlatformEventSubscriptions` | `validatePlatformEventSubscriptions`, `resolvePlatformEventDistribution` | `createPlatformEventSubscription`, `updatePlatformEventSubscription` |

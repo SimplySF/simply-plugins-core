@@ -118,7 +118,7 @@ describe('resolvePackageNamesBySubjectId', () => {
 
     await resolvePackageNamesBySubjectId(connection, ['0PS000000000001'], { chunkSize: 10 });
 
-    expect(stub.firstCall.args[1]).to.deep.equal({ tooling: true });
+    expect(stub.firstCall.args[1]).to.deep.include({ tooling: true });
   });
 });
 

@@ -19,6 +19,7 @@ import { defaultGitRunner, isSubscriberPackageVersionId, readSfdxProject } from 
 import { createAlmProvider, type AlmProviderKind } from '../alm/index.js';
 import { findSubscriberPackageVersionIdInEnvFile } from '../build/packageVersionArtifact.js';
 import { VersionTagFormat } from '../build/versionTagFormat.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { NOT_AVAILABLE, renderIssuesFromCommitLog, type CommitStories } from './getCommitStories.js';
 import { normalizeCiJobStatus } from './jobStatus.js';
@@ -155,6 +156,7 @@ export async function getPackageVersionHistory(
   } catch (error) {
     logger.warn(`Could not resolve package version history: ${(error as Error).message}`);
     if (options.debug) {
+      logErrorSource(error);
       logger.error(String(error));
     }
   }

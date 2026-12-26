@@ -1,6 +1,6 @@
 # 0082 — Shared git runner
 
-**Status:** Implemented ([#360](https://github.com/SimplySF/simply-plugins-core/pull/360))
+**Status:** Implemented ([#365](https://github.com/SimplySF/simply-plugins-core/pull/365), first drafted in #360)
 **Package:** `packages/simply-core`; callers in `packages/simply-project-init-core`,
 `packages/simply-cicd-core`, and `packages/simply-project-core`
 **Date:** 2026-12-21
@@ -38,8 +38,12 @@ Add `executeGit` and `defaultGitRunner` to `@simplysf/simply-core`, in `src/git/
 exported from the package root. The module does not import `@simplysf/simply-gitlab-core` and does
 not register a VCS provider. No subpath. The root export is additive.
 
-`executeGit(args, options?)` is the primitive. `options` is `{ cwd?, env? }`. It runs `git` through
-`execFile` with no shell, `maxBuffer` of 16 MiB, and these arguments ahead of `args`:
+`executeGit(args, options?)` is the primitive. `options` is `{ cwd?, env?, untrustedUrl? }`. It runs
+`git` through `execFile` with no shell. The environment is `process.env`, then `GIT_TERMINAL_PROMPT=0`,
+then `options.env`. A git exit, including a non-zero one, resolves `{ stdout, stderr, all, exitCode }`,
+untrimmed. `all` is both streams in the order they were printed, for hook output.
+
+`untrustedUrl: true` puts these arguments ahead of `args`:
 
 ```text
 -c protocol.allow=never
@@ -47,39 +51,38 @@ not register a VCS provider. No subpath. The root export is additive.
 -c protocol.ssh.allow=always
 ```
 
-The environment is `process.env`, then `GIT_TERMINAL_PROMPT=0`, then `options.env`. A git exit,
-including a non-zero one, resolves `{ stdout, stderr, exitCode }` with both streams untrimmed. A
-failure to start git rejects. The rejection message is git's stderr when there is any, otherwise
-`git failed to start`. It is never `Command failed:`, and it never includes `args`.
+It is off by default. CI and release commands use the remotes the user or the CI platform configured,
+and an `http://` GitLab or a local mirror worked before this change. `simply-project-init-core` clones a
+URL that came from a hosting platform's response, so its runner turns it on.
 
-`defaultGitRunner` is the `GitRunner` `simply-project-init-core` publishes today, implemented on
-`executeGit`:
+It rejects only when there is no exit code: git couldn't start (`git failed to start (ENOENT).`, with
+`code` kept), was killed, or printed more than 100 MB, the limit `execa` had. Each says which. No message
+includes `args`, and Node's original error isn't attached, because it holds the command line.
+
+`defaultGitRunner` is built on `executeGit`:
 
 ```ts
-type GitRunner = (
-  args: string[],
-  options?: { cwd?: string; env?: Record<string, string>; trim?: boolean },
-) => Promise<string>;
+type GitRunner = (args: string[], options?: GitOptions & { trim?: boolean }) => Promise<string>;
 ```
 
-`trim` defaults to true, which is what the current runner does. A non-zero exit rejects with
-stderr, or `git <subcommand> failed (exit N).` when stderr is empty. The same text the current
-runner produces.
+`trim` defaults to true. A non-zero exit rejects with a `GitError`: stderr, else stdout (`git commit`
+explains "nothing to commit" there), else `git <subcommand> failed (exit N).`. `simply-cicd-core`'s error
+attribution ([0083](0083-external-error-attribution.md)) recognizes `GitError` by name.
 
-`simply-project-init-core` deletes its `execFile` implementation and re-exports `GitRunner` and
-`defaultGitRunner` from `@simplysf/simply-core`. `gitAuthEnv`, `redactToken`, `cloneProject`, and
+`simply-project-init-core` deletes its `execFile` implementation. It re-exports `GitRunner`, and its
+`defaultGitRunner` is the shared one with `untrustedUrl: true`. `gitAuthEnv`, `redactToken`, `cloneProject`, and
 `commitAndPush` stay there. Its public runtime keys do not change.
 
 `simply-cicd-core` and `simply-project-core` stop calling `execa('git', …)`. Calls that only need
 trimmed stdout use `defaultGitRunner`. Calls that need a non-zero exit or the raw bytes use
 `executeGit`:
 
-| Caller                                                                        | Why `executeGit`                                                 |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `gitSucceeds` in both packages                                                | A missing ref is exit 1, not a thrown error.                     |
-| `readProjectAt`, happy-soup `readFileAt`, and `git show :1:sfdx-project.json` | The file bytes must keep their trailing newline.                 |
-| `commitWithHooks`, `restoreStart`, and the roll-forward merge                 | The exit code and stderr decide the result. Hook text is stderr. |
-| `mergeText` (`git merge-file -p`)                                             | Exit 1 means a conflict and stdout is the merged text.           |
+| Caller                                                                        | Why `executeGit`                                                |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `gitSucceeds` in both packages                                                | A missing ref is exit 1, not a thrown error.                    |
+| `readProjectAt`, happy-soup `readFileAt`, and `git show :1:sfdx-project.json` | The file bytes must keep their trailing newline.                |
+| `commitWithHooks`, `restoreStart`, and the roll-forward merge                 | The exit code and stderr decide the result. Hook text is `all`. |
+| `mergeText` (`git merge-file -p`)                                             | Exit 1 means a conflict and stdout is the merged text.          |
 
 `git merge-file` exits 0 when the merge is clean and 1 through 127 when it conflicted. Both are
 results. An exit below 0 or above 127 still throws.
@@ -91,26 +94,21 @@ dependency goes.
 No `simply-plugins` change. `simply-package-core` does not switch. `buildCiCloneUrl` and
 `buildAuthenticatedRemoteUrl` stay as they are. Step 5 is not in this change.
 
-`createRelease`, `rollForward`, and the happy-soup branch helpers gain an optional `git?: GitRunner`,
-defaulting to `defaultGitRunner`. Their tests that fetch a local bare repo pass a runner that runs
-real git without the protocol block. Production callers omit it. Other git call sites call the
-shared functions directly. Local commands (`status`, `commit`, `tag`, `show`, `merge`) do not open
-a transport, so the lockdown does not change them.
-
-A remote whose URL is a local path or `file://` is refused. `https` and `ssh` still work. That is
-the project-init lockdown, applied to CI and release.
+Tests that fetch and push a local bare repository run through `defaultGitRunner` itself, so they cover
+what production runs.
 
 ## Behavior
 
-| Call                                                                 | Result                                                                                          |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `executeGit(['status'], { cwd })`                                    | `{ stdout, stderr, exitCode }`. The argv git sees starts with the three `-c` protocol settings. |
-| `defaultGitRunner(['status'], { cwd })`                              | Trimmed stdout. Non-zero exit rejects with stderr.                                              |
-| `defaultGitRunner(['show', ref + ':' + path], { cwd, trim: false })` | The file bytes, including a trailing newline.                                                   |
-| `defaultGitRunner` with a token in `env`                             | A failure's message does not contain the token or `Command failed:`.                            |
-| `git merge-file` through `executeGit`                                | Stdout is returned for exit 0 and for a conflict exit.                                          |
-| Fetch or push of a local-path remote through `defaultGitRunner`      | Refused by `protocol.allow=never`.                                                              |
-| `@simplysf/simply-project-init-core` `defaultGitRunner`              | The same function as `@simplysf/simply-core`.                                                   |
+| Call                                                                 | Result                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `executeGit(['status'], { cwd })`                                    | `{ stdout, stderr, all, exitCode }`.                                 |
+| `defaultGitRunner(['status'], { cwd })`                              | Trimmed stdout. Non-zero exit rejects with stderr.                   |
+| `defaultGitRunner(['show', ref + ':' + path], { cwd, trim: false })` | The file bytes, including a trailing newline.                        |
+| `defaultGitRunner` with a token in `env`                             | A failure's message does not contain the token or `Command failed:`. |
+| `git merge-file` through `executeGit`                                | Stdout is returned for exit 0 and for a conflict exit.               |
+| Fetch or push of a local-path or `http://` remote                    | Works, as git's own rules allow.                                     |
+| The same with `untrustedUrl: true`                                   | Refused by `protocol.allow=never`.                                   |
+| `@simplysf/simply-project-init-core` `defaultGitRunner`              | https and ssh only, as before.                                       |
 
 The version bump is a minor of `@simplysf/simply-core`, in the normal release, not in this change.
 
@@ -126,10 +124,9 @@ does not list it in step 4.
 `git merge-file -p` returns the conflicted text on exit 1. A throw that keeps only stderr drops
 that text. `git show` of a file is the same class of problem if the runner trims.
 
-**Allow `file://` in the shared runner.** Rejected. `simply-project-init-core` omits
-`protocol.file.allow` so a clone URL cannot name a local path. Adding it here would weaken that
-runner, because project init switches to this function. Tests that need a local bare repo inject a
-runner instead.
+**Lock every call down to https and ssh, with an injectable runner for tests.** This was the first
+draft. Rejected. It broke `http://` and local remotes for CI and release, where the URL isn't a
+stranger's, and the injected test runner meant the lockdown itself was never exercised.
 
 **Move CI tokens out of the remote URL in this change.** Rejected. `buildCiCloneUrl` and
 `buildAuthenticatedRemoteUrl` are `VcsProvider` methods, and the remote CI writes still has the
@@ -137,28 +134,27 @@ token in it. This step stops the runner from copying argv into the error. It doe
 URLs.
 
 **Add `@simplysf/simply-core/git` and leave the root alone.** Rejected. The module has no import
-side effect. Callers already import the root. [0081](0081-simply-core-vcs-subpath.md) used a
-subpath because the root import was loading GitLab.
+side effect. Callers already import the root.
 
 **Depend on `simple-git`.** Rejected in [0079](0079-core-boundary-cleanup.md).
 
 ## Implementation plan
 
-1. Add `src/git/gitRunner.ts` and export `executeGit`, `defaultGitRunner`, and `GitRunner` from
+1. Add `src/git/gitRunner.ts` and export `executeGit`, `defaultGitRunner`, `GitError`, and their types from
    `src/index.ts`.
 2. Re-export the type and `defaultGitRunner` from `simply-project-init-core`. Delete its
    `execFile` body. Leave `gitAuthEnv` and `redactToken` there.
 3. Replace `execa('git', …)` in `simply-cicd-core` and `simply-project-core` with `executeGit` or
    `defaultGitRunner`, using the table above. Remove `execa` from `simply-project-core` when
    nothing else imports it.
-4. Add optional `git` to `createRelease`, `rollForward`, and the happy-soup branch helpers. Point
-   the local-bare-repo tests at a runner without the protocol block.
+4. Recognize `GitError` in `simply-cicd-core`'s `errorSource.ts`.
 5. Pin the new root keys in `simply-core`'s `test/index.test.ts`. `simply-project-init-core`'s
    key list stays the same.
 
 ## Testing
 
-- `executeGit` invokes git with the three protocol `-c` arguments ahead of the caller's args.
+- `untrustedUrl` refuses a local path; without it, a real clone, fetch and push of one works.
+- Exceeding the output limit, and a missing git, are each reported as what they are.
 - A failed command whose environment contains a token does not include that token, or
   `Command failed:`, in the error.
 - `git merge-file` conflict output is preserved.

@@ -111,7 +111,10 @@ describe('runLwcJest', () => {
     const result = await runLwcJest({ projectDir });
 
     expect(result).toEqual({ skipped: false, success: false });
-    expect(logger.error).toHaveBeenCalledWith('LWC Jest tests failed.');
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      ['This is probably not a problem with Simply CI/CD. The error below was reported by LWC Jest.'],
+      ['LWC Jest tests failed.'],
+    ]);
   });
 
   it('should log and throw when the tests fail and failOnTestFailure is set', async () => {

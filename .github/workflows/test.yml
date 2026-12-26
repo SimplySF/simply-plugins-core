@@ -2,10 +2,20 @@ name: tests
 on:
   push:
     branches-ignore: [main]
+  # On main, run after the release instead of on the push. A release bumps versions, which changes
+  # the cache key of nearly every package, and new branches start from the release commit. Running
+  # here saves a Turborepo cache for that commit, which every new branch can then read.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
 
 jobs:
   linux-unit-tests:
@@ -20,12 +30,18 @@ jobs:
       - uses: pnpm/setup@v2
 
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version: ${{ matrix.node_version }}
           cache: pnpm
 
-      - uses: google/wireit@setup-github-actions-caching/v2
-        continue-on-error: true
+      # One entry per commit, falling back to the newest earlier one. The Node version is part of the
+      # key because Turborepo does not include it in its own hashes.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
@@ -48,12 +64,18 @@ jobs:
       - uses: pnpm/setup@v2
 
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version: ${{ matrix.node_version }}
           cache: pnpm
 
-      - uses: google/wireit@setup-github-actions-caching/v2
-        continue-on-error: true
+      # One entry per commit, falling back to the newest earlier one. The Node version is part of the
+      # key because Turborepo does not include it in its own hashes.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ steps.node.outputs.node-version }}-
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
 

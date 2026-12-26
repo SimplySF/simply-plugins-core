@@ -18,6 +18,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { defaultGitRunner, getDefaultPackageDirectory, readSfdxProject } from '@simplysf/simply-core';
 import type { VcsProvider } from './vcs/index.js';
+import { logErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { VersionTagFormat, VersionTagFormatError } from './build/versionTagFormat.js';
 
@@ -98,6 +99,7 @@ export async function cloneRepo(deployment: Deployment, options: CloneRepoOption
     await defaultGitRunner(cloneArgs);
     return targetDir;
   } catch (e) {
+    logErrorSource(e);
     logger.error(`Failed to clone ${slug}${refMessage}.`);
     throw e;
   }

@@ -14,9 +14,15 @@
  * limitations under the License.
  */
 
-import { defaultGitRunner, type GitRunner } from '@simplysf/simply-core';
+import { defaultGitRunner as runGit, type GitRunner } from '@simplysf/simply-core';
 
-export { defaultGitRunner, type GitRunner };
+export type { GitRunner };
+
+/**
+ * The default {@link GitRunner}: `git` on `PATH`, without a shell. It connects over https and ssh only,
+ * because the URL it clones comes from the hosting platform's response.
+ */
+export const defaultGitRunner: GitRunner = (args, options) => runGit(args, { ...options, untrustedUrl: true });
 
 /** Which kind of GitLab token authenticates git over HTTPS, and so which username goes with it. */
 /**

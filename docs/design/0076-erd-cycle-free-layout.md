@@ -1,6 +1,6 @@
 # 0076 — `simply document erd`: cycle-free layout
 
-**Status:** Implemented (core); plugin pending
+**Status:** Implemented
 **Package:** `packages/simply-document-core`
 **Date:** 2026-12-11
 

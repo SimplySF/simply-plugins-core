@@ -15,6 +15,7 @@
  */
 
 import { AuthInfo, AuthRemover, SfdcUrl, SfError, SfProject } from '@salesforce/core';
+import { logErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 
 /** `@salesforce/core`'s JWT-capable OAuth options (not exported from its root). */
@@ -91,13 +92,13 @@ export async function authenticateOrg(options: AuthenticateOrgOptions): Promise<
   logger.info(`Authenticating to org: ${authEntity}`);
 
   try {
-    const authInfo = authUrl
-      ? await AuthInfo.create({ oauth2Options: AuthInfo.parseSfdxAuthUrl(authUrl) })
-      : await loginWithJwt(username ?? '', {
-          clientId,
-          privateKeyFile: jwtKeyFile,
-          loginUrl: await resolveLoginUrl(instanceUrl),
-        });
+    // Read outside the login itself: a malformed URL is the pipeline's configuration, not Salesforce's answer.
+    const oauth2Options: JwtOAuth2Config = authUrl
+      ? AuthInfo.parseSfdxAuthUrl(authUrl)
+      : { clientId, privateKeyFile: jwtKeyFile, loginUrl: await resolveLoginUrl(instanceUrl) };
+    const authInfo = await withErrorSource('Salesforce authentication', () =>
+      authUrl ? AuthInfo.create({ oauth2Options }) : loginWithJwt(username ?? '', oauth2Options),
+    );
     await authInfo.save();
     await authInfo.handleAliasAndDefaultSettings({
       alias,
@@ -120,6 +121,7 @@ export async function authenticateOrg(options: AuthenticateOrgOptions): Promise<
     logger.success(`Successfully authenticated to org: ${authEntity}`);
     return { success: true, username: fields.username ?? username, result: fields };
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Authentication failed for ${authEntity}`);
     logger.error(String(error));
     throw error; // Re-throw for build steps that should fail hard.

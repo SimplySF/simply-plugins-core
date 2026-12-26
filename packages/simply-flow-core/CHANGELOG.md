@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.5](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@1.0.4...@simplysf/simply-flow-core@1.0.5) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-flow-core
+
+## [1.0.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@1.0.3...@simplysf/simply-flow-core@1.0.4) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-flow-core
+
+## [1.0.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@1.0.2...@simplysf/simply-flow-core@1.0.3) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-flow-core
+
+## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@1.0.1...@simplysf/simply-flow-core@1.0.2) (2026-12-24)
+
+### Bug Fixes
+
+- return every row and column from the query and import functions ([#369](https://github.com/SimplySF/simply-plugins-core/issues/369)) ([105d823](https://github.com/SimplySF/simply-plugins-core/commit/105d8235548a67fb5a52fe0cc6f1f93f575a2063))
+
+## [1.0.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@1.0.0...@simplysf/simply-flow-core@1.0.1) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-flow-core
+
+## [1.0.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-flow-core@0.2.25...@simplysf/simply-flow-core@1.0.0) (2026-12-24)
+
+### Features
+
+- move every package to a 1.0.0 baseline ([#367](https://github.com/SimplySF/simply-plugins-core/issues/367)) ([35916eb](https://github.com/SimplySF/simply-plugins-core/commit/35916ebd7c4dbafe4ce9677bd3b45919d46305be)), closes [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38)
+
 ## [0.2.25](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-flow-core%400.2.24...%40simplysf%2Fsimply-flow-core%400.2.25) (2026-12-22)
 
 **Note:** Version bump only for package @simplysf/simply-flow-core

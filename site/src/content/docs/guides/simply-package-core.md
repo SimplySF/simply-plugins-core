@@ -1,6 +1,6 @@
 ---
 title: simply-package-core
-description: Usage examples for @simplysf/simply-package-core.
+description: The primary functions of @simplysf/simply-package-core, with worked examples.
 ---
 
 Package/package-version alias resolution, `sfdx-project.json` dependency management, package
@@ -14,75 +14,19 @@ npm install @simplysf/simply-package-core
 Every example below assumes you already have an authenticated `@salesforce/core` `Connection`/
 `SfProject` — see [Get Started](/getting-started/).
 
-## Finding where a package is declared
+## Primary functions
 
-```ts
-import { findPackageVersions, splitPackageAlias } from '@simplysf/simply-package-core';
+Start with these. Each one links to a worked example below.
 
-const project = await sfProject.retrieveSfProjectJson();
-const matches = findPackageVersions(project.getContents(), 'MyPackage');
-```
-
-## Building a Dev Hub version-lookup service
-
-```ts
-import { buildVersionService } from '@simplysf/simply-package-core';
-
-const versionService = await buildVersionService(connection, sfProject);
-const alias = versionService.getVersionAlias('04t000000000001AAA');
-```
-
-## Reading and updating package dependencies
-
-```ts
-import { buildProjectService } from '@simplysf/simply-package-core';
-
-const projectService = await buildProjectService(sfProject);
-const dependenciesByDirectory = projectService.getDependenciesByDirectory();
-```
-
-## Updating dependencies to newer versions
-
-The engine behind `sf simply package dependencies manage`, without the CLI. Each dependency's new
-version is chosen by `mode`: `released` (the latest released version), `latest` (a non-pinned
-`LATEST` build), or `interactive`, where your `selectVersion` callback picks from the ranked list.
-Packages the Dev Hub doesn't own, dependencies with nothing to choose from, and the project's ignore
-list are left as they are. The result is written to `sfdx-project.json`.
-
-```ts
-import { updatePackageDependencies } from '@simplysf/simply-package-core';
-
-const results = await updatePackageDependencies({
-  connection: devHubConnection,
-  project: sfProject,
-  mode: 'released',
-  onDependency: (event) => {
-    if (event.kind === 'selected' && event.changed) console.log(`${event.dependencyDisplayName} → ${event.newAlias}`);
-  },
-});
-```
-
-## Registering an unlocked package
-
-Creates a 2GP unlocked package in the Dev Hub for one package directory and records it in
-`sfdx-project.json`: the alias, plus `package`, `versionName`, and `versionNumber` where the
-directory doesn't have them yet. The rest of the file keeps its own formatting, unlike
-`Package.create` on its own, which rewrites the file and, for a directory that already names the
-package, adds a second entry for the same path. A directory that belongs to another package, and a
-name that already has an alias, are refused before anything is created.
-
-```ts
-import { registerUnlockedPackage } from '@simplysf/simply-package-core';
-
-const { packageId } = await registerUnlockedPackage({
-  connection: devHubConnection,
-  project: sfProject,
-  name: 'billing-app',
-  path: 'sfdx-source/mypf',
-  description: 'Billing (MYPF)',
-  errorNotificationUsername: 'releases@example.com',
-});
-```
+| You want to…                                                         | Use                                                                                           |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Install every package a project depends on                           | [`installPackageDependencies`](#installing-a-projects-package-dependencies)                   |
+| Install one package version                                          | [`installPackageVersion`](#installing-one-package-version)                                    |
+| Move a project's dependencies to newer versions                      | [`updatePackageDependencies`](#updating-dependencies-to-newer-versions)                       |
+| Look up which version of a package a project uses                    | [`findPackageVersions`](#finding-where-a-package-is-declared)                                 |
+| Clone the source of a project's dependencies                         | [`clonePackageDependencies`](#cloning-the-source-of-a-projects-package-dependencies)          |
+| Create an unlocked package in a Dev Hub                              | [`registerUnlockedPackage`](#registering-an-unlocked-package)                                 |
+| Take components out of an installed package, keeping them in the org | [`removeInstalledPackageComponents`](#removing-components-from-an-installed-unlocked-package) |
 
 ## Installing a project's package dependencies
 
@@ -111,6 +55,68 @@ for (const result of results) {
   console.log(`${result.PackageName}: ${result.Status}`);
 }
 ```
+
+To do something between installs, pass `hooks`. `beforeInstalls` gets every package once they've been compared
+with the org, before the first install. `afterPackage` runs after each package, installed or skipped, and the next
+package waits for it. A hook that throws stops the run with its own error, and is never retried:
+
+```ts
+await installPackageDependencies({
+  project: sfProject,
+  targetOrgConnection: connection,
+  hooks: {
+    afterPackage: async ({ PackageName, Status }) => {
+      if (Status === 'Installed') await configurePackage(PackageName);
+    },
+  },
+});
+```
+
+## Installing one package version
+
+```ts
+import { Duration } from '@salesforce/kit';
+import { installPackageVersion } from '@simplysf/simply-package-core';
+
+const { status } = await installPackageVersion({
+  targetOrgConnection: connection,
+  aliasOrId: '04t000000000001AAA',
+  wait: Duration.minutes(30),
+});
+// 'SUCCESS', or 'IN_PROGRESS' if the install outlasts `wait`. A failed install throws `PackageInstallError`.
+```
+
+## Updating dependencies to newer versions
+
+The engine behind `sf simply package dependencies manage`, without the CLI. Each dependency's new
+version is chosen by `mode`: `released` (the latest released version), `latest` (a non-pinned
+`LATEST` build), or `interactive`, where your `selectVersion` callback picks from the ranked list.
+Packages the Dev Hub doesn't own, dependencies with nothing to choose from, and the project's ignore
+list are left as they are. The result is written to `sfdx-project.json`.
+
+```ts
+import { updatePackageDependencies } from '@simplysf/simply-package-core';
+
+const results = await updatePackageDependencies({
+  connection: devHubConnection,
+  project: sfProject,
+  mode: 'released',
+  onDependency: (event) => {
+    if (event.kind === 'selected' && event.changed) console.log(`${event.dependencyDisplayName} → ${event.newAlias}`);
+  },
+});
+```
+
+## Finding where a package is declared
+
+```ts
+import { readSfdxProject } from '@simplysf/simply-core';
+import { findPackageVersions } from '@simplysf/simply-package-core';
+
+const matches = findPackageVersions(await readSfdxProject(), 'MyPackage');
+```
+
+There's one match for each place the package is declared: a package directory of your own, or a dependency.
 
 ## Cloning the source of a project's package dependencies
 
@@ -157,6 +163,28 @@ for (const row of rows) {
 }
 ```
 
+## Registering an unlocked package
+
+Creates a 2GP unlocked package in the Dev Hub for one package directory and records it in
+`sfdx-project.json`: the alias, plus `package`, `versionName`, and `versionNumber` where the
+directory doesn't have them yet. The rest of the file keeps its own formatting, unlike
+`Package.create` on its own, which rewrites the file and, for a directory that already names the
+package, adds a second entry for the same path. A directory that belongs to another package, and a
+name that already has an alias, are refused before anything is created.
+
+```ts
+import { registerUnlockedPackage } from '@simplysf/simply-package-core';
+
+const { packageId } = await registerUnlockedPackage({
+  connection: devHubConnection,
+  project: sfProject,
+  name: 'billing-app',
+  path: 'sfdx-source/mypf',
+  description: 'Billing (MYPF)',
+  errorNotificationUsername: 'releases@example.com',
+});
+```
+
 ## Removing components from an installed unlocked package
 
 Setup lets an org take a component out of an installed no-namespace unlocked package without deleting
@@ -195,3 +223,21 @@ called as each Remove request returns.
 
 Removing an object doesn't remove its fields, validation rules, or list views from the package: name
 those too.
+
+## Building a Dev Hub version-lookup service
+
+```ts
+import { buildVersionService } from '@simplysf/simply-package-core';
+
+const versionService = await buildVersionService(connection, sfProject);
+const alias = versionService.getVersionAlias('04t000000000001AAA');
+```
+
+## Reading and updating package dependencies
+
+```ts
+import { buildProjectService } from '@simplysf/simply-package-core';
+
+const projectService = await buildProjectService(sfProject);
+const dependenciesByDirectory = projectService.getDependenciesByDirectory();
+```

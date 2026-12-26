@@ -92,7 +92,7 @@ describe('chunkedInQuery', () => {
       tooling: true,
     });
 
-    expect(stub.firstCall.args[1]).to.deep.equal({ tooling: true });
+    expect(stub.firstCall.args[1]).to.deep.equal({ tooling: true, maxFetch: Number.MAX_SAFE_INTEGER });
   });
 
   it('issues no query at all for an empty value list', async () => {

@@ -509,6 +509,75 @@ describe('installPackageDependencies', () => {
     });
   });
 
+  describe('hooks', () => {
+    it('awaits beforeInstalls before the first install, and afterPackage between packages', async () => {
+      const events: string[] = [];
+      stubInstallWith(async () => {
+        events.push('install');
+        return { Id: 'install-request-1', Status: 'SUCCESS' };
+      });
+
+      await run(
+        [{ package: INSTALLED_VERSION_ID }, { package: NEWER_VERSION_ID }, { package: NOT_INSTALLED_VERSION_ID }],
+        {
+          hooks: {
+            beforeInstalls: async (packages) => {
+              await Promise.resolve();
+              events.push(`plan ${packages.map(({ Status }) => Status || 'pending').join(',')}`);
+            },
+            afterPackage: async ({ SubscriberPackageVersionId, Status }) => {
+              await Promise.resolve();
+              events.push(`after ${SubscriberPackageVersionId} ${Status}`);
+            },
+          },
+        },
+      );
+
+      expect(events).toStrictEqual([
+        'plan Skipped,pending,pending',
+        `after ${INSTALLED_VERSION_ID} Skipped`,
+        'install',
+        `after ${NEWER_VERSION_ID} Installed`,
+        'install',
+        `after ${NOT_INSTALLED_VERSION_ID} Installed`,
+      ]);
+    });
+
+    it('stops at a failing afterPackage without installing that package again, and removes its listeners', async () => {
+      const install = stubInstallSuccess();
+      const error = new Error('hook failed');
+
+      await expect(
+        run([{ package: NEWER_VERSION_ID }, { package: NOT_INSTALLED_VERSION_ID }], {
+          retryAttempts: 2,
+          hooks: { afterPackage: () => Promise.reject(error) },
+        }),
+      ).rejects.toBe(error);
+
+      expect(install.callCount).toBe(1);
+      expect(Lifecycle.getInstance().getListeners(PackageEvents.install.status)).toHaveLength(0);
+    });
+
+    it('installs nothing when beforeInstalls fails', async () => {
+      const install = stubInstallSuccess();
+
+      await expect(
+        run([{ package: NEWER_VERSION_ID }], { hooks: { beforeInstalls: () => Promise.reject(new Error('no')) } }),
+      ).rejects.toThrow('no');
+
+      expect(install.callCount).toBe(0);
+    });
+
+    it('does not call afterPackage for a failed install', async () => {
+      stubInstallWith(() => Promise.reject(new Error('install failed')));
+      const afterPackage = sandbox.stub().resolves();
+
+      await expect(run([{ package: NEWER_VERSION_ID }], { hooks: { afterPackage } })).rejects.toThrow('install failed');
+
+      expect(afterPackage.callCount).toBe(0);
+    });
+  });
+
   describe('Lifecycle events', () => {
     it('forwards packaging warnings and status to progress while installing, then removes its listeners', async () => {
       const lifecycle = Lifecycle.getInstance();

@@ -19,6 +19,16 @@ the command that calls it. Nothing here prompts, prints, or reads the environmen
 npm install @simplysf/simply-project-init-core
 ```
 
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-project-init-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-project-init-core/).
+
+| You want to…                                                            | Use                                                                                                                                      |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a project from a template, from repository to registered package | [`initProject`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-init-core/#creating-a-project-end-to-end)           |
+| Host the new project on GitLab                                          | [`gitlabProjectHost`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-init-core/#creating-a-project-end-to-end)     |
+| Fill in a template's placeholders in a local folder                     | [`customizeTemplate`](https://simplysf.github.io/simply-plugins-core/guides/simply-project-init-core/#customizing-a-template-on-its-own) |
+
 ## Usage
 
 ```ts
@@ -78,7 +88,9 @@ A host implements `ProjectHost`:
 | `assertMembership(group)`              | no       | Refuses a non-member. Without it, `membershipGroup` is refused before anything is created.          |
 | `configure(project)`                   | no       | Post-create configuration. A failure part-way is returned, not thrown.                              |
 
-## API
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 Everything below is exported from the package root. Removing or renaming an export is a breaking
 change; see [`src/index.ts`](src/index.ts).

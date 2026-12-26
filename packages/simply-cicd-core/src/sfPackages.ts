@@ -18,6 +18,7 @@ import { SfProject } from '@salesforce/core';
 import { Duration } from '@salesforce/kit';
 import {
   installPackageDependencies as installPackageDependenciesCore,
+  type InstallPackageDependenciesHooks,
   type InstallPackageDependenciesProgress,
   type PackageInstallType,
   type PackageInstallUpgradeType,
@@ -29,6 +30,7 @@ import {
   type PackageVersionCreateRequestResult,
   type PackageVersionReportResult,
 } from '@salesforce/packaging';
+import { logErrorSource, withErrorSource } from './errorSource.js';
 import { logger } from './logger.js';
 import { resolveOrg } from './resolveOrg.js';
 import type { UpgradedPackage } from './schemas/deployProgress.js';
@@ -54,9 +56,20 @@ export type InstallPackageDependenciesConfig = {
    * Per-package overrides of `retryAttempts`, keyed by alias/04t or as an array of `<aliasOrId>:<count>` strings.
    */
   packageRetryAttempts?: Record<string, number> | string[];
+  /** Work to run before the first install and after each package. A hook's error is thrown unchanged. */
+  hooks?: InstallPackageDependenciesHooks;
 };
 
 export type { PackageVersionReportResult };
+
+/** What `@simplysf/simply-package-core` throws for the project's configuration, before it calls Salesforce. */
+const PACKAGE_INSTALL_OWN_ERRORS = [
+  'ApiVersionTooLowError',
+  'InvalidPackage2IdError',
+  'InvalidSubscriberPackageVersionIdError',
+  'PackageInstallCanceledError',
+  'TargetDevHubMissingError',
+];
 
 /** Matches a single `alias:count` pair, as accepted by `--package-retry-attempts`. */
 const packageRetryAttemptsRegex = /^([^:]+):(\d+)$/;
@@ -150,6 +163,31 @@ function loggerProgress(): InstallPackageDependenciesProgress {
 }
 
 /**
+ * Wraps `hooks` to remember the error one of them threw, so it can be told apart from a failed
+ * install: it isn't Salesforce's, and the packages before it did install.
+ */
+function trackHookErrors(hooks: InstallPackageDependenciesHooks): {
+  hooks: InstallPackageDependenciesHooks;
+  isHookError: (error: unknown) => boolean;
+} {
+  const hookErrors = new Set<unknown>();
+  const track =
+    <T>(hook: ((argument: T) => Promise<void>) | undefined) =>
+    async (argument: T): Promise<void> => {
+      try {
+        await hook?.(argument);
+      } catch (error) {
+        hookErrors.add(error);
+        throw error;
+      }
+    };
+  return {
+    hooks: { beforeInstalls: track(hooks.beforeInstalls), afterPackage: track(hooks.afterPackage) },
+    isHookError: (error) => hookErrors.has(error),
+  };
+}
+
+/**
  * Installs the Salesforce package dependencies defined in `sfdx-project.json` into the target org,
  * in-process via `@simplysf/simply-package-core`. The org must already be authenticated; every
  * confirmation is auto-approved, as befits a pipeline.
@@ -168,6 +206,7 @@ export async function installPackageDependencies(
     retryBackoff,
     packageRetryAttempts,
   } = config;
+  const { hooks, isHookError } = trackHookErrors(config.hooks ?? {});
   const normalizedPackageRetryAttempts = normalizePackageRetryAttempts(packageRetryAttempts);
 
   logger.info('Installing packaged dependencies...');
@@ -175,22 +214,32 @@ export async function installPackageDependencies(
     const org = await resolveOrg(alias);
     const project = await SfProject.resolve();
 
-    const results = await installPackageDependenciesCore({
-      project,
-      targetOrgConnection: org.getConnection(),
-      apexCompile: 'package',
-      installType,
-      upgradeType,
-      wait: Duration.minutes(parseInt(wait, 10)),
-      progress: loggerProgress(),
-      retryAttempts,
-      retryBackoff,
-      packageRetryAttempts: normalizedPackageRetryAttempts,
-    });
+    const results = await withErrorSource(
+      'Salesforce package installation',
+      () =>
+        installPackageDependenciesCore({
+          project,
+          targetOrgConnection: org.getConnection(),
+          apexCompile: 'package',
+          installType,
+          upgradeType,
+          wait: Duration.minutes(parseInt(wait, 10)),
+          progress: loggerProgress(),
+          retryAttempts,
+          retryBackoff,
+          packageRetryAttempts: normalizedPackageRetryAttempts,
+          hooks,
+        }),
+      { ownErrors: PACKAGE_INSTALL_OWN_ERRORS, isOwnError: isHookError },
+    );
 
     logger.success('Packaged dependencies installed successfully.');
     return results;
   } catch (error) {
+    if (isHookError(error)) {
+      throw error;
+    }
+    logErrorSource(error);
     logger.error('Failed to install packaged dependencies.');
     logger.error(String(error));
     throw error;
@@ -234,7 +283,7 @@ export async function getPackageVersionReport(
     project: undefined,
     idOrAlias: packageVersionId,
   });
-  return packageVersion.report();
+  return withErrorSource('Salesforce packaging', () => packageVersion.report());
 }
 
 /** One row of {@link listInstalledPackages}: the fields `sf package installed list --json` returns. */
@@ -256,7 +305,9 @@ export type InstalledPackage = {
  */
 export async function listInstalledPackages(aliasOrUsername: string): Promise<InstalledPackage[]> {
   const org = await resolveOrg(aliasOrUsername);
-  const installed = await SubscriberPackageVersion.installedList(org.getConnection());
+  const installed = await withErrorSource('Salesforce packaging', () =>
+    SubscriberPackageVersion.installedList(org.getConnection()),
+  );
   return installed.map((row) => ({
     Id: row.Id,
     SubscriberPackageId: row.SubscriberPackageId,
@@ -310,19 +361,21 @@ export async function requestPackageVersionCreate(
   const previous = process.env.SF_APPLY_REPLACEMENTS_ON_CONVERT;
   process.env.SF_APPLY_REPLACEMENTS_ON_CONVERT = 'true';
   try {
-    return await PackageVersion.create(
-      {
-        connection: devHub.getConnection(),
-        project,
-        packageId: options.packageId,
-        definitionfile: options.definitionFile,
-        versiondescription: options.versionDescription,
-        tag: options.tag,
-        branch: options.branch,
-        codecoverage: true,
-        installationkeybypass: true,
-      },
-      { timeout: Duration.minutes(0), frequency: Duration.seconds(30) },
+    return await withErrorSource('Salesforce packaging', () =>
+      PackageVersion.create(
+        {
+          connection: devHub.getConnection(),
+          project,
+          packageId: options.packageId,
+          definitionfile: options.definitionFile,
+          versiondescription: options.versionDescription,
+          tag: options.tag,
+          branch: options.branch,
+          codecoverage: true,
+          installationkeybypass: true,
+        },
+        { timeout: Duration.minutes(0), frequency: Duration.seconds(30) },
+      ),
     );
   } finally {
     if (previous === undefined) {
@@ -343,7 +396,9 @@ export async function getPackageVersionCreateStatus(
   devHubAliasOrUsername: string,
 ): Promise<PackageVersionCreateRequestResult> {
   const devHub = await resolveOrg(devHubAliasOrUsername, { isDevHub: true });
-  return PackageVersion.getCreateStatus(createRequestId, devHub.getConnection());
+  return withErrorSource('Salesforce packaging', () =>
+    PackageVersion.getCreateStatus(createRequestId, devHub.getConnection()),
+  );
 }
 
 /** {@link getPackageVersionReport}, but warns and returns `undefined` on failure. */
@@ -455,9 +510,11 @@ export async function resolveDependencyVersionId(
   branch?: string,
 ): Promise<string> {
   const devHub = await resolveOrg(devHubAliasOrUsername, { isDevHub: true });
-  return SubscriberPackageVersion.resolveId(devHub.getConnection(), {
-    packageId: package2Id,
-    versionNumber,
-    branch: branch ?? '',
-  });
+  return withErrorSource('Salesforce packaging', () =>
+    SubscriberPackageVersion.resolveId(devHub.getConnection(), {
+      packageId: package2Id,
+      versionNumber,
+      branch: branch ?? '',
+    }),
+  );
 }

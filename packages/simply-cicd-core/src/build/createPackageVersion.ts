@@ -25,6 +25,7 @@ import {
 import { createVcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { CICD_ENV_VARS, toEnvFileContent, withLegacyCicdEnvVars } from '../cicdEnvVars.js';
 import { addGitRemote } from '../git.js';
+import { setErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { getPackageVersionCreateStatus, getPackageVersionReport, requestPackageVersionCreate } from '../sfPackages.js';
 import { VersionTagFormat } from './versionTagFormat.js';
@@ -118,7 +119,10 @@ async function pollPackageVersionCreation(createRequestId: string, packagingDevh
     logger.info(`Polling package creation status: ${status}`);
     if (status === 'Error') {
       const errors = (report.Error as unknown[] | undefined) ?? [];
-      throw new Error(`Package creation failed: ${errors.length ? errors.map(String).join(',') : 'unknown error'}`);
+      throw setErrorSource(
+        new Error(`Package creation failed: ${errors.length ? errors.map(String).join(',') : 'unknown error'}`),
+        'Salesforce packaging',
+      );
     }
     if (status === 'Success') {
       const subscriberPackageVersionId = report.SubscriberPackageVersionId ?? '';

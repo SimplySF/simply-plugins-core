@@ -17,6 +17,7 @@
 import { defaultGitRunner, resolveAlmProjectKeys } from '@simplysf/simply-core';
 import { createAlmProvider, type AlmProvider, type AlmRepositoryRef } from '../alm/index.js';
 import { loadCicdSfDevRc } from '../sfConfig.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { ciRepository, resolveAlmIssueBaseUrl, type AlmLinkSettings } from './almLinks.js';
 
@@ -104,6 +105,7 @@ export async function getCommitStories(
 
     return { ...renderIssuesFromCommitLog(commits, almProjectKey, options), ...versions };
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Error getting commit stories: ${(error as Error).message}`);
     if (options?.debug) {
       logger.error(String(error));
@@ -152,6 +154,7 @@ async function resolvePreviousTagFromGit(targetVersion: string, debug?: boolean)
   } catch (error) {
     logger.warn(`Could not find a tag before ${targetVersion}: ${(error as Error).message}`);
     if (debug) {
+      logErrorSource(error);
       logger.error(String(error));
     }
   }

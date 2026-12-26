@@ -187,8 +187,12 @@ describe('deployProjectSource', () => {
       ]);
 
       await expect(deployProjectSource({ wait })).rejects.toMatchObject({ name: 'DeployFailed' });
-      expect(logger.error).toHaveBeenCalledWith('ApexClass Foo: Unexpected token');
-      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(logger.error).mock.calls).toEqual([
+        [
+          'This is probably not a problem with Simply CI/CD. The error below was reported by the Salesforce deployment.',
+        ],
+        ['ApexClass Foo: Unexpected token'],
+      ]);
     },
   );
 });

@@ -1,6 +1,6 @@
 ---
 title: simply-document-core
-description: Usage examples for @simplysf/simply-document-core.
+description: The primary functions of @simplysf/simply-document-core, with worked examples.
 ---
 
 Confluence-storage-format change report and technical design document rendering, plus Mermaid entity relationship diagrams. Full signatures and
@@ -10,55 +10,15 @@ types are in the [API reference](/api/simply-document-core/readme/).
 npm install @simplysf/simply-document-core
 ```
 
-## Rendering a change report
+## Primary functions
 
-`buildChangeReportHtml` takes changed components grouped by type and renders the same
-Confluence-storage-format HTML table used by `simply document diff`:
+Start with these. Each one links to a worked example below.
 
-```ts
-import { buildChangeReportHtml, type ChangesByComponentType } from '@simplysf/simply-document-core';
-
-const changes: ChangesByComponentType = {
-  apexClasses: [
-    {
-      componentName: 'AccountService',
-      componentType: 'ApexClass',
-      changeType: 'Modified',
-      changeDescription: 'Added bulk-safe validation',
-      path: 'force-app/main/default/classes/AccountService.cls',
-    },
-  ],
-};
-
-const html = buildChangeReportHtml(changes);
-```
-
-## Rendering a technical design document
-
-`buildTechnicalDesignDocumentHtml` takes every metadata-type bucket the template supports (Apex
-classes/triggers, flows, objects, permission sets, and dozens more — see the
-[API reference](/api/simply-document-core/readme/) for the full `TechnicalDesignDocumentData` shape) and
-renders one HTML document:
-
-```ts
-import { buildTechnicalDesignDocumentHtml, type TechnicalDesignDocumentData } from '@simplysf/simply-document-core';
-
-const data: TechnicalDesignDocumentData = {
-  apexClasses: [{ name: 'AccountService', status: 'Active', apiVersion: '62.0' }],
-  apexTriggers: [],
-  approvalProcesses: [],
-  // ... every other bucket the type requires
-};
-
-const html = buildTechnicalDesignDocumentHtml(data);
-```
-
-Both functions also accept a custom Handlebars template source as a second argument, if you want to
-override the built-in layout entirely:
-
-```ts
-const html = buildChangeReportHtml(changes, myCustomTemplateSource);
-```
+| You want to…                                      | Use                                                                          |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Draw an entity relationship diagram in Mermaid    | [`buildEntityRelationshipDiagramMarkdown`](#entity-relationship-diagrams)    |
+| Render a change report for Confluence             | [`buildChangeReportHtml`](#rendering-a-change-report)                        |
+| Render a technical design document for Confluence | [`buildTechnicalDesignDocumentHtml`](#rendering-a-technical-design-document) |
 
 ## Entity relationship diagrams
 
@@ -97,3 +57,50 @@ endpoint; any edge still unplaced gets its own diagram so every relationship app
 `oversized` counts in-project objects after splitting, while Markdown heading counts include
 external nodes. Use `buildEntityRelationshipModel`,
 `splitEntityRelationshipModel`, `partitionErdRelationships`, and `renderMermaidErDiagram` separately for other output workflows.
+
+## Rendering a change report
+
+`buildChangeReportHtml` takes changed components grouped by type and renders the same
+Confluence-storage-format HTML table used by `simply document diff`:
+
+```ts
+import { buildChangeReportHtml, type ChangesByComponentType } from '@simplysf/simply-document-core';
+
+const changes: ChangesByComponentType = {
+  apexClasses: [
+    {
+      componentName: 'AccountService',
+      componentType: 'ApexClass',
+      changeType: 'Modified',
+      changeDescription: 'Added bulk-safe validation',
+      path: 'force-app/main/default/classes/AccountService.cls',
+    },
+  ],
+};
+
+const html = buildChangeReportHtml(changes);
+```
+
+## Rendering a technical design document
+
+`buildTechnicalDesignDocumentHtml` takes every metadata-type bucket the template supports (Apex
+classes/triggers, flows, objects, permission sets, and dozens more — see the
+[API reference](/api/simply-document-core/readme/) for the full `TechnicalDesignDocumentData` shape) and
+renders one HTML document:
+
+```ts
+import { buildTechnicalDesignDocumentHtml, type TechnicalDesignDocumentData } from '@simplysf/simply-document-core';
+
+// `scanProject` is your own code. Every bucket of the type is required, so use [] for what you don't have:
+// { apexClasses: [{ name: 'AccountService', status: 'Active', apiVersion: '62.0' }], apexTriggers: [], ... }
+const data: TechnicalDesignDocumentData = await scanProject('force-app');
+
+const html = buildTechnicalDesignDocumentHtml(data);
+```
+
+Both functions also accept a custom Handlebars template source as a second argument, if you want to
+override the built-in layout entirely:
+
+```ts
+const html = buildChangeReportHtml(changes, myCustomTemplateSource);
+```

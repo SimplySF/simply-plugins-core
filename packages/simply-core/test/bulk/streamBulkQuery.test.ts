@@ -187,4 +187,32 @@ describe('streamBulkQueryToFile', () => {
       'Bulk query job did not report completion after polling.',
     );
   });
+
+  it('rejects when the connection drops partway through a later page', async () => {
+    const connection = await testOrg.getConnection();
+    $$.SANDBOX.stub(Connection.prototype, 'refreshAuth').resolves();
+    $$.SANDBOX.stub(QueryJobV2.prototype, 'open').resolves(fakeJobInfo());
+    $$.SANDBOX.stub(QueryJobV2.prototype, 'poll').callsFake(async function (this: QueryJobV2<Schema>) {
+      this.emit('jobComplete', fakeJobInfo());
+    });
+    const dropped = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('Id\n002\n'));
+      },
+      pull(controller) {
+        controller.error(new Error('socket closed'));
+      },
+    });
+    vi.mocked(mockFetch)
+      .mockResolvedValueOnce(new Response('Id\n001\n', { status: 200, headers: { 'sforce-locator': 'next' } }))
+      .mockResolvedValueOnce(new Response(dropped, { status: 200, headers: { 'sforce-locator': 'null' } }));
+
+    const { stream } = await streamBulkQuery(connection, 'SELECT Id FROM Contact');
+
+    await expect(
+      (async () => {
+        for await (const chunk of stream) void chunk;
+      })(),
+    ).rejects.toThrow('socket closed');
+  });
 });

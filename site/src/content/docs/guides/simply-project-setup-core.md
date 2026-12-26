@@ -1,6 +1,6 @@
 ---
 title: simply-project-setup-core
-description: Usage examples for @simplysf/simply-project-setup-core.
+description: The primary functions of @simplysf/simply-project-setup-core, with worked examples.
 ---
 
 The backend engine behind a "standardize this Salesforce DX project" command: resolve which
@@ -15,6 +15,17 @@ format** — those are your command's own opinions, supplied as plain data/callb
 ```sh
 npm install @simplysf/simply-project-setup-core
 ```
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                        | Use                                                                       |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Decide which features a project gets                                | [`resolveSetupConfig`](#resolving-which-features-to-apply)                |
+| Copy template files into a project, keeping the project's own edits | [`standardizeFiles`](#copying-template-packs-and-composing-gitignore)     |
+| Add each feature's dependencies to `package.json`                   | [`writeDependencies`](#merging-dependencies-and-packagejson-scripts)      |
+| Set the standard `package.json` scripts and fields                  | [`standardizePackageJson`](#merging-dependencies-and-packagejson-scripts) |
 
 ## Laying out a templates directory
 

@@ -12,23 +12,17 @@ npm install @simplysf/simply-flow-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` — this package ships ESM only.
 
-## API
+## Primary functions
 
-Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+Start here. Each link goes to a worked example in the [simply-flow-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-flow-core/).
 
-| Export                                                                                                               | Description                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deleteFlows(connection, flowNames, options?)`                                                                       | Deactivates each named Flow's definition once, then destroys every version of it. `options.onStage` is called with `'deactivate'` then `'delete'`.        |
-| `findObsoleteFlowVersions(connection, flowNames)`                                                                    | Finds the named Flows' `Status = 'Obsolete'` versions. Never returns an active version.                                                                   |
-| `deleteFlowVersions(connection, candidates)`                                                                         | Destroys each given Flow version, one Tooling API call per version, in order.                                                                             |
-| `pruneObsoleteFlowVersions(connection, flowNames, options?)`                                                         | `findObsoleteFlowVersions`, then, unless `options.dryRun`, `deleteFlowVersions`. `options.onStage` is called with `'query'` and, if deleting, `'delete'`. |
-| `findFlowNamesInSource(sourceDirs)`                                                                                  | Globs `**/*.flow-meta.xml` under each directory and returns the Flow DeveloperNames, deduplicated in first-occurrence order.                              |
-| `developerNameFromFlowFile(filePath)`                                                                                | `Account_Before_Save.flow-meta.xml` → `Account_Before_Save`.                                                                                              |
-| `FLOW_QUERY_CHUNK_SIZE`                                                                                              | DeveloperNames per Tooling API `IN (...)` clause (`200`); longer lists are queried in chunks.                                                             |
-| `FlowDeleteResult`, `FlowDeleteFailure`, `FlowDeleteStage`, `DeleteFlowsOptions`                                     | Result, per-item failure, stage, and option types for `deleteFlows`.                                                                                      |
-| `FlowVersionPruneResult`, `FlowVersionPruneCandidate`, `FlowVersionPruneFailure`, `PruneObsoleteFlowVersionsOptions` | Result, candidate, per-version failure, and option types for the prune functions.                                                                         |
+| You want to…                                    | Use                                                                                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Deactivate and delete Flows, with every version | [`deleteFlows`](https://simplysf.github.io/simply-plugins-core/guides/simply-flow-core/#deleting-flows-before-a-destructive-deploy)   |
+| Delete the obsolete versions of your Flows      | [`pruneObsoleteFlowVersions`](https://simplysf.github.io/simply-plugins-core/guides/simply-flow-core/#pruning-obsolete-flow-versions) |
+| List the Flows in your source                   | [`findFlowNamesInSource`](https://simplysf.github.io/simply-plugins-core/guides/simply-flow-core/#pruning-obsolete-flow-versions)     |
 
-**Errors.** Per-item failures from the Tooling API `update`/`destroy` calls — whether a `success: false` result or a thrown error — are collected into the result's `failures`, never thrown. So is a name passed to `deleteFlows` that matches no Flow in the org: it becomes a `deactivate` failure. A failed query rejects. None of these functions set `process.exitCode` or write to stdout or stderr.
+## Examples
 
 ```ts
 import fs from 'node:fs/promises';
@@ -60,6 +54,26 @@ if (await confirm(`Delete ${candidates.length} obsolete Flow versions?`)) {
   const { deleted, failures } = await deleteFlowVersions(connection, candidates);
 }
 ```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
+
+Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
+
+| Export                                                                                                               | Description                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deleteFlows(connection, flowNames, options?)`                                                                       | Deactivates each named Flow's definition once, then destroys every version of it. `options.onStage` is called with `'deactivate'` then `'delete'`.        |
+| `findObsoleteFlowVersions(connection, flowNames)`                                                                    | Finds the named Flows' `Status = 'Obsolete'` versions. Never returns an active version.                                                                   |
+| `deleteFlowVersions(connection, candidates)`                                                                         | Destroys each given Flow version, one Tooling API call per version, in order.                                                                             |
+| `pruneObsoleteFlowVersions(connection, flowNames, options?)`                                                         | `findObsoleteFlowVersions`, then, unless `options.dryRun`, `deleteFlowVersions`. `options.onStage` is called with `'query'` and, if deleting, `'delete'`. |
+| `findFlowNamesInSource(sourceDirs)`                                                                                  | Globs `**/*.flow-meta.xml` under each directory and returns the Flow DeveloperNames, deduplicated in first-occurrence order.                              |
+| `developerNameFromFlowFile(filePath)`                                                                                | `Account_Before_Save.flow-meta.xml` → `Account_Before_Save`.                                                                                              |
+| `FLOW_QUERY_CHUNK_SIZE`                                                                                              | DeveloperNames per Tooling API `IN (...)` clause (`200`); longer lists are queried in chunks.                                                             |
+| `FlowDeleteResult`, `FlowDeleteFailure`, `FlowDeleteStage`, `DeleteFlowsOptions`                                     | Result, per-item failure, stage, and option types for `deleteFlows`.                                                                                      |
+| `FlowVersionPruneResult`, `FlowVersionPruneCandidate`, `FlowVersionPruneFailure`, `PruneObsoleteFlowVersionsOptions` | Result, candidate, per-version failure, and option types for the prune functions.                                                                         |
+
+**Errors.** Per-item failures from the Tooling API `update`/`destroy` calls — whether a `success: false` result or a thrown error — are collected into the result's `failures`, never thrown. So is a name passed to `deleteFlows` that matches no Flow in the org: it becomes a `deactivate` failure. A failed query rejects. None of these functions set `process.exitCode` or write to stdout or stderr.
 
 ## Issues
 

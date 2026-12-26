@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import { defaultGitRunner, executeGit, type GitRunner } from '@simplysf/simply-core';
+import { defaultGitRunner, executeGit } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 
 export const PROJECT_FILE = 'sfdx-project.json';
 
 /** Runs git without prompting, so a missing credential fails instead of waiting on a hidden prompt. */
-export async function runGit(cwd: string, args: string[], git: GitRunner = defaultGitRunner): Promise<string> {
-  return git(args, { cwd });
+export async function runGit(cwd: string, args: string[]): Promise<string> {
+  return defaultGitRunner(args, { cwd });
 }
 
 export async function gitSucceeds(cwd: string, args: string[]): Promise<boolean> {
@@ -57,8 +57,8 @@ export async function assertWorkingTreeReady(cwd: string): Promise<void> {
 }
 
 /** Fetches the remote's branches into its remote-tracking refs, and its tags, pruning deleted ones. */
-export async function fetchRemote(cwd: string, remote: string, git: GitRunner = defaultGitRunner): Promise<void> {
-  await runGit(cwd, ['fetch', '--tags', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`], git);
+export async function fetchRemote(cwd: string, remote: string): Promise<void> {
+  await runGit(cwd, ['fetch', '--tags', '--prune', '--', remote, `+refs/heads/*:refs/remotes/${remote}/*`]);
 }
 
 /** Refuses a blank message or a mistyped placeholder, which would otherwise end up in the commit. */
@@ -107,11 +107,6 @@ async function dirtyTrackedFiles(cwd: string): Promise<string[]> {
   return (await runGit(cwd, ['diff', '--name-only', 'HEAD'])).split(/\r?\n/).filter(Boolean);
 }
 
-/** A hook prints on stdout or stderr. Both are the result; neither is the command line. */
-function hookOutput(result: { stdout: string; stderr: string }): string {
-  return result.stderr && result.stdout ? `${result.stderr}${result.stdout}` : result.stderr || result.stdout;
-}
-
 /**
  * Commits what is staged, running the repository's hooks. A pre-commit hook that rewrites files without
  * restaging them (a formatter, say) leaves them dirty, so they're staged and amended into the same commit,
@@ -140,5 +135,5 @@ export async function commitWithHooks(cwd: string, message: string): Promise<str
     // eslint-disable-next-line no-await-in-loop
     commit = await executeGit(['commit', '--amend', '--no-edit', '--allow-empty'], { cwd });
   }
-  return hookOutput(commit);
+  return commit.all;
 }

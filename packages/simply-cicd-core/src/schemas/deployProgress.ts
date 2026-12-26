@@ -39,6 +39,7 @@ const upgradedPackageSchema = z.object({
 export const deployProgressSchema = z
   .object({
     preDestructive: z.string().optional(),
+    preInstall: z.string().optional(),
     unpackagedDeploy: z.string().optional(),
     postDeploy: z.string().optional(),
     postDestructive: z.string().optional(),

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { getOrgConnection } from '../sfOrg.js';
 import { resolveDevHubs } from './devHubs.js';
@@ -46,6 +47,7 @@ async function cleanupScratchOrgsForHub(hubUsername: string): Promise<void> {
     }
     logger.info(`Deleted ${results.length - failures.length} of ${results.length} old scratch orgs in ${hubUsername}.`);
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Failed to cleanup scratch orgs for ${hubUsername}:`, (error as Error).message);
   }
 }

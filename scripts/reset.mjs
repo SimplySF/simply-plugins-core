@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fully resets cached/generated artifacts across the monorepo: node_modules,
- * the pnpm lockfile, wireit caches, build output, and TS/ESLint caches.
+ * the pnpm lockfile, the Turborepo cache, build output, and TS/ESLint caches.
  *
  * Usage:
  *   node scripts/reset.mjs             # remove caches only
@@ -28,10 +28,10 @@ const packageDirs = existsSync(packagesDir)
   : [];
 
 // Paths relative to the repo root.
-const rootTargets = ['node_modules', 'pnpm-lock.yaml', '.eslintcache'];
+const rootTargets = ['node_modules', 'pnpm-lock.yaml', '.eslintcache', '.turbo'];
 
-// Paths relative to each package directory.
-const packageTargets = ['node_modules', '.wireit', 'lib', 'dist', 'tsconfig.tsbuildinfo', '.eslintcache'];
+// Paths relative to each package directory. `.wireit` is what checkouts from before Turborepo left behind.
+const packageTargets = ['node_modules', '.turbo', '.wireit', 'lib', 'dist', 'tsconfig.tsbuildinfo', '.eslintcache'];
 
 const targets = [
   ...rootTargets.map((target) => join(rootDir, target)),

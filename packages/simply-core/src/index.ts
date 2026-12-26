@@ -38,7 +38,15 @@ export {
   type StreamBulkQueryToFileResult,
 } from './bulk/streamBulkQuery.js';
 export { queryRecords, type QueryRecordsOptions } from './query/queryRecords.js';
+export { queryTyped, type QueryTypedOptions } from './query/queryTyped.js';
 export { createCsvFileWriter, writeRecordsToCsvFile, type CsvFileWriter } from './csv/createCsvFileWriter.js';
+export {
+  COLUMN_DELIMITERS,
+  readCsvRecords,
+  type ColumnDelimiter,
+  type CsvReadOptions,
+  type CsvRecord,
+} from './csv/readCsvRecords.js';
 export { chunk, mapChunked } from './collection/chunk.js';
 export {
   loadJsonConfig,
@@ -74,7 +82,14 @@ export {
 // docs/design/0061-project-release-create.md). Importing this registers the built-in providers.
 export * from './vcs/index.js';
 export { ensureDirectory, timestampForFileName } from './fs/paths.js';
-export { defaultGitRunner, executeGit, type GitResult, type GitRunner } from './git/gitRunner.js';
+export {
+  defaultGitRunner,
+  executeGit,
+  GitError,
+  type GitOptions,
+  type GitResult,
+  type GitRunner,
+} from './git/gitRunner.js';
 export { chunkedInQuery, type ChunkedInQueryOptions } from './query/chunkedInQuery.js';
 export { escapeSoqlLiteral } from './query/escapeSoqlLiteral.js';
 export {

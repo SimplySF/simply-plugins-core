@@ -1,6 +1,6 @@
 ---
 title: simply-report
-description: Usage examples for @simplysf/simply-report.
+description: The primary functions of @simplysf/simply-report, with worked examples.
 ---
 
 Shared HTML report scaffolding — the page shell, base stylesheet, and Handlebars environment behind
@@ -10,6 +10,15 @@ every standalone HTML report the Simply plugins emit. Full signatures and types 
 ```sh
 npm install @simplysf/simply-report
 ```
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                      | Use                                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------------------- |
+| Wrap your content in a complete, styled HTML page | [`renderReportPage`](#wrapping-a-report-body-in-the-shared-page-frame) |
+| Compile report templates that escape org data     | [`createReportHandlebars`](#compiling-your-own-report-template)        |
 
 ## Wrapping a report body in the shared page frame
 

@@ -18,6 +18,7 @@ import { promises as fsPromises } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { addGitRemote } from '../../src/git.js';
+import { getErrorSource } from '../../src/errorSource.js';
 import { logger } from '../../src/logger.js';
 import {
   getPackageVersionCreateStatus,
@@ -227,9 +228,9 @@ describe('createPackageVersion', () => {
       Error: ['Missing coverage', 'Apex compile failed'],
     } as never);
 
-    await expect(createPackageVersion(baseOptions)).rejects.toThrow(
-      'Package creation failed: Missing coverage,Apex compile failed',
-    );
+    const error: unknown = await createPackageVersion(baseOptions).catch((e: unknown) => e);
+    expect(error).toMatchObject({ message: 'Package creation failed: Missing coverage,Apex compile failed' });
+    expect(getErrorSource(error)).toBe('Salesforce packaging');
   });
 
   it('should report an unknown error when an errored request carries no messages', async () => {
