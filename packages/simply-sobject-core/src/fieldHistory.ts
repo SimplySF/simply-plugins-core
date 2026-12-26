@@ -142,34 +142,36 @@ function escapeLikePattern(pattern: string): string {
 }
 
 /**
- * @param recordValue - The record's (string-valued) field value.
+ * @param value - The record's value: text from `queryRecords()`, or a JavaScript value from
+ * `queryTyped()`.
  * @param filterValue - The filter condition's configured value.
  * @param operator - The filter condition's operator.
  * @returns Whether the comparison holds. Numeric-looking values are compared numerically.
  */
-function compareValues(
-  recordValue: string | undefined,
-  filterValue: unknown,
-  operator: FilterCondition['operator'],
-): boolean {
+function compareValues(value: unknown, filterValue: unknown, operator: FilterCondition['operator']): boolean {
+  // OldValue and NewValue have no fixed type, so even queryTyped() gives a number over REST and text
+  // over Bulk API 2.0. Comparing from text gives the same answer for both.
+  const recordValue = String((value as string | number | boolean | null | undefined) ?? '');
+  const numericRecord = recordValue === '' ? NaN : Number(recordValue);
+
   if (operator === 'IN' || operator === 'NOT IN') {
-    const values = Array.isArray(filterValue) ? filterValue : [filterValue];
-    const isMember = values.some((value) => String(value) === recordValue);
+    const values: unknown[] = Array.isArray(filterValue) ? filterValue : [filterValue];
+    // A number in the list matches however the API wrote it: 100, '100', or '100.0'.
+    const isMember = values.some((item) =>
+      typeof item === 'number' ? item === numericRecord : String(item) === recordValue,
+    );
     return operator === 'IN' ? isMember : !isMember;
   }
 
   if (operator === 'LIKE') {
-    return new RegExp(`^${escapeLikePattern(String(filterValue))}$`).test(recordValue ?? '');
+    return new RegExp(`^${escapeLikePattern(String(filterValue))}$`).test(recordValue);
   }
 
-  // record values are always strings (queryRecords() normalizes both the REST and Bulk API
-  // paths to strings), so numeric/date comparisons need explicit coercion back to numbers —
-  // otherwise e.g. "9" > "10" would be true, and "5" === 5 would never match.
-  const numericRecord = recordValue !== undefined && recordValue !== '' ? Number(recordValue) : NaN;
+  // Text needs converting to numbers here, or "9" > "10" would be true and "5" === 5 false.
   const numericFilter = typeof filterValue === 'number' ? filterValue : Number(filterValue);
   const bothNumeric = !Number.isNaN(numericRecord) && !Number.isNaN(numericFilter);
 
-  const left = bothNumeric ? numericRecord : (recordValue ?? '');
+  const left = bothNumeric ? numericRecord : recordValue;
   const right = bothNumeric ? numericFilter : String(filterValue);
 
   switch (operator) {
@@ -195,7 +197,8 @@ function compareValues(
  * *not* covered by the SOQL WHERE clause (e.g. OldValue/NewValue). Conditions on SOQL-filterable
  * fields are treated as already satisfied, since the query itself enforced them.
  *
- * @param record - The queried record to test.
+ * @param record - The queried record to test, from `queryTyped()` or `queryRecords()`. `null` is
+ * compared as blank text.
  * @param node - The filter tree (or subtree) to evaluate.
  * @param parentFieldName - The history object's real parent lookup field, substituted for the
  * `'ParentId'` placeholder.
@@ -204,7 +207,7 @@ function compareValues(
  * @returns Whether `record` satisfies the non-SOQL-filterable parts of `node`.
  */
 export function recordMatchesClientFilters(
-  record: Record<string, string>,
+  record: Record<string, unknown>,
   node: FilterGroup | undefined,
   parentFieldName: string,
   soqlFilterableFields: ReadonlySet<string>,
