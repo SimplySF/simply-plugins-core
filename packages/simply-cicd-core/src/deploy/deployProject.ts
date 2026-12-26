@@ -21,7 +21,7 @@ import { installPackageVersion } from '@simplysf/simply-package-core';
 import type { VcsProviderKind } from '../vcs/index.js';
 import { logger } from '../logger.js';
 import { getOrgConnection } from '../sfOrg.js';
-import { PostInstallScripts, type PostInstallOptions } from './postInstall.js';
+import { PostInstallScripts } from './postInstall.js';
 import { runDeployStage } from './runDeployStage.js';
 import {
   installDeployPackageDependencies,
@@ -99,10 +99,10 @@ async function installProjectPackageFromSubscriberId(
   { alias, upgradeType, postInstall }: InstallOwnPackageConfig,
 ): Promise<void> {
   logger.info(`Installing package version from --subscriber-package-version-id: ${packageId}`);
-  const mustFinish = await postInstall.planOwnPackage(packageId);
+  const mustFinish = await postInstall.hasOwnScript();
   await installPackageById(packageId, { alias, upgradeType, mustFinish });
   logger.success(`Successfully installed package ${packageId}.`);
-  await postInstall.run(packageId);
+  await postInstall.runOwnScript();
 }
 
 async function installProjectPackageFromGitTag({
@@ -126,7 +126,7 @@ async function installProjectPackageFromGitTag({
   }
 
   logger.info(`Found package ID ${packageId} in tag. Installing...`);
-  const mustFinish = await postInstall.planOwnPackage(packageId);
+  const mustFinish = await postInstall.hasOwnScript();
   try {
     await installPackageById(packageId, { alias, upgradeType, mustFinish });
   } catch (error) {
@@ -137,7 +137,7 @@ async function installProjectPackageFromGitTag({
     return;
   }
   logger.success(`Successfully installed package ${packageId} from git tag.`);
-  await postInstall.run(packageId);
+  await postInstall.runOwnScript();
 }
 
 type InstallOwnPackageConfig = {
@@ -173,8 +173,7 @@ async function installProjectPackage(
 
 export type DeployProjectOptions = OrgAuthConfig &
   RunApexTestsConfig &
-  InstallProjectPackageConfig &
-  PostInstallOptions & {
+  InstallProjectPackageConfig & {
     stage: string;
     deployConfigFile?: string;
     deployRulesFile?: string;
@@ -201,7 +200,6 @@ export async function deployProject(options: DeployProjectOptions): Promise<void
         ...config,
         deployConfigFile: config.deployConfigFile ?? 'config/deploy.json',
         deployRulesFile: config.deployRulesFile ?? 'config/deploy-rules.json',
-        hasOwnPackage: true,
       });
       await installDeployPackageDependencies({ ...config, hooks: postInstall.hooks });
       await installProjectPackage(config, postInstall);

@@ -31,7 +31,6 @@ import { installDeploymentPlugins } from '../sfPlugins.js';
 import { deployConfigSchema, type DeployConfig } from '../schemas/deployConfig.js';
 import { deployProgressSchema, type DeployProgress } from '../schemas/deployProgress.js';
 import { deployRulesSchema, type DeployRules } from '../schemas/deployRules.js';
-import { writeJsonAtomically } from './atomicJson.js';
 import { isDeploymentDependency } from './deploymentDependency.js';
 import { detectMergeRequest, readMergeRequestBaseProject } from './mergeRequestBase.js';
 
@@ -55,7 +54,7 @@ export type StageDeployment = {
   postDestructive?: boolean;
   preDestructive?: boolean;
   preInstall?: boolean;
-  /** Not a stage: `install-packaged` runs `bin/postInstall.sh` right after it installs this deployment's package. */
+  /** Not a stage: `install-packaged` runs `bin/postInstall.sh` right after this deployment's package. */
   postInstall?: boolean;
   unpackagedDeploy?: boolean;
   testLevel?: string;
@@ -111,8 +110,8 @@ async function readOptionalSfdxProject(): Promise<SfdxProject | undefined> {
 
 /**
  * The distinct versions of `deploymentName` that `project`'s package directories depend on, empty
- * when none do. See `isDeploymentDependency` for which dependencies count. Each version is a comparable key of everything that pins it,
- * including the ID its alias points to.
+ * when none do. See `isDeploymentDependency` for which dependencies count. Each version is a comparable key
+ * of everything that pins it, including the ID its alias points to.
  */
 function getSfdxDependencyVersions(project: SfdxProject, deploymentName: string): Set<string> {
   return new Set(
@@ -266,7 +265,9 @@ export const STAGE_CONFIG: Record<string, { property: StageProperty }> = {
 
 /** Atomically updates a progress file: writes to a temp file first, then renames it into place. */
 export async function updateProgress(deployProgressFile: string, newProgress: DeployProgress): Promise<void> {
-  await writeJsonAtomically(deployProgressFile, newProgress);
+  const tempFile = `${deployProgressFile}.${Date.now()}.tmp`;
+  await fs.writeFile(tempFile, JSON.stringify(newProgress, null, 2));
+  await fs.rename(tempFile, deployProgressFile);
 }
 
 const DIRS_TO_CHMOD: Array<{ dir: string; mode: string }> = [
@@ -453,7 +454,7 @@ async function loadOptionalDeployConfig(deployConfigFile: string): Promise<Deplo
 
 /**
  * Checks that every deployment with a post-install script is a package dependency, since the script
- * only ever runs after `install-packaged` installs that package. `local` is the repository's own
+ * only ever runs when `install-packaged` reaches that package. `local` is the repository's own
  * package, not a dependency.
  */
 function validatePostInstallDeployments(

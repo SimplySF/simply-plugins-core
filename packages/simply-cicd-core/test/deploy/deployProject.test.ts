@@ -47,8 +47,8 @@ vi.mock('../../src/sfOrg.js', () => ({ getOrgConnection: vi.fn() }));
 vi.mock('../../src/sfPlugins.js', () => ({ installDeploymentPlugins: vi.fn().mockResolvedValue(undefined) }));
 const postInstallMock = vi.hoisted(() => ({
   hooks: { afterPackage: vi.fn() },
-  planOwnPackage: vi.fn(),
-  run: vi.fn(),
+  hasOwnScript: vi.fn(),
+  runOwnScript: vi.fn(),
   load: vi.fn(),
 }));
 vi.mock('../../src/deploy/postInstall.js', () => ({ PostInstallScripts: { load: postInstallMock.load } }));
@@ -66,7 +66,7 @@ describe('deployProject', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     postInstallMock.load.mockResolvedValue(postInstallMock);
-    postInstallMock.planOwnPackage.mockResolvedValue(false);
+    postInstallMock.hasOwnScript.mockResolvedValue(false);
     vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
     vi.mocked(getOrgConnection).mockResolvedValue(targetOrgConnection as never);
     vi.mocked(installPackageVersion).mockResolvedValue({
@@ -272,7 +272,6 @@ describe('deployProject', () => {
         expect.objectContaining({
           deployConfigFile: 'config/deploy.json',
           deployRulesFile: 'config/deploy-rules.json',
-          hasOwnPackage: true,
         }),
       );
       expect(installDeployPackageDependencies).toHaveBeenCalledWith(
@@ -280,21 +279,17 @@ describe('deployProject', () => {
       );
     });
 
-    it("plans the project's own script before the install and runs it after", async () => {
+    it("runs the project's own script after its package installs", async () => {
       await deployProject(options);
 
-      const [plan, install, run] = [
-        postInstallMock.planOwnPackage,
-        vi.mocked(installPackageVersion),
-        postInstallMock.run,
-      ].map((mock) => mock.mock.invocationCallOrder[0]);
-      expect(plan).toBeLessThan(install);
+      const [install, run] = [vi.mocked(installPackageVersion), postInstallMock.runOwnScript].map(
+        (mock) => mock.mock.invocationCallOrder[0],
+      );
       expect(install).toBeLessThan(run);
-      expect(postInstallMock.run).toHaveBeenCalledWith('04t123abc');
     });
 
     it('fails, from either source, when a script is waiting on an install that is still running', async () => {
-      postInstallMock.planOwnPackage.mockResolvedValue(true);
+      postInstallMock.hasOwnScript.mockResolvedValue(true);
       vi.mocked(installPackageVersion).mockResolvedValue(stillInstalling as never);
 
       await expect(deployProject(options)).rejects.toThrow('still installing after 120 minutes');
@@ -302,12 +297,12 @@ describe('deployProject', () => {
       await expect(deployProject({ ...options, subscriberPackageVersionId: undefined })).rejects.toThrow(
         'still installing after 120 minutes',
       );
-      expect(postInstallMock.run).not.toHaveBeenCalled();
+      expect(postInstallMock.runOwnScript).not.toHaveBeenCalled();
     });
 
     it('fails the stage when the script of a package from a git tag fails', async () => {
       mockTaggedPackage();
-      postInstallMock.run.mockRejectedValueOnce(new Error('script failed'));
+      postInstallMock.runOwnScript.mockRejectedValueOnce(new Error('script failed'));
 
       await expect(deployProject({ ...options, subscriberPackageVersionId: undefined })).rejects.toThrow(
         'script failed',
@@ -321,7 +316,7 @@ describe('deployProject', () => {
       await deployProject({ ...options, subscriberPackageVersionId: undefined });
 
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('install failed'));
-      expect(postInstallMock.run).not.toHaveBeenCalled();
+      expect(postInstallMock.runOwnScript).not.toHaveBeenCalled();
     });
   });
 

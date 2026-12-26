@@ -19,9 +19,9 @@ Two kinds of work have no place in a deployment pipeline:
 ## Decision
 
 Add a `pre-install` stage that works like `pre-destructive`, and let `install-packaged` run a package's
-own `bin/postInstall.sh` right after that package is installed or upgraded. Both work for
-`deployProject` and `deployHappySoup`. The install engine gains hooks, so that `simply-cicd-core` can run
-the scripts without `simply-package-core` knowing about them.
+own `bin/postInstall.sh` right after that package and before the next one. Both kinds of script run on
+every deployment, and both work for `deployProject` and `deployHappySoup`. The install engine gains
+hooks, so that `simply-cicd-core` can run the scripts without `simply-package-core` knowing about them.
 
 ## Behavior
 
@@ -38,52 +38,34 @@ the `name` or `name@` prefix that `cloneRepo` and the deployment rules use. The 
 package's repository, at the version being installed, and gets the same arguments as every other stage
 script.
 
-| What happened to the package                                | Script                                 |
-| ----------------------------------------------------------- | -------------------------------------- |
-| Fresh install, or upgraded from another version             | Runs                                   |
-| Already installed (skipped, or reinstalled by `All`)        | Doesn't run                            |
-| Already installed, and its script is recorded as unfinished | Runs                                   |
-| Already installed, and `rerunPostInstall` names it          | Runs                                   |
-| Install failed or is still in progress                      | Doesn't run; the stage stops as before |
+| What happened to the package                  | Script                                 |
+| --------------------------------------------- | -------------------------------------- |
+| Installed or upgraded                         | Runs                                   |
+| Already installed (`Skipped`, or reinstalled) | Runs                                   |
+| Install failed or is still in progress        | Doesn't run; the stage stops as before |
 
+- **Scripts must be safe to repeat**, since they run even when nothing about the package changed.
 - **A failing script fails the stage**, so the next package isn't installed. The hooks are outside the
   install retry, so the package isn't installed again.
-- **Repositories are cloned before the first install**, and only for scripts that will run. A wrong
-  `slug` or `ref`, or a missing CI job token, fails before the org changes.
+- **Repositories are cloned before the first install.** A wrong `slug` or `ref`, or a missing CI
+  job token, fails before the org changes.
 - **A `postInstall` deployment that isn't a dependency fails** in every stage and in `validate`, since
   its script would never run. This check is skipped without an `sfdx-project.json`.
 - **A repository without the script** logs a warning, and the install continues.
 
-A project's own package needs no config entry, as with its other local scripts. That install doesn't
-go through the dependency analysis and always reinstalls, so when a `bin/postInstall.sh` exists, the
-installed version is looked up first to apply the same table. If the install outlasts its 120-minute
-wait, the stage then fails instead of warning and continuing, because the script needs a finished
-install.
+A project's own package needs no config entry, as with its other local scripts. Its script runs after
+that package installs, and not when the stage finds no version of it to install. If the install outlasts
+its 120-minute wait and there is a script, the stage fails instead of warning and continuing, because the
+script needs a finished install.
 
 `install-packaged` now reads the deployment config, so an invalid config or a broken rule fails that
 stage too. Happy soup can run without one: it warns and installs as before.
 
 ### Retries
 
-After a script fails, the analysis reports its package as `Skipped`, exactly like one that needs
-nothing. The stage therefore keeps its own record, `POST_INSTALL_PROGRESS.json`:
-
-```json
-{ "unfinished": { "core": "04t..." } }
-```
-
-Every planned script is recorded before the first install, which also covers a job stopped between an
-install and its script. An entry is removed when its script succeeds. On a retry, a package that is
-already installed runs its script if the recorded version is the one in the org, and an entry for any
-other version is dropped.
-
-The file has to survive the failed job, which in GitLab means a cache with `when: always`. That rules
-out `DEPLOY_PROGRESS.json`: earlier stages pass it on as an artifact, and GitLab restores caches before
-artifacts, so the artifact would overwrite the cached copy. For the same reason the file is written
-even when nothing is unfinished: a cache keeps its previous copy when the file is missing.
-
-`rerunPostInstall` is the way out when the record is lost. A name without a post-install script is an
-error, and blank names are ignored so that a pipeline can pass an unset variable.
+A plain retry runs a failed script again, with nothing to configure: its package is reported as
+`Skipped`, its script runs, and only then does the next package install. Scripts that had already
+succeeded run again too.
 
 ### `installPackageDependencies` hooks
 
@@ -101,10 +83,12 @@ failed script isn't reported as coming from Salesforce package installation (008
   install would pay for a new job and login.
 - **Scripts in the deploying repository.** No clone, but every repository that installs the package
   would copy the script and have to keep it in step with the version.
-- **Running scripts on every deployment.** Retries would need no record, but scripts would run when
-  nothing about the package changed. Rejected by the maintainer.
-- **Rerunning a failed script only by hand.** No cache, but a plain retry would skip the script and
-  pass, leaving the org misconfigured. Rejected by the maintainer.
+- **Running a script only after a fresh install or an upgrade.** This was built first. A retry sees the
+  package of a failed script as `Skipped`, exactly like one that needs nothing, so it took a record of
+  unfinished scripts (`POST_INSTALL_PROGRESS.json`), a CI cache to carry it between attempts, and a flag
+  to rerun a script when the record was lost. The maintainer chose to run scripts every time instead,
+  which is consistent with the other stages and needs none of that. It can be revisited if repeating the
+  scripts turns out to cost too much.
 - **A single `afterPackage` hook that clones when needed.** A wrong `ref` for the third package would
   only surface with two already installed.
 
@@ -112,6 +96,9 @@ failed script isn't reported as coming from Salesforce package installation (008
 
 - Scratch org builds (`installDependencies`) don't run post-install scripts. No package install depends
   on an earlier one's script, so the builds work without them.
+- Every deployment clones the repository of each package with a script, even when no package changes.
+- When the org has a newer version than `sfdx-project.json` asks for, the install skips the package, and
+  the script that runs is still the one from the version asked for.
 - `upgradedPackages` in `DEPLOY_PROGRESS.json` is written after the installs finish. When a script fails,
   the packages upgraded in that attempt are missing from the release notification, as they already are
   when a later install fails.
@@ -122,7 +109,7 @@ failed script isn't reported as coming from Salesforce package installation (008
 
 - `packageDependenciesInstall.test.ts`: hook order, a failing hook stops the run without a reinstall, and
   no hook runs after a failed install.
-- `postInstall.test.ts`: each row of the table, cloning and recording before the first install, a retry
-  after a failure, stale and unreadable records, reruns by name, and a project's own package.
+- `postInstall.test.ts`: installed and skipped packages, cloning before the first install, a retry after a
+  failure, a repository without a script, and a project's own package.
 - `deployProject.test.ts` and `deployHappySoup.test.ts`: the order around a project's own install, an
   install still in progress, a failing script after a git tag install, and a missing config.

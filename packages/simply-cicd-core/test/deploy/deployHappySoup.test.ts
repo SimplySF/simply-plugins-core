@@ -155,7 +155,7 @@ describe('deployHappySoup', () => {
       await deployHappySoup({ ...baseOptions, stage: 'install-packaged', sourceBranchName: 'release/2026-10-19' });
 
       expect(postInstallMock.load).toHaveBeenCalledWith(
-        expect.objectContaining({ deployConfigFile: 'deployment-configs/2026-10-19.json', hasOwnPackage: false }),
+        expect.objectContaining({ deployConfigFile: 'deployment-configs/2026-10-19.json' }),
       );
       expect(logger.warn).not.toHaveBeenCalled();
     });

@@ -31,7 +31,7 @@ import {
   mergeReleaseMergeRequest,
 } from '../happySoup/mergeReleaseMergeRequest.js';
 import { loadReleaseConfig } from '../happySoup/releaseConfig.js';
-import { PostInstallScripts, type PostInstallOptions } from './postInstall.js';
+import { PostInstallScripts } from './postInstall.js';
 import { runDeployStage } from './runDeployStage.js';
 import {
   determineDeployConfigFile,
@@ -242,45 +242,44 @@ async function tagDeployment(config: TagDeploymentConfig): Promise<void> {
   logger.log(`Deployment tagged as ${tagName}`);
 }
 
-export type DeployHappySoupOptions = OrgAuthConfig &
-  PostInstallOptions & {
-    stage: string;
-    sourceBranchName?: string;
-    deployConfigFile?: string;
-    deployRulesFile?: string;
-    deployProgressFile?: string;
-    startFrom?: string;
-    debug?: boolean;
-    testLevel?: string;
-    tests?: string;
-    ciJobToken?: string;
-    vcsHost?: string;
-    vcsProvider: VcsProviderKind;
-    installType?: 'All' | 'Delta' | 'Upgrade';
-    upgradeType?: 'DeprecateOnly' | 'Mixed' | 'Delete';
-    wait?: string;
-    packagingDevhub?: string;
-    projectAccessToken?: string;
-    ciPipelineId?: string;
-    ciProjectPath?: string;
-    ciPipelineUrl?: string;
-    ciMergeRequestProjectUrl?: string;
-    ciMergeRequestIid?: string;
-    ciCommitRefName?: string;
-    deployReleaseDate?: string;
-    /** `merge-release`: the commit this pipeline deployed. */
-    ciCommitSha?: string;
-    /** `merge-release`: the merge request's target. Defaults to `productionBranch`. */
-    targetBranch?: string;
-    /** `merge-release`: merge this merge request instead of looking it up by branches. */
-    mergeRequestIid?: string;
-    /** `merge-release`: squash on merge. */
-    squash?: boolean;
-    /** `merge-release`: delete the release branch after merging (GitLab only). */
-    removeSourceBranch?: boolean;
-    /** `merge-release`: report what would merge without changing anything. */
-    dryRun?: boolean;
-  };
+export type DeployHappySoupOptions = OrgAuthConfig & {
+  stage: string;
+  sourceBranchName?: string;
+  deployConfigFile?: string;
+  deployRulesFile?: string;
+  deployProgressFile?: string;
+  startFrom?: string;
+  debug?: boolean;
+  testLevel?: string;
+  tests?: string;
+  ciJobToken?: string;
+  vcsHost?: string;
+  vcsProvider: VcsProviderKind;
+  installType?: 'All' | 'Delta' | 'Upgrade';
+  upgradeType?: 'DeprecateOnly' | 'Mixed' | 'Delete';
+  wait?: string;
+  packagingDevhub?: string;
+  projectAccessToken?: string;
+  ciPipelineId?: string;
+  ciProjectPath?: string;
+  ciPipelineUrl?: string;
+  ciMergeRequestProjectUrl?: string;
+  ciMergeRequestIid?: string;
+  ciCommitRefName?: string;
+  deployReleaseDate?: string;
+  /** `merge-release`: the commit this pipeline deployed. */
+  ciCommitSha?: string;
+  /** `merge-release`: the merge request's target. Defaults to `productionBranch`. */
+  targetBranch?: string;
+  /** `merge-release`: merge this merge request instead of looking it up by branches. */
+  mergeRequestIid?: string;
+  /** `merge-release`: squash on merge. */
+  squash?: boolean;
+  /** `merge-release`: delete the release branch after merging (GitLab only). */
+  removeSourceBranch?: boolean;
+  /** `merge-release`: report what would merge without changing anything. */
+  dryRun?: boolean;
+};
 
 /**
  * Installs the target org's packaged dependencies, running each one's post-install script, and — for every dependency that upgraded an
@@ -304,7 +303,6 @@ async function installPackagedAndDetectUpgrades(
     ...config,
     deployConfigFile,
     deployRulesFile: config.deployRulesFile ?? 'config/deploy-rules.json',
-    hasOwnPackage: false,
   });
   const installResults = await installPackageDependenciesCommon({ alias, wait, installType, upgradeType, hooks });
 

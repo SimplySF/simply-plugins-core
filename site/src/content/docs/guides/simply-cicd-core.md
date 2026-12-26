@@ -109,11 +109,10 @@ await deployHappySoup({
 });
 ```
 
-`install-packaged` runs `bin/postInstall.sh` from a package's repository right after that package is installed or
-upgraded, before the next one, for every deployment that sets `"postInstall": true` in the deployment config. A
-project's own package needs no entry. Scripts that didn't finish are recorded in `POST_INSTALL_PROGRESS.json`
-(`postInstallProgressFile`), so keep that file between attempts for a retry to run them again.
-`rerunPostInstall: ['core']` runs one by name, even if its package is already installed.
+`install-packaged` runs `bin/postInstall.sh` from a package's repository right after that package and before the
+next one, for every deployment that sets `"postInstall": true` in the deployment config. A project's own package
+needs no entry. The script runs on every deployment, also when its package was already installed, so it must be
+safe to repeat. A retry runs a failed script again.
 
 The `pre-install` stage runs `bin/preInstall.sh`, for work that has to happen before packages install.
 
