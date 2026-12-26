@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.4.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.3.0...@simplysf/simply-cicd-core@1.4.0) (2026-12-26)
+
+### Features
+
+- **simply-core:** run git through one shared runner ([#365](https://github.com/SimplySF/simply-plugins-core/issues/365)) ([2581a08](https://github.com/SimplySF/simply-plugins-core/commit/2581a083b044f60f04219ad334ca5dae2fc37e18))
+
 ## [1.3.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.2.0...@simplysf/simply-cicd-core@1.3.0) (2026-12-26)
 
 ### Features

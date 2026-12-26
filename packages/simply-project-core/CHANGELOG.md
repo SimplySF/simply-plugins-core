@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-project-core@1.0.5...@simplysf/simply-project-core@1.1.0) (2026-12-26)
+
+### Features
+
+- **simply-core:** run git through one shared runner ([#365](https://github.com/SimplySF/simply-plugins-core/issues/365)) ([2581a08](https://github.com/SimplySF/simply-plugins-core/commit/2581a083b044f60f04219ad334ca5dae2fc37e18))
+
 ## [1.0.5](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-project-core@1.0.4...@simplysf/simply-project-core@1.0.5) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-project-core
