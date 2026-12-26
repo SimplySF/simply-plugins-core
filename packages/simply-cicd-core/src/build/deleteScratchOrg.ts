@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { authenticateOrg } from '../sfAuth.js';
 import { deleteTargetScratchOrg } from '../sfOrg.js';
@@ -68,6 +69,7 @@ export async function deleteScratchOrg(options: DeleteScratchOrgOptions, devHubA
     await deleteTargetScratchOrg(scratchOrgInfo.authFields.username);
     logger.success('Scratch org deleted.');
   } catch (e) {
+    logErrorSource(e);
     logger.error('Failed to delete scratch org. It may need to be deleted manually.', (e as Error).message);
   }
 }

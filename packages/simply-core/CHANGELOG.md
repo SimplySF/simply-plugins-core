@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.16.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.15.1...@simplysf/simply-core@1.16.0) (2026-12-24)
+
+### Features
+
+- import a CSV file by its path, and move readCsvRecords to simply-core ([#377](https://github.com/SimplySF/simply-plugins-core/issues/377)) ([84dc08b](https://github.com/SimplySF/simply-plugins-core/commit/84dc08bfac38ad6d570f086837051d29e563f8c4))
+
+## [1.15.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.15.0...@simplysf/simply-core@1.15.1) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-core
+
+## [1.15.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.14.3...@simplysf/simply-core@1.15.0) (2026-12-24)
+
+### Features
+
+- **simply-core:** add queryTyped for records with JavaScript values ([#373](https://github.com/SimplySF/simply-plugins-core/issues/373)) ([477993f](https://github.com/SimplySF/simply-plugins-core/commit/477993f8197e62e5f8be16fb2a100fd8f0ac4262))
+
+## [1.14.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.14.2...@simplysf/simply-core@1.14.3) (2026-12-24)
+
+### Bug Fixes
+
+- return every row and column from the query and import functions ([#369](https://github.com/SimplySF/simply-plugins-core/issues/369)) ([105d823](https://github.com/SimplySF/simply-plugins-core/commit/105d8235548a67fb5a52fe0cc6f1f93f575a2063))
+
+## [1.14.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.14.1...@simplysf/simply-core@1.14.2) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-core
+
 ## [1.14.1](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-core%401.14.0...%40simplysf%2Fsimply-core%401.14.1) (2026-12-22)
 
 ### Reverts

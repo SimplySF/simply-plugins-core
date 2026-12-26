@@ -2,7 +2,7 @@
 
 [![NPM](https://img.shields.io/npm/v/@simplysf/simply-core?label=@simplysf/simply-core)](https://npmjs.com/@simplysf/simply-core) [![Downloads/week](https://img.shields.io/npm/dw/@simplysf/simply-core.svg)](https://npmjs.com/@simplysf/simply-core) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://raw.githubusercontent.com/SimplySF/simply-plugins-core/main/LICENSE.txt)
 
-Shared internal utilities for [`@simplysf`](https://github.com/SimplySF/simply-plugins-core) Salesforce CLI plugins. This is not a Salesforce CLI plugin itself — it's a plain library consumed by the other packages in this monorepo.
+Everyday helpers for Node.js code that talks to Salesforce: query and export records, write CSV, retry flaky calls, check API limits, and work with GitHub or GitLab. It's a plain library, not a Salesforce CLI plugin, and the other `@simplysf` packages are built on it.
 
 It deliberately does **not** depend on `@salesforce/sf-plugins-core`. Anything needing the oclif flag or command layer belongs in [`@simplysf/simply-plugin-kit`](https://github.com/SimplySF/simply-plugins/tree/main/packages/simply-plugin-kit) instead.
 
@@ -12,7 +12,46 @@ It deliberately does **not** depend on `@salesforce/sf-plugins-core`. Anything n
 npm install @simplysf/simply-core
 ```
 
-## API
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
+
+| You want to…                                                         | Use                                                                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loop over any SOQL query, small or huge, as JavaScript values        | [`queryTyped`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#querying-records)                                          |
+| Loop over any SOQL query as CSV text                                 | [`queryRecords`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#querying-records-as-csv-text)                            |
+| Write records to a CSV file                                          | [`writeRecordsToCsvFile`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#exporting-to-csv)                               |
+| Filter a query on a long list of IDs or names                        | [`chunkedInQuery`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#filtering-on-a-long-list-of-values)                    |
+| Run async work over many items, a few at a time                      | [`mapConcurrent`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#running-work-in-batches)                                |
+| Retry a flaky call, waiting longer each time                         | [`retryWithBackoff`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#retrying-a-flaky-call)                               |
+| Check that a run fits in the org's remaining daily API requests      | [`checkApiBudget`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#checking-the-daily-api-budget)                         |
+| Work with branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#talking-to-github-or-gitlab)                        |
+| Log in to an org with a Connected App's client credentials           | [`authenticateClientCredentials`](https://simplysf.github.io/simply-plugins-core/guides/simply-core/#authenticating-with-client-credentials) |
+
+## Quick start
+
+```ts
+import { Org } from '@salesforce/core';
+import { queryRecords, queryTyped, writeRecordsToCsvFile } from '@simplysf/simply-core';
+
+// Any org you've logged in to with `sf`.
+const org = await Org.create({ aliasOrUsername: 'my-org' });
+const connection = org.getConnection();
+
+// Work with the records...
+type Account = { Id: string; Name: string; AnnualRevenue: number | null };
+for await (const account of queryTyped<Account>(connection, 'SELECT Id, Name, AnnualRevenue FROM Account')) {
+  console.log(account.Name, account.AnnualRevenue ?? 0);
+}
+
+// ...or save them to a file.
+const soql = 'SELECT Id, Name, AnnualRevenue FROM Account';
+await writeRecordsToCsvFile(queryRecords(connection, soql), './accounts.csv', ['Id', 'Name', 'AnnualRevenue']);
+```
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 Everything below is exported from the package root. For worked examples, when to use each helper,
 and the gotchas, see the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
@@ -41,16 +80,39 @@ The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes
 
 ### Querying
 
-| Export                                             | Description                                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `queryRecords(conn, soql, options?)`               | Async generator yielding flat, string-valued records. Picks its own transport: below `bulkThreshold` (default 2000) it uses `Connection#autoFetchQuery`; above it, `streamBulkQuery`, so memory stays flat at any result size. Not for Tooling API queries — Bulk API v2 doesn't support them. |
-| `chunkedInQuery(conn, values, buildSoql, options)` | Runs a query once per chunk of `values`, splicing each chunk into a quoted `IN (...)` clause, and returns every record from every chunk. Use when an `IN` list would otherwise exceed SOQL's length limit.                                                                                     |
-| `escapeSoqlLiteral(value)`                         | Escapes a value for use inside a single-quoted SOQL string literal.                                                                                                                                                                                                                            |
-| `ChunkedInQueryOptions`, `QueryRecordsOptions`     | Option types for the two query helpers.                                                                                                                                                                                                                                                        |
+| Export                                                              | Description                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queryTyped<T>(conn, soql, options?)`                               | Async generator yielding records with JavaScript values: booleans, numbers, `null`, and nested parents, the same over REST and Bulk API 2.0. `api` is `auto` (default), `rest`, or `bulk2`.                                                                                                          |
+| `queryRecords(conn, soql, options?)`                                | Async generator yielding flat, string-valued records, for CSV. Picks its own transport: up to `bulkThreshold` (default 2000) it uses REST, one page at a time; above it, `streamBulkQuery`, so memory stays flat at any result size. Not for Tooling API queries — Bulk API v2 doesn't support them. |
+| `chunkedInQuery(conn, values, buildSoql, options)`                  | Runs a query once per chunk of `values`, splicing each chunk into a quoted `IN (...)` clause, and returns every record from every chunk. Use when an `IN` list would otherwise exceed SOQL's length limit.                                                                                           |
+| `escapeSoqlLiteral(value)`                                          | Escapes a value for use inside a single-quoted SOQL string literal.                                                                                                                                                                                                                                  |
+| `ChunkedInQueryOptions`, `QueryRecordsOptions`, `QueryTypedOptions` | Option types for the query helpers.                                                                                                                                                                                                                                                                  |
+
+```ts
+import { queryTyped } from '@simplysf/simply-core';
+
+type Account = { Id: string; AnnualRevenue: number | null; Owner: { Name: string } | null };
+
+for await (const account of queryTyped<Account>(connection, 'SELECT Id, AnnualRevenue, Owner.Name FROM Account')) {
+  console.log(account.Id, account.AnnualRevenue ?? 0, account.Owner?.Name);
+}
+```
+
+`queryTyped` returns datetimes as ISO text in UTC, dates as `YYYY-MM-DD` text, and a parent as `null` when every
+selected field of it is null. The type parameter isn't checked at run time. Bulk API 2.0 returns only text, so its
+field types come from describing each object in the query, once per connection. `auto` uses REST for queries whose
+fields Bulk API 2.0 can't return as typed values, such as compound addresses; `bulk2` fails with
+`BulkQueryNotSupportedError` instead.
 
 `queryRecords` yields the same record shape on both transports, the shape of Bulk API v2's CSV:
 every value is a string, `null` is `''`, and relationship fields are flat keys (`record['Owner.Name']`).
 To decide on a transport it first runs a `SELECT COUNT()` version of the query, which is one extra API request.
+Queries Bulk API v2 can't run (aggregates, `GROUP BY`, `OFFSET`, `TYPEOF`, child subqueries) skip the count and use REST.
+
+`queryTyped`, `queryRecords`, and `chunkedInQuery` return every matching record over REST, not the first 10,000 that
+`Connection#autoFetchQuery` stops at by default. A limit the user has set themselves, with the
+Salesforce CLI's `org-max-query-limit`, still applies. `queryTyped` and `queryRecords` stream them a page at a time;
+`chunkedInQuery` returns an array, so it holds them all.
 
 ```ts
 import { queryRecords, writeRecordsToCsvFile } from '@simplysf/simply-core';
@@ -118,13 +180,16 @@ const result = await streamBulkQueryToFile(connection, 'SELECT Id, Name FROM Acc
 // { jobId: '750...', numberRecordsProcessed: 42 }
 ```
 
-### CSV output
+### CSV files
 
-| Export                                                | Description                                                                                                          |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `createCsvFileWriter(outputPath, columns)`            | Opens a streaming CSV writer, for writing rows incrementally without holding them all in memory.                     |
-| `writeRecordsToCsvFile(records, outputPath, columns)` | Pipes an `AsyncIterable` of records — e.g. `queryRecords()` — straight to a CSV file. Resolves to `{ recordCount }`. |
-| `CsvFileWriter`                                       | The writer handle returned by `createCsvFileWriter`.                                                                 |
+| Export                                                | Description                                                                                                                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCsvFileWriter(outputPath, columns)`            | Opens a streaming CSV writer, for writing rows incrementally without holding them all in memory.                                                                                  |
+| `writeRecordsToCsvFile(records, outputPath, columns)` | Pipes an `AsyncIterable` of records — e.g. `queryRecords()` — straight to a CSV file. Resolves to `{ recordCount }`.                                                              |
+| `readCsvRecords(filePath, options?)`                  | Streams a CSV file's rows as string-valued records keyed by the header. Strips a BOM and detects line endings. `options.columnDelimiter` names the delimiter, `COMMA` by default. |
+| `COLUMN_DELIMITERS`                                   | The delimiters `columnDelimiter` accepts, by the names the Bulk APIs use, and their characters.                                                                                   |
+| `ColumnDelimiter`, `CsvReadOptions`, `CsvRecord`      | Types for `readCsvRecords`.                                                                                                                                                       |
+| `CsvFileWriter`                                       | The writer handle returned by `createCsvFileWriter`.                                                                                                                              |
 
 Use `writeRecordsToCsvFile` when every record goes to one file. Use `createCsvFileWriter` to route records
 between files or write from concurrent tasks: `await` each `write()` (it respects backpressure) and always

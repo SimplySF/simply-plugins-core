@@ -14,7 +14,26 @@ npm install @simplysf/simply-cicd-core
 
 Requires Node.js `>=22` and either `"type": "module"` or a dynamic `import()` — this package ships ESM only. `vcs/`'s GitHub/GitLab clients use the platform `fetch`. Salesforce operations run in-process through `@salesforce/core`, `@salesforce/packaging`, `@salesforce/apex-node` and `@salesforce/source-deploy-retrieve` / `@salesforce/source-tracking`. `sf` is only needed on `PATH` for `installPlugin`/`installDeploymentPlugins` (which manage the CLI's own plugins) and for any deploy-stage scripts of yours that call it; `git` (via `execa`) is needed by the stages that tag, clone or diff. Stages write `[SIMPLY-CICD]`-prefixed progress output to the console.
 
-## API
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-cicd-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/).
+
+| You want to…                                               | Use                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a scratch org for a build                           | [`createScratchOrg`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#building-and-testing-in-a-scratch-org)                                                                                                                                                                                                                                                                              |
+| Prepare that scratch org and run its Apex tests            | [`installDependencies`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#building-and-testing-in-a-scratch-org), [`pushToScratch`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#building-and-testing-in-a-scratch-org), [`runScratchApexTests`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#building-and-testing-in-a-scratch-org) |
+| Create a package version and tag it                        | [`createPackageVersion`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#creating-a-package-version)                                                                                                                                                                                                                                                                                     |
+| Run a deploy stage for a single-package project            | [`deployProject`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#deploying)                                                                                                                                                                                                                                                                                                             |
+| Run a deploy stage for a multi-package (happy-soup) org    | [`deployHappySoup`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#deploying)                                                                                                                                                                                                                                                                                                           |
+| Post a build result to Microsoft Teams                     | [`sendBuildNotification`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#sending-a-build-notification)                                                                                                                                                                                                                                                                                  |
+| Open a happy-soup release                                  | [`createReleaseBranch`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#opening-a-happy-soup-release)                                                                                                                                                                                                                                                                                    |
+| Merge a happy-soup release after production                | [`mergeReleaseMergeRequest`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#merging-a-happy-soup-release-after-production)                                                                                                                                                                                                                                                              |
+| Bring environment branches up to date with production      | [`syncEnvironmentBranches`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#syncing-environment-branches-after-production)                                                                                                                                                                                                                                                               |
+| Find and link the Jira or GitLab issues in commit messages | [`createAlmProvider`](https://simplysf.github.io/simply-plugins-core/guides/simply-cicd-core/#linking-commits-to-alm-issues)                                                                                                                                                                                                                                                                                     |
+
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 ### ALM and VCS
 
@@ -77,8 +96,8 @@ nothing. `happySoupNotifyAfterScript` treats an unset status as success, because
 ```ts
 import { createVcsProvider } from '@simplysf/simply-cicd-core';
 
-const gitlab = createVcsProvider('gitlab', { token: process.env.GITLAB_TOKEN });
-const mr = await gitlab.findMergeRequest({ sourceBranch: 'feature/x' });
+const gitlab = createVcsProvider('gitlab', { token: process.env.GITLAB_TOKEN! });
+const mr = await gitlab.findOpenMergeRequest('12345', 'feature/x', 'main'); // project, source, target
 ```
 
 `VcsProviderKind` and `AlmProviderKind` are defined in `@simplysf/simply-core` (so `.sfdevrc.json`
@@ -115,7 +134,10 @@ The modules `@simplysf/simply-cicd`'s commands run, also exported from the packa
 | sfdx-dependabot                       | `discoverEligibleProjects`, `processProject`, `applyProjectUpdate`, `updateSfdxProject`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Schemas (zod)                         | `deployConfigSchema`, `deployProgressSchema`, `deployRulesSchema`, `deployStageSchema`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Salesforce org and package operations | `authenticateOrg` (JWT or SFDX auth URL), `requestPackageVersionCreate`, `getPackageVersionCreateStatus`, `deployProjectSource`, `getPackageVersionReport`, `listInstalledPackages`, `getOrgConnection`, `getOrgInstanceUrl`, `getScratchOrgCapacity` (daily and active scratch org limits), `getRemainingDailyScratchOrgs` (deprecated), `assignPermissionSets`, `assignPermissionSetLicenses` (`AssignmentError`), `createScratchOrgOnHub`, `deleteTargetScratchOrg` (in-process via `@salesforce/core` / `@salesforce/packaging`, no `sf` needed) |
+| Error attribution                     | `getErrorSource`, `describeErrorSource`, `logErrorSource`, `setErrorSource`, `withErrorSource`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `sf`/`git`/env utilities              | `runSf`, `runSfJson`, `installPackageDependencies`, `normalizePackageRetryAttempts`, `runApexTests`, `installPlugin`, `cloneRepo`, `appendToEnvFile`, `resolveString`/`resolveBoolean`, `logger`                                                                                                                                                                                                                                                                                                                                                     |
+
+An error that another tool reported (a Salesforce API, `git`, `npm`, Jest, the GitLab or GitHub API, a project's own deploy script) is logged after a line that says so: `This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce package installation.` The thrown error itself is unchanged; call `describeErrorSource(error)` to get the same line where you report it. See [design doc 0083](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0083-external-error-attribution.md).
 
 ```ts
 import { deployProject } from '@simplysf/simply-cicd-core';
@@ -129,6 +151,8 @@ await deployProject({
   deployConfigFile: 'config/deploy.json',
 });
 ```
+
+Deployment stages run scripts from each repository's `bin/` folder: `preDestructive.sh`, `preInstall.sh`, `unpackagedDeploy.sh`, `postDeploy.sh` and `postDestructive.sh`, one per stage. `postInstall.sh` runs inside `install-packaged` instead, right after its package and before the next one, for deployments that set `"postInstall": true`. It runs on every deployment, also when the package was already installed, so it must be safe to repeat. See [design doc 0086](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0086-pre-install-and-post-install.md).
 
 ### Happy-soup release branches
 

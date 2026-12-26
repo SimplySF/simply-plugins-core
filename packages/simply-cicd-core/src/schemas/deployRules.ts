@@ -16,7 +16,14 @@
 
 import { z } from 'zod';
 
-export const deployStageSchema = z.enum(['unpackagedDeploy', 'postDeploy', 'preDestructive', 'postDestructive']);
+export const deployStageSchema = z.enum([
+  'unpackagedDeploy',
+  'postDeploy',
+  'preDestructive',
+  'preInstall',
+  'postInstall',
+  'postDestructive',
+]);
 
 const deployRuleSchema = z
   .object({

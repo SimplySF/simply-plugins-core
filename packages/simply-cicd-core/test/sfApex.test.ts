@@ -187,6 +187,12 @@ describe('runApexTests', () => {
     });
 
     await expect(runApexTests({ alias: 'my-org' })).rejects.toThrow('Apex test run included failures.');
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      [
+        'This is probably not a problem with Simply CI/CD. The error below was reported by the Salesforce Apex test run.',
+      ],
+      ['Apex test run failed.'],
+    ]);
     expect(logger.raw).toHaveBeenCalledWith('❌ APEX TEST FAILURE REPORT (1 failures found)');
     expect(logger.raw).toHaveBeenCalledWith('\n[1/1] ❌ FooTest.broken');
   });
@@ -196,6 +202,11 @@ describe('runApexTests', () => {
     serveResultFiles({});
 
     await expect(runApexTests({ testSuite: 'Nope' })).rejects.toThrow('Invalid test suite: Nope');
-    expect(logger.error).toHaveBeenCalledWith('Apex test run failed.', 'Invalid test suite: Nope');
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      [
+        'This is probably not a problem with Simply CI/CD. The error below was reported by the Salesforce Apex test run.',
+      ],
+      ['Apex test run failed.', 'Invalid test suite: Nope'],
+    ]);
   });
 });

@@ -14,47 +14,14 @@
  * limitations under the License.
  */
 
-import fs from 'node:fs';
-import { parse } from 'csv-parse';
-
-/**
- * The column delimiters Salesforce's Bulk APIs (and `sf data export/import bulk`) name, mapped to
- * the character each stands for.
- */
-export const COLUMN_DELIMITERS = {
-  BACKQUOTE: '`',
-  CARET: '^',
-  COMMA: ',',
-  PIPE: '|',
-  SEMICOLON: ';',
-  TAB: '\t',
-} as const;
-
-/** A column delimiter, by the name the Bulk APIs use. */
-export type ColumnDelimiter = keyof typeof COLUMN_DELIMITERS;
+// The CSV reader lives in simply-core. It's re-exported so imports from this package keep working.
+export {
+  COLUMN_DELIMITERS,
+  readCsvRecords,
+  type ColumnDelimiter,
+  type CsvReadOptions,
+  type CsvRecord,
+} from '@simplysf/simply-core';
 
 /** A line ending for written CSV, by the name the Bulk APIs use. */
 export type LineEnding = 'LF' | 'CRLF';
-
-/** One CSV row, keyed by its header. Every value is a string, as parsed. */
-export type CsvRecord = Record<string, string>;
-
-export type CsvReadOptions = {
-  /** Defaults to `COMMA`. Line endings are detected, so there is no option for them. */
-  columnDelimiter?: ColumnDelimiter;
-};
-
-/**
- * Stream a CSV file's rows as records keyed by the header row.
- *
- * A byte-order mark is stripped, so files saved by Excel read the same as any other.
- *
- * @param filePath - The CSV to read.
- * @param options - The column delimiter, if not a comma.
- * @returns The rows, read lazily.
- */
-export function readCsvRecords(filePath: string, options: CsvReadOptions = {}): AsyncIterable<CsvRecord> {
-  return fs
-    .createReadStream(filePath)
-    .pipe(parse({ bom: true, columns: true, delimiter: COLUMN_DELIMITERS[options.columnDelimiter ?? 'COMMA'] }));
-}

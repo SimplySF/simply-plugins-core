@@ -15,7 +15,7 @@
  */
 
 import fs from 'node:fs';
-import { Readable } from 'node:stream';
+import { pipeline as pipelineCallback, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { parse } from 'csv-parse';
 import { stringify } from 'csv-stringify';
@@ -202,7 +202,8 @@ export async function exportRecords(
   if (options.api === 'bulk2') {
     const result = await streamBulkQuery(connection, soql, { scanAll: options.scanAll, ...polling });
     jobId = result.jobId;
-    records = result.stream.pipe(parse({ columns: true })) as AsyncIterable<CsvRecord>;
+    // Not pipe(), which would leave a failed result page uncaught.
+    records = pipelineCallback(result.stream, parse({ columns: true }), () => undefined) as AsyncIterable<CsvRecord>;
   } else {
     records = queryRecords(connection, soql, {
       scanAll: options.scanAll,

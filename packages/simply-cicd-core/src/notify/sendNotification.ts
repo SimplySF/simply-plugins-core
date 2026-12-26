@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
+import { getErrorSource, logErrorSource, setErrorSource, withErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
+
+const ERROR_SOURCE = 'the Teams webhook';
 
 type NotificationResult = { url: string; status: 'success' | 'failure'; error?: unknown };
 
@@ -33,19 +36,25 @@ export async function sendNotification(
 
   const notificationPromises = nonEmptyUrls.map(async (url): Promise<NotificationResult> => {
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: typeof payload === 'string' ? payload : JSON.stringify(payload ?? {}),
-      });
+      const response = await withErrorSource(ERROR_SOURCE, () =>
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: typeof payload === 'string' ? payload : JSON.stringify(payload ?? {}),
+        }),
+      );
 
       if (!response.ok) {
-        throw new Error(`Response not OK. Status: ${response.status} ${response.statusText}`);
+        throw setErrorSource(
+          new Error(`Response not OK. Status: ${response.status} ${response.statusText}`),
+          ERROR_SOURCE,
+        );
       }
 
       logger.success(`Successfully sent notification to ${url}`);
       return { url, status: 'success' };
     } catch (error) {
+      logErrorSource(error);
       logger.error(`Failed to send notification to ${url}: ${(error as Error).message}`);
       return { url, status: 'failure', error };
     }
@@ -56,6 +65,7 @@ export async function sendNotification(
 
   if (failures.length > 0) {
     const failedUrls = failures.map((f) => f.url).join(', ');
-    throw new Error(`Failed to send ${failures.length} notification(s) to: ${failedUrls}`);
+    const error = new Error(`Failed to send ${failures.length} notification(s) to: ${failedUrls}`);
+    throw failures.every((failure) => getErrorSource(failure.error)) ? setErrorSource(error, ERROR_SOURCE) : error;
   }
 }

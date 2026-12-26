@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@2.0.2...@simplysf/simply-data-core@2.1.0) (2026-12-24)
+
+### Features
+
+- import a CSV file by its path, and move readCsvRecords to simply-core ([#377](https://github.com/SimplySF/simply-plugins-core/issues/377)) ([84dc08b](https://github.com/SimplySF/simply-plugins-core/commit/84dc08bfac38ad6d570f086837051d29e563f8c4))
+
+## [2.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@2.0.1...@simplysf/simply-data-core@2.0.2) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-data-core
+
+## [2.0.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@2.0.0...@simplysf/simply-data-core@2.0.1) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-data-core
+
+## [2.0.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.4...@simplysf/simply-data-core@2.0.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+- **simply-data-core:** over REST, blank values are sent to Salesforce instead
+  of being left out, so they can clear fields. toRestRecord changes in the
+  same way. To leave a field alone, omit its key or use a Bulk API.
+
+### Features
+
+- **simply-data-core:** take JavaScript values in importRecords ([#374](https://github.com/SimplySF/simply-plugins-core/issues/374)) ([5e36cf4](https://github.com/SimplySF/simply-plugins-core/commit/5e36cf4f9c9f5554c70dfd061ece58a6dfb11ba5))
+
+## [1.0.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.3...@simplysf/simply-data-core@1.0.4) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-data-core
+
+## [1.0.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.2...@simplysf/simply-data-core@1.0.3) (2026-12-24)
+
+### Bug Fixes
+
+- **simply-data-core:** clear the field for a null over Bulk API v1 ([#371](https://github.com/SimplySF/simply-plugins-core/issues/371)) ([238089f](https://github.com/SimplySF/simply-plugins-core/commit/238089f7f0b4694d236f0b3eba5280fe668c06d9))
+
+## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.1...@simplysf/simply-data-core@1.0.2) (2026-12-24)
+
+### Bug Fixes
+
+- return every row and column from the query and import functions ([#369](https://github.com/SimplySF/simply-plugins-core/issues/369)) ([105d823](https://github.com/SimplySF/simply-plugins-core/commit/105d8235548a67fb5a52fe0cc6f1f93f575a2063))
+
+## [1.0.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@1.0.0...@simplysf/simply-data-core@1.0.1) (2026-12-24)
+
+**Note:** Version bump only for package @simplysf/simply-data-core
+
+## [1.0.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-data-core@0.4.5...@simplysf/simply-data-core@1.0.0) (2026-12-24)
+
+### Features
+
+- move every package to a 1.0.0 baseline ([#367](https://github.com/SimplySF/simply-plugins-core/issues/367)) ([35916eb](https://github.com/SimplySF/simply-plugins-core/commit/35916ebd7c4dbafe4ce9677bd3b45919d46305be)), closes [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38) [#38](https://github.com/SimplySF/simply-plugins-core/issues/38)
+
 ## [0.4.5](https://github.com/SimplySF/simply-plugins-core/compare/%40simplysf%2Fsimply-data-core%400.4.4...%40simplysf%2Fsimply-data-core%400.4.5) (2026-12-22)
 
 **Note:** Version bump only for package @simplysf/simply-data-core

@@ -73,11 +73,10 @@ describe('exportRecords', () => {
     const connection = {
       query: (soql: string) => {
         queries.push(soql);
-        return Promise.resolve({ totalSize: records.length, records: [] });
-      },
-      autoFetchQuery: (soql: string) => {
-        queries.push(soql);
-        return Promise.resolve({ records });
+        return Promise.resolve({
+          totalSize: records.length,
+          records: soql.startsWith('SELECT COUNT() ') ? [] : records,
+        });
       },
     } as unknown as Connection;
     return { connection, queries };
@@ -140,5 +139,18 @@ describe('exportRecords', () => {
       exportRecords(connection, 'SELECT Id, (SELECT Id FROM Contacts) FROM Account', outputPath),
     ).rejects.toMatchObject({ name: 'SubqueryNotSupportedError' });
     expect(queries).toStrictEqual([]);
+  });
+
+  it('rejects when a Bulk API 2.0 result page fails', async () => {
+    async function* failing() {
+      yield '"Id"\n"001A"\n';
+      throw new Error('page failed');
+    }
+    streamBulkQuery.mockResolvedValue({ jobId: '750Q', numberRecordsProcessed: 1, stream: Readable.from(failing()) });
+    const { connection } = restConnection([]);
+
+    await expect(exportRecords(connection, 'SELECT Id FROM Account', outputPath, { api: 'bulk2' })).rejects.toThrow(
+      'page failed',
+    );
   });
 });

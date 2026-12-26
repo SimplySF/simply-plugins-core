@@ -125,6 +125,8 @@ describe('authenticateOrg', () => {
       await expect(
         authenticateOrg({ ...jwtOptions, instanceUrl: 'https://acme.lightning.force.com' }),
       ).rejects.toMatchObject({ name: 'LightningDomain' });
+      // The pipeline's configuration, not something Salesforce reported.
+      expect(logger.error).not.toHaveBeenCalledWith(expect.stringContaining('probably not a problem'));
       expect(authInfoCreateMock).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith('Authentication failed for ci@example.com');
     });
@@ -148,6 +150,9 @@ describe('authenticateOrg', () => {
       expect(removeAuthMock).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith('Authentication failed for ci@example.com');
       expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('invalid_grant'));
+      expect(vi.mocked(logger.error).mock.calls[0]).toEqual([
+        'This is probably not a problem with Simply CI/CD. The error below was reported by Salesforce authentication.',
+      ]);
     });
   });
 

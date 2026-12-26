@@ -14,6 +14,15 @@ Currently consumed by [`@simplysf/simply-permissions`](https://github.com/Simply
 npm install @simplysf/simply-report
 ```
 
+## Primary functions
+
+Start here. Each link goes to a worked example in the [simply-report guide](https://simplysf.github.io/simply-plugins-core/guides/simply-report/).
+
+| You want to…                                      | Use                                                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wrap your content in a complete, styled HTML page | [`renderReportPage`](https://simplysf.github.io/simply-plugins-core/guides/simply-report/#wrapping-a-report-body-in-the-shared-page-frame) |
+| Compile report templates that escape org data     | [`createReportHandlebars`](https://simplysf.github.io/simply-plugins-core/guides/simply-report/#compiling-your-own-report-template)        |
+
 ## Usage
 
 ```ts
@@ -29,7 +38,9 @@ const html = renderReportPage({
 });
 ```
 
-## API
+## All exports
+
+Most projects need only the [primary functions](#primary-functions). The rest are building blocks, types, and constants.
 
 | Export                      | Description                                                                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

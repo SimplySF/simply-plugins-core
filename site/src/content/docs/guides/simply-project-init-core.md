@@ -1,6 +1,6 @@
 ---
 title: simply-project-init-core
-description: Usage examples for @simplysf/simply-project-init-core.
+description: The primary functions of @simplysf/simply-project-init-core, with worked examples.
 ---
 
 The backend engine behind a "create a new project from our template" command: create the project
@@ -11,6 +11,20 @@ package. Full signatures and types are in the [API reference](/api/simply-projec
 This package ships **no template conventions**. Which placeholders a template has, what the new
 project is called, and how progress is shown are supplied by the command that calls it. Nothing
 here prompts, prints, or reads the environment.
+
+```sh
+npm install @simplysf/simply-project-init-core
+```
+
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                            | Use                                                       |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| Create a project from a template, from repository to registered package | [`initProject`](#creating-a-project-end-to-end)           |
+| Host the new project on GitLab                                          | [`gitlabProjectHost`](#creating-a-project-end-to-end)     |
+| Fill in a template's placeholders in a local folder                     | [`customizeTemplate`](#customizing-a-template-on-its-own) |
 
 ## Creating a project end to end
 

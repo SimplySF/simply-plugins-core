@@ -2,6 +2,8 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { createStarlightTypeDocPlugin } from 'starlight-typedoc';
 import { remarkBaseLinks } from './plugins/remark-base-links.mjs';
+import { PRIMARY_GROUP, primaryFunctionsPlugin } from './plugins/typedoc-primary-functions.mjs';
+import { primaryFunctions } from './primary-functions.mjs';
 
 const base = '/simply-plugins-core';
 
@@ -36,11 +38,13 @@ function typeDocOptions(pkg) {
     typeDoc: {
       // Every export in `src/index.ts` is the package's public API (see each package's own
       // comment above its exports) - group them by source file so the sidebar/page structure
-      // mirrors the source layout instead of one flat alphabetical list.
-      groupOrder: ['Functions', 'Classes', 'Type Aliases', '*'],
+      // mirrors the source layout instead of one flat alphabetical list. The functions a consumer is
+      // most likely to need come first, from `primary-functions.mjs`.
+      groupOrder: [PRIMARY_GROUP, 'Functions', 'Classes', 'Type Aliases', '*'],
       excludePrivate: true,
       excludeInternal: true,
       readme: 'none',
+      plugin: [primaryFunctionsPlugin(pkg, primaryFunctions[pkg])],
     },
   };
 }
@@ -89,31 +93,53 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Get Started', slug: 'getting-started' },
+        { label: 'Find a function', slug: 'functions' },
         {
           label: 'Guides',
           items: [
-            { label: 'simply-core', slug: 'guides/simply-core' },
-            { label: 'simply-aep-core', slug: 'guides/simply-aep-core' },
-            { label: 'simply-apex-core', slug: 'guides/simply-apex-core' },
-            { label: 'simply-document-core', slug: 'guides/simply-document-core' },
-            { label: 'simply-report', slug: 'guides/simply-report' },
-            { label: 'simply-permissions-core', slug: 'guides/simply-permissions-core' },
-            { label: 'simply-sobject-core', slug: 'guides/simply-sobject-core' },
-            { label: 'simply-community-core', slug: 'guides/simply-community-core' },
-            { label: 'simply-data-core', slug: 'guides/simply-data-core' },
-            { label: 'simply-package-core', slug: 'guides/simply-package-core' },
-            { label: 'simply-schema-core', slug: 'guides/simply-schema-core' },
-            { label: 'simply-project-setup-core', slug: 'guides/simply-project-setup-core' },
-            { label: 'simply-project-init-core', slug: 'guides/simply-project-init-core' },
-            { label: 'simply-cicd-core', slug: 'guides/simply-cicd-core' },
-            { label: 'simply-settings-core', slug: 'guides/simply-settings-core' },
-            { label: 'simply-flow-core', slug: 'guides/simply-flow-core' },
-            { label: 'simply-project-core', slug: 'guides/simply-project-core' },
-            { label: 'simply-analytics-core', slug: 'guides/simply-analytics-core' },
+            {
+              label: 'Records and files',
+              items: [
+                { label: 'simply-core', slug: 'guides/simply-core' },
+                { label: 'simply-data-core', slug: 'guides/simply-data-core' },
+                { label: 'simply-analytics-core', slug: 'guides/simply-analytics-core' },
+                { label: 'simply-sobject-core', slug: 'guides/simply-sobject-core' },
+              ],
+            },
+            {
+              label: 'Orgs and metadata',
+              items: [
+                { label: 'simply-apex-core', slug: 'guides/simply-apex-core' },
+                { label: 'simply-flow-core', slug: 'guides/simply-flow-core' },
+                { label: 'simply-permissions-core', slug: 'guides/simply-permissions-core' },
+                { label: 'simply-aep-core', slug: 'guides/simply-aep-core' },
+                { label: 'simply-community-core', slug: 'guides/simply-community-core' },
+                { label: 'simply-settings-core', slug: 'guides/simply-settings-core' },
+              ],
+            },
+            {
+              label: 'Packages, projects, and pipelines',
+              items: [
+                { label: 'simply-package-core', slug: 'guides/simply-package-core' },
+                { label: 'simply-project-core', slug: 'guides/simply-project-core' },
+                { label: 'simply-project-init-core', slug: 'guides/simply-project-init-core' },
+                { label: 'simply-project-setup-core', slug: 'guides/simply-project-setup-core' },
+                { label: 'simply-cicd-core', slug: 'guides/simply-cicd-core' },
+              ],
+            },
+            {
+              label: 'Documents and reports',
+              items: [
+                { label: 'simply-document-core', slug: 'guides/simply-document-core' },
+                { label: 'simply-schema-core', slug: 'guides/simply-schema-core' },
+                { label: 'simply-report', slug: 'guides/simply-report' },
+              ],
+            },
           ],
         },
         {
           label: 'API Reference',
+          collapsed: true,
           items: [
             simplyCoreSidebar,
             simplyAepCoreSidebar,

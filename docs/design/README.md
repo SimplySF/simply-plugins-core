@@ -115,11 +115,15 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0073](0073-report-to-soql.md)                                       | `simply analytics report soql`: convert a report into SOQL                            | Implemented (core); plugin pending                                    |
 | [0074](0074-data-export-import.md)                                   | `simply data export`/`import`: choose the API and batch size                          | Implemented (core); plugin pending                                    |
 | [0075](0075-release-create-delete-source.md)                         | Deleting the source branch after `release create` promotes the new one                | Implemented (core); plugin pending                                    |
-| [0076](0076-erd-cycle-free-layout.md)                                | `simply document erd`: cycle-closing relationships as fields, merged lines            | Implemented (core); plugin pending                                    |
+| [0076](0076-erd-cycle-free-layout.md)                                | `simply document erd`: cycle-closing relationships as fields, merged lines            | Implemented                                                           |
 | [0077](0077-deploy-rules-sfdx-dependencies.md)                       | Deploy rules: fail on a dependency missing from the deploy config                     | Draft                                                                 |
 | [0078](0078-deploy-rules-changed-dependencies.md)                    | Deploy rules: only require a dependency the merge request changes                     | Draft                                                                 |
 | [0079](0079-core-boundary-cleanup.md)                                | Core boundary cleanup: CI/CD barrel, `simply-core` entry, one git runner              | Accepted                                                              |
 | [0080](0080-cicd-core-subpath-exports.md)                            | Subpath exports for `simply-cicd-core`                                                | Implemented                                                           |
+| [0083](0083-external-error-attribution.md)                           | Say when a reported error isn't from Simply CI/CD                                     | Implemented (core); plugin pending                                    |
+| [0084](0084-turborepo-task-running.md)                               | Turborepo for build, lint, and test tasks                                             | Implemented                                                           |
+| [0085](0085-typed-records.md)                                        | Typed records across REST and Bulk: `queryTyped` and `importRecords`                  | In progress                                                           |
+| [0086](0086-pre-install-and-post-install.md)                         | A `pre-install` deploy stage, and post-install scripts between package installs       | Implemented                                                           |
 
 ## Template
 

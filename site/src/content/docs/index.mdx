@@ -16,8 +16,8 @@ hero:
       link: /simply-plugins-core/getting-started/
       icon: right-arrow
       variant: primary
-    - text: Browse the API
-      link: /simply-plugins-core/api/simply-core/readme/
+    - text: Find a function
+      link: /simply-plugins-core/functions/
       icon: puzzle
       variant: secondary
     - text: View on GitHub
@@ -26,113 +26,53 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+## What do you want to do?
+
+| You want to…                               | Use                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Loop over any SOQL query, small or huge    | [`queryTyped`](/guides/simply-core/#querying-records)                                                   |
+| Import records from a CSV file or an array | [`importRecords`](/guides/simply-data-core/#importing-records-with-a-choice-of-api)                     |
+| Export a query to a CSV file               | [`exportRecords`](/guides/simply-data-core/#exporting-a-query-to-csv)                                   |
+| Run Apex tests and save the results        | [`runApexTestsWithResults`](/guides/simply-apex-core/#running-apex-tests)                               |
+| Install every package a project depends on | [`installPackageDependencies`](/guides/simply-package-core/#installing-a-projects-package-dependencies) |
+| Generate permission sets from source       | [`generatePermissionSets`](/guides/simply-permissions-core/#generating-permission-sets-from-source)     |
+| Turn a report into SOQL                    | [`reportToSoql`](/guides/simply-analytics-core/#converting-a-report-from-an-org)                        |
+
+[Find a function](/functions/) lists the primary functions of every package.
 
 ## Packages
 
-<CardGrid>
-  <Card title="simply-core" icon="rocket">
-    Querying, bulk export, CSV, and `sfdx-project.json` utilities. [Guide](/guides/simply-core/) ·
-    [API](/api/simply-core/readme/)
-  </Card>
-  <Card title="simply-report" icon="magnifier">
-    Shared HTML report scaffolding — page shell, base stylesheet, Handlebars environment.
-    [Guide](/guides/simply-report/) · [API](/api/simply-report/readme/)
-  </Card>
-  <Card title="simply-aep-core" icon="puzzle">
-    Apex Enterprise Patterns (fflib, force-di, AT4DX) binding scan and resolution logic.
-    [Guide](/guides/simply-aep-core/) · [API](/api/simply-aep-core/readme/)
-  </Card>
-  <Card title="simply-document-core" icon="document">
-    Confluence-storage-format change report and technical design document rendering.
-    [Guide](/guides/simply-document-core/) · [API](/api/simply-document-core/readme/)
-  </Card>
-  <Card title="simply-apex-core" icon="setting">
-    Apex execute, log-purge, and trace-flag logic. [Guide](/guides/simply-apex-core/) ·
-    [API](/api/simply-apex-core/readme/)
-  </Card>
-  <Card title="simply-permissions-core" icon="approve-check">
-    Permission set XML and permissions report rendering. [Guide](/guides/simply-permissions-core/) ·
-    [API](/api/simply-permissions-core/readme/)
-  </Card>
-  <Card title="simply-sobject-core" icon="database">
-    Field history object derivation/filtering and relationship-field discovery. [Guide](/guides/simply-sobject-core/) ·
-    [API](/api/simply-sobject-core/readme/)
-  </Card>
-  <Card title="simply-community-core" icon="open-book">
-    Community publish/deploy/domain-verification logic and site-file discovery. [Guide](/guides/simply-community-core/)
-    · [API](/api/simply-community-core/readme/)
-  </Card>
-  <Card title="simply-data-core" icon="add-document">
-    Content Version upload/download and CSV row counting logic. [Guide](/guides/simply-data-core/) ·
-    [API](/api/simply-data-core/readme/)
-  </Card>
-  <Card title="simply-package-core" icon="cloud-download">
-    Package/package-version alias resolution, `sfdx-project.json` dependency management, package dependency
-    installation, and Dev Hub version lookup. [Guide](/guides/simply-package-core/) ·
-    [API](/api/simply-package-core/readme/)
-  </Card>
-  <Card title="simply-schema-core" icon="list-format">
-    sObject schema generation (CSV/Excel parsing, field/object normalization) and interactive schema-report rendering.
-    [Guide](/guides/simply-schema-core/) · [API](/api/simply-schema-core/readme/)
-  </Card>
-  <Card title="simply-project-setup-core" icon="code-branch">
-    Salesforce DX project file/dependency standardization engine — template packs, `.gitignore` composition, and
-    `package.json` scripts/dependency merging. [Guide](/guides/simply-project-setup-core/) ·
-    [API](/api/simply-project-setup-core/readme/)
-  </Card>
-  <Card title="simply-project-init-core" icon="rocket">
-    New-project creation from a template on a configurable hosting platform (GitLab included): create, clone, customize,
-    configure, and register the unlocked package. [Guide](/guides/simply-project-init-core/) ·
-    [API](/api/simply-project-init-core/readme/)
-  </Card>
-  <Card title="simply-cicd-core" icon="external">
-    ALM issue linking (Jira, GitLab Issues) and VCS API clients (GitHub, GitLab). [Guide](/guides/simply-cicd-core/) ·
-    [API](/api/simply-cicd-core/readme/)
-  </Card>
-  <Card title="simply-settings-core" icon="setting">
-    State and Country/Territory picklist automation: create states through Setup and activate them via AddressSettings.
-    [Guide](/guides/simply-settings-core/) · [API](/api/simply-settings-core/readme/)
-  </Card>
-  <Card title="simply-flow-core" icon="random">
-    Flow deactivation/deletion and obsolete Flow version pruning. [Guide](/guides/simply-flow-core/) ·
-    [API](/api/simply-flow-core/readme/)
-  </Card>
-  <Card title="simply-project-core" icon="seti:git">
-    Release-branch roll-forward: merges each release branch into the next with a real merge commit, keeping the target's
-    `sfdx-project.json` package identity. [Guide](/guides/simply-project-core/) ·
-    [API](/api/simply-project-core/readme/)
-  </Card>
-  <Card title="simply-analytics-core" icon="list-format">
-    Report-to-SOQL conversion: turns a report, from source or an org, into the query for the same records.
-    [Guide](/guides/simply-analytics-core/) · [API](/api/simply-analytics-core/readme/)
-  </Card>
-</CardGrid>
+Each package is independent, so install only the ones you use.
 
-## Install
+### Records and files
 
-Each package is independent — install only what you need:
+- [simply-core](/guides/simply-core/): query, export, retry, and other everyday helpers
+- [simply-data-core](/guides/simply-data-core/): import and export records, files, and notes
+- [simply-analytics-core](/guides/simply-analytics-core/): turn a Salesforce report into SOQL
+- [simply-sobject-core](/guides/simply-sobject-core/): work with field history and relationship fields
 
-```sh
-npm install @simplysf/simply-core
-npm install @simplysf/simply-report
-npm install @simplysf/simply-aep-core
-npm install @simplysf/simply-document-core
-npm install @simplysf/simply-apex-core
-npm install @simplysf/simply-permissions-core
-npm install @simplysf/simply-sobject-core
-npm install @simplysf/simply-community-core
-npm install @simplysf/simply-data-core
-npm install @simplysf/simply-package-core
-npm install @simplysf/simply-schema-core
-npm install @simplysf/simply-project-setup-core
-npm install @simplysf/simply-project-init-core
-npm install @simplysf/simply-cicd-core
-npm install @simplysf/simply-settings-core
-npm install @simplysf/simply-flow-core
-npm install @simplysf/simply-project-core
-npm install @simplysf/simply-analytics-core
-```
+### Orgs and metadata
+
+- [simply-apex-core](/guides/simply-apex-core/): run Apex and Apex tests, and manage debug logs
+- [simply-flow-core](/guides/simply-flow-core/): delete Flows and old Flow versions
+- [simply-permissions-core](/guides/simply-permissions-core/): generate and check permission sets from source
+- [simply-aep-core](/guides/simply-aep-core/): read, check, and generate fflib and AT4DX code and bindings
+- [simply-community-core](/guides/simply-community-core/): publish Experience Cloud sites and change their domains
+- [simply-settings-core](/guides/simply-settings-core/): set up State and Country/Territory picklists
+
+### Packages, projects, and pipelines
+
+- [simply-package-core](/guides/simply-package-core/): install, update, and manage unlocked packages
+- [simply-project-core](/guides/simply-project-core/): create release branches and keep them in sync
+- [simply-project-init-core](/guides/simply-project-init-core/): create a new project from a template
+- [simply-project-setup-core](/guides/simply-project-setup-core/): keep project files and dependencies standard
+- [simply-cicd-core](/guides/simply-cicd-core/): run the build, deploy, release, and notify stages of a pipeline
+
+### Documents and reports
+
+- [simply-document-core](/guides/simply-document-core/): render release and design documents and ERDs
+- [simply-schema-core](/guides/simply-schema-core/): read object definitions from Excel and render schema reports
+- [simply-report](/guides/simply-report/): build your own standalone HTML reports
 
 ## Related
 

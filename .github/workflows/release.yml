@@ -13,6 +13,9 @@ on:
         description: 'Prerelease identifier (beta, dev, etc). Leave blank to only publish already-tagged versions that are missing from npm.'
         type: string
 
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
 permissions:
   contents: write
   id-token: write
@@ -47,6 +50,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # Deliberately restores no Turborepo cache: what gets published is always built from scratch.
       - run: pnpm run build
 
       - run: pnpm test

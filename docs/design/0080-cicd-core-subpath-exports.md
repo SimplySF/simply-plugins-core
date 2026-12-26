@@ -1,6 +1,8 @@
 # 0080 — Subpath exports for `simply-cicd-core`
 
-**Status:** Implemented ([#358](https://github.com/SimplySF/simply-plugins-core/pull/358))
+**Status:** Implemented ([#364](https://github.com/SimplySF/simply-plugins-core/pull/364)). First shipped in
+[#358](https://github.com/SimplySF/simply-plugins-core/pull/358) and backed out in
+[#361](https://github.com/SimplySF/simply-plugins-core/pull/361).
 **Package:** `packages/simply-cicd-core`
 **Date:** 2026-12-21
 
@@ -32,17 +34,17 @@ not this doc.
 
 Subpaths use the source folder name, so the mapping stays mechanical:
 
-| Subpath                                     | Entry                                                                                          | Re-exports                                                                                                                                       |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@simplysf/simply-cicd-core/alm`            | `src/alm/index.ts` (already a barrel; importing it still registers the built-in ALM providers) | the current `alm/` exports                                                                                                                       |
-| `@simplysf/simply-cicd-core/vcs`            | `src/vcs/index.ts` (already a barrel; re-exports `simply-core`'s VCS registry)                 | the current `vcs/` exports                                                                                                                       |
-| `@simplysf/simply-cicd-core/build`          | new `src/build/index.ts`                                                                       | every module `src/index.ts` currently re-exports from `build/`                                                                                   |
-| `@simplysf/simply-cicd-core/deploy`         | new `src/deploy/index.ts`                                                                      | the `deploy/` modules the root already exports                                                                                                   |
-| `@simplysf/simply-cicd-core/notify`         | new `src/notify/index.ts`                                                                      | the `notify/` modules the root already exports                                                                                                   |
-| `@simplysf/simply-cicd-core/happySoup`      | new `src/happySoup/index.ts`                                                                   | the `happySoup/` modules the root already exports                                                                                                |
-| `@simplysf/simply-cicd-core/sfdxDependabot` | new `src/sfdxDependabot/index.ts`                                                              | `dependabotRun` and `updater`                                                                                                                    |
-| `@simplysf/simply-cicd-core/schemas`        | new `src/schemas/index.ts`                                                                     | the three schema modules                                                                                                                         |
-| `@simplysf/simply-cicd-core/kernel`         | new `src/kernel.ts`                                                                            | `cicdEnvVars`, `env`, `git`, `logger`, `sfApex`, `sfAuth`, `sfConfig`, `sfDeploy`, `sfOrg`, `sfPackages`, `sfPlugins`, `exec/sfCli`, `flags/env` |
+| Subpath                                     | Entry                                                                                          | Re-exports                                                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@simplysf/simply-cicd-core/alm`            | `src/alm/index.ts` (already a barrel; importing it still registers the built-in ALM providers) | the current `alm/` exports                                                                                                                                      |
+| `@simplysf/simply-cicd-core/vcs`            | `src/vcs/index.ts` (already a barrel; re-exports `simply-core`'s VCS registry)                 | the current `vcs/` exports                                                                                                                                      |
+| `@simplysf/simply-cicd-core/build`          | new `src/build/index.ts`                                                                       | every module `src/index.ts` currently re-exports from `build/`                                                                                                  |
+| `@simplysf/simply-cicd-core/deploy`         | new `src/deploy/index.ts`                                                                      | the `deploy/` modules the root already exports                                                                                                                  |
+| `@simplysf/simply-cicd-core/notify`         | new `src/notify/index.ts`                                                                      | the `notify/` modules the root already exports                                                                                                                  |
+| `@simplysf/simply-cicd-core/happySoup`      | new `src/happySoup/index.ts`                                                                   | the `happySoup/` modules the root already exports                                                                                                               |
+| `@simplysf/simply-cicd-core/sfdxDependabot` | new `src/sfdxDependabot/index.ts`                                                              | `dependabotRun` and `updater`                                                                                                                                   |
+| `@simplysf/simply-cicd-core/schemas`        | new `src/schemas/index.ts`                                                                     | the three schema modules                                                                                                                                        |
+| `@simplysf/simply-cicd-core/kernel`         | new `src/kernel.ts`                                                                            | `cicdEnvVars`, `env`, `errorSource`, `git`, `logger`, `sfApex`, `sfAuth`, `sfConfig`, `sfDeploy`, `sfOrg`, `sfPackages`, `sfPlugins`, `exec/sfCli`, `flags/env` |
 
 `src/index.ts` stays the root public API and keeps its export-key test. It may switch to
 `export *` from the new barrels only if `test/index.test.ts` still sees the same key list.

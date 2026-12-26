@@ -12,6 +12,35 @@ This page shows how to use each one and what to watch out for. Full signatures a
 npm install @simplysf/simply-core
 ```
 
+## Primary functions
+
+Start with these. Each one links to a worked example below.
+
+| You want to…                                                         | Use                                                                        |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Loop over any SOQL query, small or huge, as JavaScript values        | [`queryTyped`](#querying-records)                                          |
+| Loop over any SOQL query as CSV text                                 | [`queryRecords`](#querying-records-as-csv-text)                            |
+| Write records to a CSV file                                          | [`writeRecordsToCsvFile`](#exporting-to-csv)                               |
+| Filter a query on a long list of IDs or names                        | [`chunkedInQuery`](#filtering-on-a-long-list-of-values)                    |
+| Run async work over many items, a few at a time                      | [`mapConcurrent`](#running-work-in-batches)                                |
+| Retry a flaky call, waiting longer each time                         | [`retryWithBackoff`](#retrying-a-flaky-call)                               |
+| Check that a run fits in the org's remaining daily API requests      | [`checkApiBudget`](#checking-the-daily-api-budget)                         |
+| Work with branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](#talking-to-github-or-gitlab)                        |
+| Log in to an org with a Connected App's client credentials           | [`authenticateClientCredentials`](#authenticating-with-client-credentials) |
+
+### More helpers
+
+| You want to…                                                   | Use                                                               |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Write CSV rows one at a time, or to several files              | [`createCsvFileWriter`](#exporting-to-csv)                        |
+| Read a CSV file's rows, one at a time                          | [`readCsvRecords`](#reading-a-csv-file)                           |
+| Get the raw Bulk API v2 CSV, or write it straight to disk      | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
+| Put user input inside a SOQL string literal                    | [`escapeSoqlLiteral`](#escaping-soql-string-literals)             |
+| Run async work over an array, N at a time, keeping input order | [`mapChunked`](#running-work-in-batches)                          |
+| Read `sfdx-project.json` or a plugin setting inside it         | [`readSfdxProject`, `getPluginConfig`](#reading-sfdx-projectjson) |
+| Load and validate your own JSON config file                    | [`loadJsonConfig`](#loading-a-json-config-file)                   |
+| Read the shared `.sfdevrc.json` (VCS, ALM, branch regex)       | [`loadSfDevRc`](#reading-sfdevrcjson)                             |
+
 ## Getting a `Connection`
 
 Most helpers take an authenticated `@salesforce/core` `Connection`. For an org you've already
@@ -28,29 +57,42 @@ Inside an oclif command built on `@salesforce/sf-plugins-core`, use the `Org` fr
 `--target-org` flag instead. To log in to an org through a Connected App's Client Credentials flow,
 see [Authenticating with Client Credentials](#authenticating-with-client-credentials).
 
-## Which helper do I need?
-
-| You want to…                                                    | Use                                                               |
-| --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Loop over the results of any SOQL query, small or huge          | [`queryRecords`](#querying-records)                               |
-| Dump a query's results to a CSV file                            | [`writeRecordsToCsvFile`](#exporting-to-csv)                      |
-| Write CSV rows one at a time, or to several files               | [`createCsvFileWriter`](#exporting-to-csv)                        |
-| Get the raw Bulk API v2 CSV, or write it straight to disk       | [`streamBulkQuery(ToFile)`](#raw-bulk-api-v2-export)              |
-| Filter on a long list of IDs or names (`WHERE X IN (...)`)      | [`chunkedInQuery`](#filtering-on-a-long-list-of-values)           |
-| Put user input inside a SOQL string literal                     | [`escapeSoqlLiteral`](#escaping-soql-string-literals)             |
-| Run async work over an array, N at a time, keeping input order  | [`mapChunked`](#running-work-in-batches)                          |
-| Run async work over a stream, N at a time, without buffering it | [`mapConcurrent`](#running-work-in-batches)                       |
-| Retry a flaky call with exponential backoff                     | [`retryWithBackoff`](#retrying-a-flaky-call)                      |
-| Refuse to start a run that would eat the org's API allocation   | [`checkApiBudget`](#checking-the-daily-api-budget)                |
-| Read `sfdx-project.json` or a plugin setting inside it          | [`readSfdxProject`, `getPluginConfig`](#reading-sfdx-projectjson) |
-| Load and validate your own JSON config file                     | [`loadJsonConfig`](#loading-a-json-config-file)                   |
-| Read the shared `.sfdevrc.json` (VCS, ALM, branch regex)        | [`loadSfDevRc`](#reading-sfdevrcjson)                             |
-| Open branches, merge requests, and releases on GitHub or GitLab | [`createVcsProvider`](#talking-to-github-or-gitlab)               |
-
 ## Querying records
 
-`queryRecords` runs any SOQL query and yields the results as an async iterable, so you can loop over
-a million rows without holding them in memory. It picks the transport for you: up to `bulkThreshold`
+`queryTyped` runs any SOQL query and yields the results as an async iterable, so you can loop over a
+million rows without holding them in memory. Values are JavaScript values, the same whichever API ran
+the query:
+
+```ts
+import { queryTyped } from '@simplysf/simply-core';
+
+type Account = { Id: string; Name: string; AnnualRevenue: number | null; Owner: { Name: string } | null };
+
+const soql = 'SELECT Id, Name, AnnualRevenue, Owner.Name FROM Account';
+for await (const account of queryTyped<Account>(connection, soql)) {
+  console.log(account.Name, account.AnnualRevenue ?? 0, account.Owner?.Name);
+}
+```
+
+- **Checkboxes are booleans, and number, currency, and percent fields are numbers.**
+- **An empty field is `null`,** never `''`.
+- **Datetimes are ISO text in UTC,** such as `'2024-01-31T09:30:00.000Z'`. Dates are `'2024-01-31'`. Every
+  other type is text.
+- **Parents are nested.** `Owner` is `null` when every field you selected from it is null.
+- **The type parameter is your claim.** It isn't checked against the org.
+
+`api` picks the API: `auto` (the default), `rest`, or `bulk2`. `auto` counts the rows first, which is one
+extra API request, then uses REST up to `bulkThreshold` rows (default 2,000) and Bulk API 2.0 above
+that. It also uses REST for anything Bulk API 2.0 can't run or return as a typed value, such as aggregates, child
+subqueries, and compound addresses. With `bulk2`, those fail with `BulkQueryNotSupportedError`.
+
+Bulk API 2.0 returns only text, so `queryTyped` describes each object in the query to learn its field
+types, once per connection. The other options are the same as `queryRecords`'s, below.
+
+## Querying records as CSV text
+
+`queryRecords` is the CSV form of `queryTyped`: every value is text, ready for a CSV file. It streams
+in the same way, and picks the transport for you: up to `bulkThreshold`
 rows (default 2,000) it uses the REST API, and above that Bulk API v2.
 
 ```ts
@@ -63,7 +105,8 @@ for await (const record of queryRecords(connection, 'SELECT Id, Name, AnnualReve
 ```
 
 Every record has the same shape whichever API was used. That shape is the one Bulk API v2's CSV uses,
-which surprises people used to `connection.query()`:
+which surprises people used to `connection.query()`. If you want values to work with, use
+`queryTyped` instead:
 
 - **Every value is a string.** Numbers, booleans, and dates arrive as text (`'true'`, `'1500000'`),
   so convert them yourself.
@@ -84,8 +127,8 @@ queryRecords(connection, soql, {
 
 :::note
 Before it fetches anything, `queryRecords` runs a `SELECT COUNT()` version of your query to decide
-which API to use. That's one extra API request per call, and it means any `LIMIT` in your query
-isn't counted when deciding. It's also not usable for Tooling API objects, since Bulk API v2 can't
+which API to use. That's one extra API request per call. Queries Bulk API v2 can't run (aggregates,
+`GROUP BY`, `OFFSET`, `TYPEOF`, child subqueries) skip it and use REST. It's not usable for Tooling API objects, since Bulk API v2 can't
 query them. Use `connection.tooling.query()` or [`chunkedInQuery`](#filtering-on-a-long-list-of-values)
 with `tooling: true` instead.
 :::
@@ -146,6 +189,22 @@ try {
 ```
 
 Boolean values are written as `true`/`false`, not `1`/`''` as `csv-stringify` writes them by default.
+
+## Reading a CSV file
+
+`readCsvRecords` streams a CSV file's rows as records keyed by the header row, so a large file isn't loaded into
+memory. Every value is text. A byte-order mark is stripped, and line endings are detected:
+
+```ts
+import { readCsvRecords } from '@simplysf/simply-core';
+
+for await (const row of readCsvRecords('./contacts.tsv', { columnDelimiter: 'TAB' })) {
+  console.log(row.Email);
+}
+```
+
+To load a CSV into an org, you don't need this: pass the file's path to
+[`importRecords`](/guides/simply-data-core/#importing-records-with-a-choice-of-api).
 
 ## Raw Bulk API v2 export
 

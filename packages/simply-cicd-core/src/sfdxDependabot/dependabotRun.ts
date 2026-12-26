@@ -17,6 +17,7 @@
 import { escapeSoqlLiteral } from '@simplysf/simply-core';
 import type { VcsProject, VcsProvider } from '../vcs/index.js';
 import { CICD_ENV_VARS, findCicdVar, legacyEnvVarReadWarning } from '../cicdEnvVars.js';
+import { logErrorSource } from '../errorSource.js';
 import { logger } from '../logger.js';
 import { resolveOrg } from '../resolveOrg.js';
 import { updateSfdxProject } from './updater.js';
@@ -69,6 +70,7 @@ export async function resolvePackageDetails(
     logger.success(`Resolved package details: ${packageName}@${packageVersion}`);
     return { packageName, packageVersion };
   } catch (error) {
+    logErrorSource(error);
     logger.error(`Failed to query DevHub for package version details: ${(error as Error).message}`);
     throw error;
   }
