@@ -17,13 +17,13 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
+  createVcsProvider,
   defaultGitRunner,
   loadSfDevRc,
   resolveVcsSettings,
   type GitRunner,
   type VcsProviderKind,
 } from '@simplysf/simply-core';
-import { createVcsProvider } from '@simplysf/simply-core/vcs';
 import type { VcsProjectRef, VcsProvider } from '../vcs/index.js';
 import { determineDeployConfigFile } from '../deploy/deployCommon.js';
 import {

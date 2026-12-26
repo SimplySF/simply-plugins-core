@@ -14,9 +14,8 @@ npm install @simplysf/simply-core
 
 ## API
 
-Everything below is exported from the package root, except the VCS providers. Those names are
-exported from `@simplysf/simply-core/vcs`. For worked examples, when to use each helper, and the
-gotchas, see the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
+Everything below is exported from the package root. For worked examples, when to use each helper,
+and the gotchas, see the [simply-core guide](https://simplysf.github.io/simply-plugins-core/guides/simply-core/).
 
 ### Authentication
 
@@ -234,13 +233,10 @@ names a different provider than the file, the file's whole section is ignored. A
 
 ### VCS providers
 
-A client for each source-control platform, so callers never encode one platform's API. Import these
-names from `@simplysf/simply-core/vcs`. Importing that subpath registers GitHub and GitLab.
-Importing the package root does not. `@simplysf/simply-cicd-core` still re-exports every name
-unchanged and shares the same registry. See
-[design doc 0061](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0061-project-release-create.md)
-and
-[design doc 0081](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0081-simply-core-vcs-subpath.md).
+A client for each source-control platform, so callers never encode one platform's API. These moved
+here from `@simplysf/simply-cicd-core`, which still re-exports every name unchanged and shares the
+same registry. See
+[design doc 0061](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0061-project-release-create.md).
 
 | Export                             | Description                                                                                                                                                                        |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -282,8 +278,7 @@ It resolves without error when the branch is already gone. `createBranch`'s `ref
 name or a full 40-character commit SHA on both platforms.
 
 ```ts
-import { loadSfDevRc, resolveVcsSettings } from '@simplysf/simply-core';
-import { createVcsProvider } from '@simplysf/simply-core/vcs';
+import { createVcsProvider, loadSfDevRc, resolveVcsSettings } from '@simplysf/simply-core';
 
 const { config } = loadSfDevRc();
 const { kind, host, projectId } = resolveVcsSettings(config);
