@@ -506,4 +506,19 @@ describe('buildEntityRelationshipDiagramMarkdown', () => {
     }
     expect(objects).toEqual(original);
   });
+
+  it('changes only the explanatory text when the objects came from an org', () => {
+    const objects: ObjectItem[] = [{ name: 'A__c', customFields: [lookup('User__c', 'User')] }];
+    const project = buildEntityRelationshipDiagramMarkdown(objects);
+    const org = buildEntityRelationshipDiagramMarkdown(objects, { source: 'org' });
+    expect(buildEntityRelationshipDiagramMarkdown(objects, { source: 'project' })).toEqual(project);
+    expect(project.markdown).toContain("aren't in DX source and aren't shown.");
+    expect(org).toEqual({
+      ...project,
+      markdown: project.markdown
+        .replace("aren't in DX source and aren't shown.", "aren't shown.")
+        .replace('Referenced, not in this project: User', 'Referenced, not documented here: User'),
+    });
+    expect(org.markdown).not.toBe(project.markdown);
+  });
 });

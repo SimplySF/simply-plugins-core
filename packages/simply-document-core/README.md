@@ -78,7 +78,8 @@ diagram's layout has no cycles. Relationships between the same two objects with 
 share one line labelled with all their fields. `CustomFieldItem.fieldType` preserves the raw metadata type when `type` is a display
 string such as `Lookup(Account)`. Raw `type: 'Lookup'` also works. `referenceTo` accepts a string or
 an array of target names. Hierarchy fields are self relationships. Standard relationships absent
-from DX metadata cannot be inferred.
+from DX metadata cannot be inferred. Pass `source: 'org'` when the objects came from an org rather than a
+project, so the Markdown's explanatory text says so.
 
 The default threshold is 40 connected in-project objects (`maxObjects` never counts external
 objects). Above it, splitting finds components with at least one non-hub edge, then reattaches hubs
@@ -112,7 +113,7 @@ Everything below is exported from the package root. Removing or renaming an expo
 | `buildEntityRelationshipDiagramMarkdown(objects, options?)`                                                  | Returns `{ markdown, model, diagrams, unrelatedObjects }`, ready to save as Markdown.            |
 | `EntityRelationshipModel`, `ErdEntity`, `ErdRelationship`, `ErdRelationshipKind`, `ErdDiagram`, `ErdOptions` | Types for graph construction, splitting, and rendering.                                          |
 
-The two HTML rendering functions accept an optional second `customTemplateSource` argument: a caller-supplied Handlebars template string, compiled against the same `Handlebars` instance as the built-in template (so it can use the same partials/helpers — `changeTable` for the change report, `loud` for the technical design document).
+The two HTML rendering functions accept an optional second `customTemplateSource` argument: a caller-supplied Handlebars template string, compiled against the same `Handlebars` instance as the built-in template (so it can use the same partials/helpers — `changeTable` for the change report, `loud` and `lineBreaks` for the technical design document). `lineBreaks` escapes a value and turns each line break into `<br />`, as the built-in template does for every description.
 
 ## Issues
 

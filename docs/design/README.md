@@ -125,6 +125,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0084](0084-turborepo-task-running.md)                               | Turborepo for build, lint, and test tasks                                             | Implemented                                                           |
 | [0085](0085-typed-records.md)                                        | Typed records across REST and Bulk: `queryTyped` and `importRecords`                  | Implemented                                                           |
 | [0086](0086-pre-install-and-post-install.md)                         | A `pre-install` deploy stage, and post-install scripts between package installs       | Implemented                                                           |
+| [0087](0087-erd-org-source.md)                                       | ERD wording for objects read from an org                                              | Implemented (core); plugin pending                                    |
 
 ## Template
 
