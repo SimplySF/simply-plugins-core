@@ -55,6 +55,7 @@ export {
   installPackageDependencies,
   type InstallPackageDependenciesOptions,
   type InstallPackageDependenciesProgress,
+  type InstallPackageDependenciesHooks,
   type InstallPackageDependenciesPrompts,
   type PackageInstallApexCompileType,
   type PackageInstallSecurityType,

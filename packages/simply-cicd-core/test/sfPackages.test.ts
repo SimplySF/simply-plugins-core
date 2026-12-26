@@ -17,6 +17,7 @@
 import { Duration } from '@salesforce/kit';
 import type { InstallPackageDependenciesOptions } from '@simplysf/simply-package-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getErrorSource } from '../src/errorSource.js';
 import { logger } from '../src/logger.js';
 import {
   getPackageVersionCreateStatus,
@@ -130,6 +131,20 @@ describe('installPackageDependencies', () => {
     expect(options.installType).toBe('Upgrade');
     expect(options.upgradeType).toBe('Mixed');
     expect(options.wait?.minutes).toBe(Duration.minutes(120).minutes);
+  });
+
+  it("throws a hook's error unchanged, without blaming Salesforce or the install", async () => {
+    const error = new Error('hook failed');
+    installPackageDependenciesCoreMock.mockImplementationOnce(async ({ hooks }: InstallPackageDependenciesOptions) =>
+      hooks?.beforeInstalls?.([]),
+    );
+
+    await expect(installPackageDependencies({ hooks: { beforeInstalls: () => Promise.reject(error) } })).rejects.toBe(
+      error,
+    );
+
+    expect(getErrorSource(error)).toBeUndefined();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('says a failed install came from Salesforce before reporting it', async () => {

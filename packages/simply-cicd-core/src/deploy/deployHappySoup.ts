@@ -31,6 +31,7 @@ import {
   mergeReleaseMergeRequest,
 } from '../happySoup/mergeReleaseMergeRequest.js';
 import { loadReleaseConfig } from '../happySoup/releaseConfig.js';
+import { PostInstallScripts } from './postInstall.js';
 import { runDeployStage } from './runDeployStage.js';
 import {
   determineDeployConfigFile,
@@ -281,7 +282,7 @@ export type DeployHappySoupOptions = OrgAuthConfig & {
 };
 
 /**
- * Installs the target org's packaged dependencies, and — for every dependency that upgraded an
+ * Installs the target org's packaged dependencies, running each one's post-install script, and — for every dependency that upgraded an
  * already-installed package — resolves the previous/target version's origin commit SHA and
  * pipeline URL via `sf package version report`. Detection only: the remote commit compare and
  * story extraction happen later, at notify time (`notify happy-soup`), once the origin repo per
@@ -289,10 +290,21 @@ export type DeployHappySoupOptions = OrgAuthConfig & {
  */
 async function installPackagedAndDetectUpgrades(
   config: Omit<DeployHappySoupOptions, 'stage'>,
+  deployConfigFile: string | undefined,
 ): Promise<UpgradedPackage[]> {
   const { alias, wait, installType, upgradeType } = config;
 
-  const installResults = await installPackageDependenciesCommon({ alias, wait, installType, upgradeType });
+  if (!deployConfigFile) {
+    logger.warn(
+      'No deployment config file specified or derivable from --source-branch-name. Post-install scripts will not run.',
+    );
+  }
+  const { hooks } = await PostInstallScripts.load({
+    ...config,
+    deployConfigFile,
+    deployRulesFile: config.deployRulesFile ?? 'config/deploy-rules.json',
+  });
+  const installResults = await installPackageDependenciesCommon({ alias, wait, installType, upgradeType, hooks });
 
   return resolveUpgradedPackages(installResults, { packagingDevhub: config.packagingDevhub });
 }
@@ -303,7 +315,7 @@ async function runHappySoupStage(
   deployConfigFile: string | undefined,
 ): Promise<void> {
   if (stage === 'install-packaged') {
-    const upgradedPackages = await installPackagedAndDetectUpgrades(config);
+    const upgradedPackages = await installPackagedAndDetectUpgrades(config, deployConfigFile);
 
     const deployProgressFile = config.deployProgressFile ?? 'DEPLOY_PROGRESS.json';
     const progress = await loadProgress(deployProgressFile);
@@ -335,7 +347,7 @@ async function runHappySoupStage(
 
 /**
  * Runs a "happy-soup" (multi-repo, unlocked-package) deployment stage. `install-packaged` installs
- * dependencies only; `tag-deployment` and `deployment-close-out` have their own git-native logic;
+ * dependencies and runs their post-install scripts; `tag-deployment` and `deployment-close-out` have their own git-native logic;
  * `merge-release` merges the release's merge request through the VCS provider's API;
  * every other stage runs through the resumable deployment-steps loop against the branch-derived
  * (or explicit) deploy config file.

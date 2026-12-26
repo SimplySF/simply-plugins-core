@@ -18,6 +18,7 @@ import { SfProject } from '@salesforce/core';
 import { Duration } from '@salesforce/kit';
 import {
   installPackageDependencies as installPackageDependenciesCore,
+  type InstallPackageDependenciesHooks,
   type InstallPackageDependenciesProgress,
   type PackageInstallType,
   type PackageInstallUpgradeType,
@@ -55,6 +56,8 @@ export type InstallPackageDependenciesConfig = {
    * Per-package overrides of `retryAttempts`, keyed by alias/04t or as an array of `<aliasOrId>:<count>` strings.
    */
   packageRetryAttempts?: Record<string, number> | string[];
+  /** Work to run before the first install and after each package. A hook's error is thrown unchanged. */
+  hooks?: InstallPackageDependenciesHooks;
 };
 
 export type { PackageVersionReportResult };
@@ -160,6 +163,31 @@ function loggerProgress(): InstallPackageDependenciesProgress {
 }
 
 /**
+ * Wraps `hooks` to remember the error one of them threw, so it can be told apart from a failed
+ * install: it isn't Salesforce's, and the packages before it did install.
+ */
+function trackHookErrors(hooks: InstallPackageDependenciesHooks): {
+  hooks: InstallPackageDependenciesHooks;
+  isHookError: (error: unknown) => boolean;
+} {
+  const hookErrors = new Set<unknown>();
+  const track =
+    <T>(hook: ((argument: T) => Promise<void>) | undefined) =>
+    async (argument: T): Promise<void> => {
+      try {
+        await hook?.(argument);
+      } catch (error) {
+        hookErrors.add(error);
+        throw error;
+      }
+    };
+  return {
+    hooks: { beforeInstalls: track(hooks.beforeInstalls), afterPackage: track(hooks.afterPackage) },
+    isHookError: (error) => hookErrors.has(error),
+  };
+}
+
+/**
  * Installs the Salesforce package dependencies defined in `sfdx-project.json` into the target org,
  * in-process via `@simplysf/simply-package-core`. The org must already be authenticated; every
  * confirmation is auto-approved, as befits a pipeline.
@@ -178,6 +206,7 @@ export async function installPackageDependencies(
     retryBackoff,
     packageRetryAttempts,
   } = config;
+  const { hooks, isHookError } = trackHookErrors(config.hooks ?? {});
   const normalizedPackageRetryAttempts = normalizePackageRetryAttempts(packageRetryAttempts);
 
   logger.info('Installing packaged dependencies...');
@@ -199,13 +228,17 @@ export async function installPackageDependencies(
           retryAttempts,
           retryBackoff,
           packageRetryAttempts: normalizedPackageRetryAttempts,
+          hooks,
         }),
-      { ownErrors: PACKAGE_INSTALL_OWN_ERRORS },
+      { ownErrors: PACKAGE_INSTALL_OWN_ERRORS, isOwnError: isHookError },
     );
 
     logger.success('Packaged dependencies installed successfully.');
     return results;
   } catch (error) {
+    if (isHookError(error)) {
+      throw error;
+    }
     logErrorSource(error);
     logger.error('Failed to install packaged dependencies.');
     logger.error(String(error));

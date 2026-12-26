@@ -45,6 +45,13 @@ vi.mock('../../src/logger.js', () => ({
 vi.mock('@simplysf/simply-package-core', () => ({ installPackageVersion: vi.fn() }));
 vi.mock('../../src/sfOrg.js', () => ({ getOrgConnection: vi.fn() }));
 vi.mock('../../src/sfPlugins.js', () => ({ installDeploymentPlugins: vi.fn().mockResolvedValue(undefined) }));
+const postInstallMock = vi.hoisted(() => ({
+  hooks: { afterPackage: vi.fn() },
+  hasOwnScript: vi.fn(),
+  runOwnScript: vi.fn(),
+  load: vi.fn(),
+}));
+vi.mock('../../src/deploy/postInstall.js', () => ({ PostInstallScripts: { load: postInstallMock.load } }));
 vi.mock('../../src/deploy/deployCommon.js', () => ({
   installDeployPackageDependencies: vi.fn(),
   runDeployApexTests: vi.fn(),
@@ -58,6 +65,8 @@ const targetOrgConnection = { id: 'target-org-connection' };
 describe('deployProject', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    postInstallMock.load.mockResolvedValue(postInstallMock);
+    postInstallMock.hasOwnScript.mockResolvedValue(false);
     vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
     vi.mocked(getOrgConnection).mockResolvedValue(targetOrgConnection as never);
     vi.mocked(installPackageVersion).mockResolvedValue({
@@ -243,6 +252,71 @@ describe('deployProject', () => {
       expect(logger.warn).toHaveBeenCalledWith(
         `Could not determine package version from git tag: ${gitError.message}. Skipping main package installation.`,
       );
+    });
+  });
+
+  describe('post-install scripts within install-packaged', () => {
+    const options = { ...baseOptions, stage: 'install-packaged', subscriberPackageVersionId: '04t123abc' };
+    const stillInstalling = { status: 'IN_PROGRESS', request: { Id: '0Hf000000000001' } };
+
+    function mockTaggedPackage(): void {
+      vi.mocked(execa)
+        .mockResolvedValueOnce({ stdout: 'v1.2.3' } as never)
+        .mockResolvedValueOnce({ stdout: 'v1.2.3 04t456def' } as never);
+    }
+
+    it('passes the hooks to the dependency install, and the default file paths to the scripts', async () => {
+      await deployProject(options);
+
+      expect(postInstallMock.load).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deployConfigFile: 'config/deploy.json',
+          deployRulesFile: 'config/deploy-rules.json',
+        }),
+      );
+      expect(installDeployPackageDependencies).toHaveBeenCalledWith(
+        expect.objectContaining({ hooks: postInstallMock.hooks }),
+      );
+    });
+
+    it("runs the project's own script after its package installs", async () => {
+      await deployProject(options);
+
+      const [install, run] = [vi.mocked(installPackageVersion), postInstallMock.runOwnScript].map(
+        (mock) => mock.mock.invocationCallOrder[0],
+      );
+      expect(install).toBeLessThan(run);
+    });
+
+    it('fails, from either source, when a script is waiting on an install that is still running', async () => {
+      postInstallMock.hasOwnScript.mockResolvedValue(true);
+      vi.mocked(installPackageVersion).mockResolvedValue(stillInstalling as never);
+
+      await expect(deployProject(options)).rejects.toThrow('still installing after 120 minutes');
+      mockTaggedPackage();
+      await expect(deployProject({ ...options, subscriberPackageVersionId: undefined })).rejects.toThrow(
+        'still installing after 120 minutes',
+      );
+      expect(postInstallMock.runOwnScript).not.toHaveBeenCalled();
+    });
+
+    it('fails the stage when the script of a package from a git tag fails', async () => {
+      mockTaggedPackage();
+      postInstallMock.runOwnScript.mockRejectedValueOnce(new Error('script failed'));
+
+      await expect(deployProject({ ...options, subscriberPackageVersionId: undefined })).rejects.toThrow(
+        'script failed',
+      );
+    });
+
+    it('does not run the script when the install of a package from a git tag fails', async () => {
+      mockTaggedPackage();
+      vi.mocked(installPackageVersion).mockRejectedValue(new Error('install failed'));
+
+      await deployProject({ ...options, subscriberPackageVersionId: undefined });
+
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('install failed'));
+      expect(postInstallMock.runOwnScript).not.toHaveBeenCalled();
     });
   });
 

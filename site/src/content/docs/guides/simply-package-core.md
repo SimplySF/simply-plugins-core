@@ -56,6 +56,22 @@ for (const result of results) {
 }
 ```
 
+To do something between installs, pass `hooks`. `beforeInstalls` gets every package once they've been compared
+with the org, before the first install. `afterPackage` runs after each package, installed or skipped, and the next
+package waits for it. A hook that throws stops the run with its own error, and is never retried:
+
+```ts
+await installPackageDependencies({
+  project: sfProject,
+  targetOrgConnection: connection,
+  hooks: {
+    afterPackage: async ({ PackageName, Status }) => {
+      if (Status === 'Installed') await configurePackage(PackageName);
+    },
+  },
+});
+```
+
 ## Installing one package version
 
 ```ts

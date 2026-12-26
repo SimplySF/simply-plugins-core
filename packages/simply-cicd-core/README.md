@@ -150,6 +150,8 @@ await deployProject({
 });
 ```
 
+Deployment stages run scripts from each repository's `bin/` folder: `preDestructive.sh`, `preInstall.sh`, `unpackagedDeploy.sh`, `postDeploy.sh` and `postDestructive.sh`, one per stage. `postInstall.sh` runs inside `install-packaged` instead, right after its package and before the next one, for deployments that set `"postInstall": true`. It runs on every deployment, also when the package was already installed, so it must be safe to repeat. See [design doc 0086](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0086-pre-install-and-post-install.md).
+
 ### Happy-soup release branches
 
 The developer-run side of a happy-soup release, behind `sf simply cicd happy-soup release create` and
