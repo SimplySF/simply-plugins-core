@@ -1,6 +1,9 @@
 # 0085 — Typed records across REST and Bulk: `queryTyped` and `importRecords`
 
-**Status:** In progress
+**Status:** Implemented ([#373](https://github.com/SimplySF/simply-plugins-core/pull/373), [#374](https://github.com/SimplySF/simply-plugins-core/pull/374),
+[#377](https://github.com/SimplySF/simply-plugins-core/pull/377), [#380](https://github.com/SimplySF/simply-plugins-core/pull/380), and in `simply-plugins`
+[#214](https://github.com/SimplySF/simply-plugins/pull/214), [#222](https://github.com/SimplySF/simply-plugins/pull/222), [#224](https://github.com/SimplySF/simply-plugins/pull/224)).
+The scratch org checks in step 1 are still to do.
 **Package:** `packages/simply-core` (`queryTyped`), `packages/simply-data-core` (`importRecords`)
 **Date:** 2026-12-24
 
