@@ -41,6 +41,9 @@ const whereClause = buildWhereClause(filter, 'AccountId', new Set(['AccountId', 
 const included = recordMatchesClientFilters(record, filter, 'AccountId', new Set(['AccountId', 'CreatedDate']));
 ```
 
+The record can come from `queryTyped` or `queryRecords`. `OldValue` and `NewValue` have no fixed type, so a
+number there arrives as `100` over REST and as text over Bulk API 2.0. The filter treats both the same.
+
 ```ts
 import { discoverRelationshipFields } from '@simplysf/simply-sobject-core';
 
