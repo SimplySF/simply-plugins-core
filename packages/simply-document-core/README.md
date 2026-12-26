@@ -113,7 +113,7 @@ Everything below is exported from the package root. Removing or renaming an expo
 | `buildEntityRelationshipDiagramMarkdown(objects, options?)`                                                  | Returns `{ markdown, model, diagrams, unrelatedObjects }`, ready to save as Markdown.            |
 | `EntityRelationshipModel`, `ErdEntity`, `ErdRelationship`, `ErdRelationshipKind`, `ErdDiagram`, `ErdOptions` | Types for graph construction, splitting, and rendering.                                          |
 
-The two HTML rendering functions accept an optional second `customTemplateSource` argument: a caller-supplied Handlebars template string, compiled against the same `Handlebars` instance as the built-in template (so it can use the same partials/helpers — `changeTable` for the change report, `loud` for the technical design document).
+The two HTML rendering functions accept an optional second `customTemplateSource` argument: a caller-supplied Handlebars template string, compiled against the same `Handlebars` instance as the built-in template (so it can use the same partials/helpers — `changeTable` for the change report, `loud` and `lineBreaks` for the technical design document). `lineBreaks` escapes a value and turns each line break into `<br />`, as the built-in template does for every description.
 
 ## Issues
 

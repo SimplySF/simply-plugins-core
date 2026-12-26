@@ -144,6 +144,19 @@ const handlebars = Handlebars.create();
 
 handlebars.registerHelper('loud', (aString: string): string => aString.toUpperCase());
 
+// HTML collapses a line break to a space, so each one becomes a `<br />`. The text is escaped first,
+// since a SafeString isn't. A carriage return can arrive as the reference it was written as in the XML.
+handlebars.registerHelper(
+  'lineBreaks',
+  (text?: string) =>
+    new Handlebars.SafeString(
+      (text ?? '')
+        .split(/(?:\r|&#xD;|&#13;)?\n|\r/i)
+        .map((line) => Handlebars.escapeExpression(line))
+        .join('<br />'),
+    ),
+);
+
 const technicalDesignDocumentSource = `<h2>Objects</h2>
 <h3>Standard Objects</h3>
 {{#each standardObjects}}
@@ -171,7 +184,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.active}} {{loud this.active}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -234,7 +247,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.unique}} {{loud this.unique}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -260,7 +273,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.fullName}}</td>
       <td>{{this.label}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -296,7 +309,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.active}} {{loud this.active}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -321,7 +334,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td><ac:link ac:anchor="{{this.label}}"/></td>
       <td>{{this.name}}</td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -351,7 +364,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.active}} {{loud this.active}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -414,7 +427,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.unique}} {{loud this.unique}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -440,7 +453,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.fullName}}</td>
       <td>{{this.label}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -476,7 +489,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.active}} {{loud this.active}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -560,7 +573,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td>{{this.object}}</td>
       <td>{{this.type}}</td>
       <td>{{this.accessLevel}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}} {{else}}<tr>
       <td><br /></td>
@@ -659,7 +672,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -687,7 +700,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -716,7 +729,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -747,7 +760,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
       <td>{{this.processType}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -806,7 +819,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
       <td>{{this.active}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -867,7 +880,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.required}} {{loud this.required}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -896,7 +909,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.label}}</td>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -929,7 +942,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.required}} {{loud this.required}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1020,7 +1033,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td style="text-align: center">
         {{#if this.required}} {{loud this.required}} {{else}} FALSE {{/if}}
       </td>
-      <td>{{this.miniDescription}}</td>
+      <td>{{lineBreaks this.miniDescription}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1077,7 +1090,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td>{{this.apiName}}</td>
       <td>{{this.label}}</td>
       <td>{{this.type}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1105,7 +1118,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.name}}</td>
       <td>{{this.folderName}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1133,7 +1146,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.name}}</td>
       <td>{{this.folderName}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1217,7 +1230,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     {{#each lightningComponents}}
     <tr>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
       <td>{{this.apiVersion}}</td>
     </tr>
     {{/each}}
@@ -1245,7 +1258,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     {{#each auraComponents}}
     <tr>
       <td>{{this.name}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
       <td>{{this.apiVersion}}</td>
     </tr>
     {{/each}}
@@ -1276,7 +1289,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
     <tr>
       <td>{{this.name}}</td>
       <td>{{this.label}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
       <td>{{this.apiVersion}}</td>
     </tr>
     {{/each}}
@@ -1308,7 +1321,7 @@ const technicalDesignDocumentSource = `<h2>Objects</h2>
       <td>{{this.name}}</td>
       <td>{{this.contentType}}</td>
       <td>{{this.cacheControl}}</td>
-      <td>{{this.description}}</td>
+      <td>{{lineBreaks this.description}}</td>
     </tr>
     {{/each}}
   </tbody>
@@ -1373,7 +1386,7 @@ const renderTechnicalDesignDocument = handlebars.compile(technicalDesignDocument
  * @param data - The scanned project metadata to render.
  * @param customTemplateSource - A user-supplied Handlebars template to render instead of the
  * built-in one. Compiled against the same Handlebars instance as the built-in template, so it
- * can also use the `loud` helper. See the README's "Custom Templates" section for the `data`
+ * can also use the `loud` and `lineBreaks` helpers. See the README's "Custom Templates" section for the `data`
  * shape.
  * @returns The rendered XHTML document.
  */

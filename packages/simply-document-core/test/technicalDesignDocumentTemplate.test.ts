@@ -88,4 +88,36 @@ describe('buildTechnicalDesignDocumentHtml', () => {
 
     expect(html).toBe('SUPPORT');
   });
+
+  it.each([
+    ['line feeds', 'First\n\nSecond', 'First<br /><br />Second'],
+    ['Windows line endings', 'First\r\nSecond', 'First<br />Second'],
+    ['encoded carriage returns', 'First&#xD;\nSecond', 'First<br />Second'],
+    ['markup, which stays escaped', '<b>A</b> & B\nC', '&lt;b&gt;A&lt;/b&gt; &amp; B<br />C'],
+    ['a single line', 'First', 'First'],
+    ['no description', undefined, ''],
+  ])('keeps the line breaks of a field description: %s', (_, miniDescription, expected) => {
+    const objects = [{ name: 'Invoice__c', customFields: [{ fullName: 'Amount__c', miniDescription }] }];
+    for (const key of ['standardObjects', 'customObjects', 'customSettings', 'platformEvents'] as const) {
+      const html = buildTechnicalDesignDocumentHtml({ ...emptyData, [key]: objects });
+      const row = html.slice(html.indexOf('<td>Amount__c</td>'));
+      expect(row.slice(0, row.indexOf('</tr>'))).toContain(`<td>${expected}</td>`);
+    }
+  });
+
+  it('keeps line breaks in the descriptions of other components', () => {
+    const html = buildTechnicalDesignDocumentHtml({
+      ...emptyData,
+      flows: [{ name: 'Bill', description: 'First\nSecond' }],
+    });
+    expect(html).toContain('<td>First<br />Second</td>');
+  });
+
+  it('offers lineBreaks to custom templates', () => {
+    const html = buildTechnicalDesignDocumentHtml(
+      { ...emptyData, flows: [{ name: 'Bill', description: 'First\nSecond' }, { name: 'Pay' }] },
+      '{{#each flows}}[{{lineBreaks description}}]{{/each}}',
+    );
+    expect(html).toBe('[First<br />Second][]');
+  });
 });
