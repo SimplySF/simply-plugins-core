@@ -119,6 +119,25 @@ export type InstallPackageDependenciesPrompts = {
   confirmEnableRss: (packageName: string, externalSites: string[]) => Promise<boolean>;
 };
 
+/**
+ * Work a caller runs between installs. Each hook is awaited, and one that rejects stops the run with
+ * its own error, unchanged. Neither is covered by the install retry policy, so a failing hook never
+ * causes a package to be installed again.
+ */
+export type InstallPackageDependenciesHooks = {
+  /**
+   * Called once, after every dependency has been compared with the org and before the first install.
+   * A package whose `Status` is `Skipped` won't be installed; any other will be attempted. Not called
+   * when the project declares no dependencies.
+   */
+  beforeInstalls?: (packages: readonly PackageToInstall[]) => Promise<void>;
+  /**
+   * Called for each package in order, once it's `Installed` or passed over as `Skipped`, and before
+   * the next package starts. Not called for a package whose install failed or is still in progress.
+   */
+  afterPackage?: (packageToInstall: PackageToInstall) => Promise<void>;
+};
+
 export type InstallPackageDependenciesOptions = {
   /** The project whose `sfdx-project.json` declares the dependencies (and the aliases they use). */
   project: SfProject;
@@ -170,6 +189,7 @@ export type InstallPackageDependenciesOptions = {
   progress?: InstallPackageDependenciesProgress;
   /** Omit to auto-approve every confirmation. */
   prompts?: InstallPackageDependenciesPrompts;
+  hooks?: InstallPackageDependenciesHooks;
 };
 
 /** A countdown against a timeout, ticked by the packaging API's polling events. */
@@ -617,7 +637,8 @@ async function installPackage(packageToInstall: PackageToInstall, run: InstallRu
  * existing package.
  *
  * Progress is reported through `options.progress`; confirmations go through `options.prompts`, or
- * are auto-approved when that's omitted.
+ * are auto-approved when that's omitted. Work that has to happen between installs goes in
+ * `options.hooks`.
  *
  * @param options - See {@link InstallPackageDependenciesOptions}.
  * @returns One entry per resolved dependency, in the order they were processed.
@@ -635,7 +656,7 @@ async function installPackage(packageToInstall: PackageToInstall, run: InstallRu
 export async function installPackageDependencies(
   options: InstallPackageDependenciesOptions,
 ): Promise<PackageToInstall[]> {
-  const { project, targetOrgConnection, installType = 'Upgrade', progress = {} } = options;
+  const { project, targetOrgConnection, installType = 'Upgrade', progress = {}, hooks = {} } = options;
 
   const apiVersion = parseInt(targetOrgConnection.getApiVersion(), 10);
   if (apiVersion < MIN_API_VERSION) {
@@ -673,6 +694,7 @@ export async function installPackageDependencies(
   };
 
   await markSkippedPackages(packagesToInstall, installType, run);
+  await hooks.beforeInstalls?.(packagesToInstall);
 
   const stopListening = listenForInstallEvents(run);
 
@@ -681,6 +703,7 @@ export async function installPackageDependencies(
       if (packageToInstall.Status !== 'Skipped') {
         await installPackage(packageToInstall, run);
       }
+      await hooks.afterPackage?.(packageToInstall);
     }
   } finally {
     stopListening();

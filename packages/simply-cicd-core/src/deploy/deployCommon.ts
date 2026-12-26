@@ -20,6 +20,7 @@ import chalk from 'chalk';
 import { execa } from 'execa';
 import type { z } from 'zod';
 import { readSfdxProject, type SfdxProject } from '@simplysf/simply-core';
+import type { InstallPackageDependenciesHooks } from '@simplysf/simply-package-core';
 import { createVcsProvider, type VcsProvider, type VcsProviderKind } from '../vcs/index.js';
 import { cloneRepo } from '../git.js';
 import { withErrorSource } from '../errorSource.js';
@@ -30,6 +31,8 @@ import { installDeploymentPlugins } from '../sfPlugins.js';
 import { deployConfigSchema, type DeployConfig } from '../schemas/deployConfig.js';
 import { deployProgressSchema, type DeployProgress } from '../schemas/deployProgress.js';
 import { deployRulesSchema, type DeployRules } from '../schemas/deployRules.js';
+import { writeJsonAtomically } from './atomicJson.js';
+import { isDeploymentDependency } from './deploymentDependency.js';
 import { detectMergeRequest, readMergeRequestBaseProject } from './mergeRequestBase.js';
 
 /**
@@ -51,12 +54,15 @@ export type StageDeployment = {
   postDeploy?: boolean;
   postDestructive?: boolean;
   preDestructive?: boolean;
+  prePackage?: boolean;
+  /** Not a stage: `install-packaged` runs `bin/postInstall.sh` right after it installs this deployment's package. */
+  postInstall?: boolean;
   unpackagedDeploy?: boolean;
   testLevel?: string;
   tests?: string;
 };
 
-export type StageProperty = 'postDeploy' | 'postDestructive' | 'preDestructive' | 'unpackagedDeploy';
+export type StageProperty = 'postDeploy' | 'postDestructive' | 'preDestructive' | 'prePackage' | 'unpackagedDeploy';
 
 /** Validates `data` against a zod schema, throwing a formatted error (one bullet per issue) if it fails. */
 export function validateWithSchema<T>(schema: z.ZodType<T>, data: unknown, fileName: string): T {
@@ -105,16 +111,14 @@ async function readOptionalSfdxProject(): Promise<SfdxProject | undefined> {
 
 /**
  * The distinct versions of `deploymentName` that `project`'s package directories depend on, empty
- * when none do. A dependency counts when its `package` is the name itself, or a version alias of it
- * (`name@1.2.3-4`, and a 2GP branch version's `name@1.2.3-4-branch`): the same `name@` prefix
- * `cloneRepo` resolves a ref from. Each version is a comparable key of everything that pins it,
+ * when none do. See `isDeploymentDependency` for which dependencies count. Each version is a comparable key of everything that pins it,
  * including the ID its alias points to.
  */
 function getSfdxDependencyVersions(project: SfdxProject, deploymentName: string): Set<string> {
   return new Set(
     project.packageDirectories
       .flatMap((directory) => directory.dependencies ?? [])
-      .filter(({ package: pkg }) => pkg === deploymentName || pkg?.startsWith(`${deploymentName}@`))
+      .filter(({ package: pkg }) => isDeploymentDependency(pkg, deploymentName))
       .map(({ package: pkg, versionNumber, branch }) =>
         JSON.stringify([pkg, versionNumber, branch, project.packageAliases?.[pkg ?? '']]),
       ),
@@ -235,6 +239,9 @@ export async function validateDeploymentRules(
 
 export const STAGE_TO_SCRIPT_NAME_MAP: Record<string, string> = {
   'pre-destructive': 'preDestructive.sh',
+  'pre-package': 'prePackage.sh',
+  // Runs inside the install-packaged stage, once per package.
+  'post-install': 'postInstall.sh',
   'deploy-unpackaged': 'unpackagedDeploy.sh',
   'post-deploy': 'postDeploy.sh',
   'post-destructive': 'postDestructive.sh',
@@ -242,6 +249,7 @@ export const STAGE_TO_SCRIPT_NAME_MAP: Record<string, string> = {
 
 export const STAGE_TO_PROPERTY_MAP: Record<string, string> = {
   'pre-destructive': 'preDestructive',
+  'pre-package': 'prePackage',
   'install-packaged': 'installPackaged',
   'deploy-unpackaged': 'unpackagedDeploy',
   'post-deploy': 'postDeploy',
@@ -250,6 +258,7 @@ export const STAGE_TO_PROPERTY_MAP: Record<string, string> = {
 
 export const STAGE_CONFIG: Record<string, { property: StageProperty }> = {
   'pre-destructive': { property: 'preDestructive' },
+  'pre-package': { property: 'prePackage' },
   'deploy-unpackaged': { property: 'unpackagedDeploy' },
   'post-deploy': { property: 'postDeploy' },
   'post-destructive': { property: 'postDestructive' },
@@ -257,9 +266,7 @@ export const STAGE_CONFIG: Record<string, { property: StageProperty }> = {
 
 /** Atomically updates a progress file: writes to a temp file first, then renames it into place. */
 export async function updateProgress(deployProgressFile: string, newProgress: DeployProgress): Promise<void> {
-  const tempFile = `${deployProgressFile}.${Date.now()}.tmp`;
-  await fs.writeFile(tempFile, JSON.stringify(newProgress, null, 2));
-  await fs.rename(tempFile, deployProgressFile);
+  await writeJsonAtomically(deployProgressFile, newProgress);
 }
 
 const DIRS_TO_CHMOD: Array<{ dir: string; mode: string }> = [
@@ -355,12 +362,13 @@ export type DeployInstallPackageDependenciesConfig = OrgAuthConfig & {
   wait?: string;
   installType?: 'All' | 'Delta' | 'Upgrade';
   upgradeType?: 'DeprecateOnly' | 'Mixed' | 'Delete';
+  hooks?: InstallPackageDependenciesHooks;
 };
 
 /** Installs the target org's packaged dependencies. The org must already be authenticated. */
 export async function installDeployPackageDependencies(config: DeployInstallPackageDependenciesConfig): Promise<void> {
-  const { alias, wait = '120', installType = 'Upgrade', upgradeType } = config;
-  await installPackageDependenciesCommon({ alias, wait, installType, upgradeType });
+  const { alias, wait = '120', installType = 'Upgrade', upgradeType, hooks } = config;
+  await installPackageDependenciesCommon({ alias, wait, installType, upgradeType, hooks });
 }
 
 /** Logs a per-job duration summary for the given stage, from the recorded progress file durations. */
@@ -444,9 +452,36 @@ async function loadOptionalDeployConfig(deployConfigFile: string): Promise<Deplo
 }
 
 /**
+ * Checks that every deployment with a post-install script is a package dependency, since the script
+ * only ever runs after `install-packaged` installs that package. `local` is the repository's own
+ * package, not a dependency.
+ */
+function validatePostInstallDeployments(
+  deploymentConfig: DeployConfig,
+  project: SfdxProject,
+  deployConfigFile: string,
+): void {
+  const dependencies = project.packageDirectories.flatMap((directory) => directory.dependencies ?? []);
+  const unmatched = deploymentConfig.deployments.filter(
+    ({ name, postInstall }) =>
+      postInstall &&
+      name.toLowerCase() !== 'local' &&
+      !dependencies.some(({ package: pkg }) => isDeploymentDependency(pkg, name)),
+  );
+  if (unmatched.length > 0) {
+    const names = unmatched.map(({ name }) => `'${name}'`).join(', ');
+    throw new Error(
+      `${deployConfigFile} sets 'postInstall' for ${names}, but no dependency in sfdx-project.json has that name, ` +
+        'so its post-install script would never run.',
+    );
+  }
+}
+
+/**
  * Loads the deployment config and checks it against the deployment rules. In a merge request
  * pipeline, a rule also fails when it names an `sfdx-project.json` dependency whose version the merge
- * request changes and the config is missing it. A missing config is checked as an empty one.
+ * request changes and the config is missing it. A missing config is checked as an empty one. A
+ * deployment with `postInstall` that isn't an `sfdx-project.json` dependency also fails.
  */
 export async function loadAndValidateDeployConfig(
   deployConfigFile: string,
@@ -454,6 +489,9 @@ export async function loadAndValidateDeployConfig(
 ): Promise<DeployConfig | undefined> {
   const deploymentConfig = await loadOptionalDeployConfig(deployConfigFile);
   const project = await readOptionalSfdxProject();
+  if (deploymentConfig && project) {
+    validatePostInstallDeployments(deploymentConfig, project, deployConfigFile);
+  }
   const mergeRequest = project && (await detectMergeRequest());
   if (project && !mergeRequest) {
     logger.debug('Not a merge request pipeline; deployment rules are not checked against sfdx-project.json.');

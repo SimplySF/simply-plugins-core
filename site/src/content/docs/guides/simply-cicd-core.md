@@ -99,8 +99,23 @@ await deployProject({
   deployConfigFile: 'config/deploy.json',
 });
 
-await deployHappySoup({ stage: 'install-packaged', alias: 'uat', vcsProvider: 'gitlab' });
+await deployHappySoup({
+  stage: 'install-packaged',
+  alias: 'uat',
+  vcsProvider: 'gitlab',
+  // Both are only needed for post-install scripts.
+  sourceBranchName: 'release/2026-10-19',
+  ciJobToken: process.env.CI_JOB_TOKEN,
+});
 ```
+
+`install-packaged` runs `bin/postInstall.sh` from a package's repository right after that package is installed or
+upgraded, before the next one, for every deployment that sets `"postInstall": true` in the deployment config. A
+project's own package needs no entry. Scripts that didn't finish are recorded in `POST_INSTALL_PROGRESS.json`
+(`postInstallProgressFile`), so keep that file between attempts for a retry to run them again.
+`rerunPostInstall: ['core']` runs one by name, even if its package is already installed.
+
+The `pre-package` stage runs `bin/prePackage.sh`, for work that has to happen before packages install.
 
 ### Sending a build notification
 

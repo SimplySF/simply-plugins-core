@@ -72,6 +72,7 @@ export * from './build/versionTagFormat.js';
 export * from './deploy/deployCommon.js';
 export * from './deploy/deployHappySoup.js';
 export * from './deploy/deployProject.js';
+export type { PostInstallOptions } from './deploy/postInstall.js';
 export * from './deploy/runDeployStage.js';
 export * from './deploy/stageOptions.js';
 export * from './deploy/validate.js';

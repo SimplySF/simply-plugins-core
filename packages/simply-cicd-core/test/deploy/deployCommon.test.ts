@@ -460,6 +460,41 @@ describe('deployCommon', () => {
       );
     });
 
+    it('runs bin/prePackage.sh for the pre-package stage and records its progress', async () => {
+      mockDeployFiles({ deployConfig: { deployments: [{ name: 'core', slug: 'org/core', prePackage: true }] } });
+      vi.mocked(fsPromises.access).mockResolvedValue(undefined);
+      vi.mocked(cloneRepo).mockResolvedValue('/path/to/core');
+      vi.mocked(execa).mockResolvedValue({ stdout: 'done' } as never);
+
+      const { deployProgress } = await runDeploymentSteps({ ...baseRunConfig, stage: 'pre-package' });
+
+      expect(execa).toHaveBeenCalledWith(
+        expect.stringMatching(/prePackage\.sh$/),
+        expect.arrayContaining(['--target-org', 'test-org']),
+        expect.objectContaining({ cwd: '/path/to/core' }),
+      );
+      expect(deployProgress.prePackage).toBe('COMPLETE');
+    });
+
+    it('fails when postInstall is set for something that is not a dependency', async () => {
+      vi.mocked(readSfdxProject).mockResolvedValueOnce({
+        packageDirectories: [{ path: 'force-app', dependencies: [{ package: 'core@1.0.0-1' }] }],
+      });
+      mockDeployFiles({
+        deployConfig: {
+          deployments: [
+            { name: 'core', slug: 'org/core', postInstall: true },
+            { name: 'local', postInstall: true },
+            { name: 'typo', slug: 'org/typo', postInstall: true },
+          ],
+        },
+      });
+
+      await expect(runDeploymentSteps({ ...baseRunConfig, stage: 'pre-package' })).rejects.toThrow(
+        "config/deploy.json sets 'postInstall' for 'typo', but no dependency",
+      );
+    });
+
     it('should record overall execution time in DEPLOY_PROGRESS.json', async () => {
       const mockDeployConfig: DeployConfig = {
         deployments: [{ name: 'step-one', slug: 'repo-slug', unpackagedDeploy: true }],

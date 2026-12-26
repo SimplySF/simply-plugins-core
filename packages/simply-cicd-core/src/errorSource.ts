@@ -131,17 +131,22 @@ export function setErrorSource<T extends Error>(error: T, source: string): T {
  * @param source - The tool, as it reads after "reported by", e.g. `Salesforce packaging`.
  * @param action - The call.
  * @param options - `ownErrors`: names of errors `action` throws for its own checks, before it
- * reaches the tool.
+ * reaches the tool. `isOwnError`: recognizes any other error that isn't the tool's.
  */
 export async function withErrorSource<T>(
   source: string,
   action: () => Promise<T>,
-  options: { ownErrors?: readonly string[] } = {},
+  options: { ownErrors?: readonly string[]; isOwnError?: (error: Error) => boolean } = {},
 ): Promise<T> {
   try {
     return await action();
   } catch (error) {
-    if (error instanceof Error && !isOwnError(error) && !options.ownErrors?.includes(error.name)) {
+    if (
+      error instanceof Error &&
+      !isOwnError(error) &&
+      !options.ownErrors?.includes(error.name) &&
+      !options.isOwnError?.(error)
+    ) {
       setErrorSource(error, source);
     }
     throw error;

@@ -71,6 +71,11 @@ vi.mock('../../src/happySoup/mergeReleaseMergeRequest.js', async (importOriginal
 vi.mock('../../src/happySoup/releaseConfig.js', () => ({
   loadReleaseConfig: vi.fn(() => ({ config: { productionBranch: 'environment/production' } })),
 }));
+const postInstallMock = vi.hoisted(() => ({
+  hooks: { afterPackage: vi.fn() },
+  load: vi.fn(),
+}));
+vi.mock('../../src/deploy/postInstall.js', () => ({ PostInstallScripts: { load: postInstallMock.load } }));
 vi.mock('../../src/deploy/deployCommon.js', () => ({
   determineDeployConfigFile: vi.fn(),
   loadProgress: vi.fn().mockResolvedValue({}),
@@ -84,6 +89,7 @@ const baseOptions = { vcsHost: 'gitlab.com', vcsProvider: 'gitlab' as const };
 describe('deployHappySoup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    postInstallMock.load.mockResolvedValue(postInstallMock);
     vi.mocked(addGitRemote).mockResolvedValue('test-remote');
     vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
   });
@@ -113,6 +119,7 @@ describe('deployHappySoup', () => {
         alias: 'my-org',
         wait: undefined,
         installType: undefined,
+        hooks: postInstallMock.hooks,
       });
       expect(resolveUpgradedPackages).toHaveBeenCalledWith(installResults, { packagingDevhub: undefined });
       expect(loadProgress).toHaveBeenCalledWith('DEPLOY_PROGRESS.json');
@@ -140,6 +147,24 @@ describe('deployHappySoup', () => {
         preDestructive: 'some-job',
         upgradedPackages,
       });
+    });
+
+    it('loads post-install scripts from the config derived from the branch', async () => {
+      vi.mocked(determineDeployConfigFile).mockReturnValueOnce('deployment-configs/2026-10-19.json');
+
+      await deployHappySoup({ ...baseOptions, stage: 'install-packaged', sourceBranchName: 'release/2026-10-19' });
+
+      expect(postInstallMock.load).toHaveBeenCalledWith(
+        expect.objectContaining({ deployConfigFile: 'deployment-configs/2026-10-19.json', hasOwnPackage: false }),
+      );
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('installs, with a warning, when there is no deployment config to read', async () => {
+      await deployHappySoup({ ...baseOptions, stage: 'install-packaged' });
+
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Post-install scripts will not run'));
+      expect(installPackageDependenciesCommon).toHaveBeenCalledOnce();
     });
 
     it('uses the configured deploy progress file', async () => {
