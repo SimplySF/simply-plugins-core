@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-sobject-core@1.0.2...@simplysf/simply-sobject-core@1.1.0) (2026-12-26)
+
+### Features
+
+- **simply-sobject-core:** filter history records with typed values ([#380](https://github.com/SimplySF/simply-plugins-core/issues/380)) ([9680405](https://github.com/SimplySF/simply-plugins-core/commit/96804055ae6fda7e168d47929ea06633e1bb1176))
+
 ## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-sobject-core@1.0.1...@simplysf/simply-sobject-core@1.0.2) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-sobject-core
