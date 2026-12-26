@@ -114,7 +114,22 @@ next one, for every deployment that sets `"postInstall": true` in the deployment
 needs no entry. The script runs on every deployment, also when its package was already installed, so it must be
 safe to repeat. A retry runs a failed script again.
 
-The `pre-install` stage runs `bin/preInstall.sh`, for work that has to happen before packages install.
+The `pre-install` stage runs `bin/preInstall.sh`, for work that has to happen before packages install, such as
+releasing metadata from the package that owns it. Run it between `pre-destructive` and `install-packaged`.
+`deployProject` runs the repository's own script. For other repositories, set `"preInstall": true` in the
+deployment config:
+
+```ts
+await deployProject({
+  stage: 'pre-install',
+  alias: 'uat',
+  ciJobToken: process.env.CI_JOB_TOKEN!,
+  vcsProvider: 'gitlab',
+});
+```
+
+The scripts' arguments and working directory are described in
+[the stage script contract](https://simplysf.github.io/simply-plugins/cicd/concepts/stage-scripts/).
 
 ### Sending a build notification
 
