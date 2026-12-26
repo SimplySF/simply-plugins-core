@@ -165,4 +165,47 @@ describe('recordMatchesClientFilters', () => {
     expect(recordMatchesClientFilters({ NewValue: 'B' }, filterConfig, 'AccountId', soqlFilterableFields)).to.be.true;
     expect(recordMatchesClientFilters({ NewValue: 'C' }, filterConfig, 'AccountId', soqlFilterableFields)).to.be.false;
   });
+
+  it.each([
+    ['a number, as REST returns it', 100],
+    ['text, as Bulk API 2.0 returns it', '100.0'],
+  ])('matches a numeric filter against %s', (_, NewValue) => {
+    const matches = (operator: '=' | '>' | 'IN' | 'NOT IN', value: unknown): boolean =>
+      recordMatchesClientFilters(
+        { NewValue },
+        { logic: 'AND', filters: [{ field: 'NewValue', operator, value }] },
+        'AccountId',
+        soqlFilterableFields,
+      );
+
+    expect(matches('=', 100)).to.be.true;
+    expect(matches('>', 9)).to.be.true;
+    expect(matches('IN', [5, 100])).to.be.true;
+    expect(matches('NOT IN', [5, 100])).to.be.false;
+    expect(matches('IN', [5])).to.be.false;
+  });
+
+  it('keeps text in an IN list exact', () => {
+    const filterConfig: FilterGroup = {
+      logic: 'AND',
+      filters: [{ field: 'NewValue', operator: 'IN', value: ['1234'] }],
+    };
+    expect(recordMatchesClientFilters({ NewValue: '01234' }, filterConfig, 'AccountId', soqlFilterableFields)).to.be
+      .false;
+  });
+
+  it('compares booleans and null as text and blank', () => {
+    const matches = (NewValue: unknown, value: unknown): boolean =>
+      recordMatchesClientFilters(
+        { NewValue },
+        { logic: 'AND', filters: [{ field: 'NewValue', operator: '=', value }] },
+        'AccountId',
+        soqlFilterableFields,
+      );
+
+    expect(matches(false, 'false')).to.be.true;
+    expect(matches(true, true)).to.be.true;
+    expect(matches(null, '')).to.be.true;
+    expect(matches(null, 0)).to.be.false;
+  });
 });
