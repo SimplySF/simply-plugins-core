@@ -16,6 +16,7 @@
 
 import { execa } from 'execa';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import {
   describeErrorSource,
   getErrorSource,
@@ -106,7 +107,7 @@ describe('getErrorSource', () => {
   });
 
   it('names only the program that failed, never its arguments', async () => {
-    const error = await rejection(execa('git', ['clone', 'https://ci:s3cret@localhost:1/x.git', '/dev/null/x']));
+    const error = await rejection(defaultGitRunner(['clone', 'https://ci:s3cret@localhost:1/x.git', '/dev/null/x']));
     expect(getErrorSource(error)).toBe('git');
     expect(describeErrorSource(error)).not.toContain('s3cret');
   });

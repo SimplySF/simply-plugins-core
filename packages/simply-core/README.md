@@ -392,6 +392,26 @@ for await (const outcome of mapConcurrent(rows, 10, async (row) => {
 }
 ```
 
+### Running git
+
+| Export                             | Description                                                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `defaultGitRunner(args, options?)` | Runs `git` without a shell and returns its stdout, trimmed unless `trim: false`. Throws a `GitError` when git fails.        |
+| `executeGit(args, options?)`       | The same, but returns `{ stdout, stderr, all, exitCode }` for any exit code, for commands whose non-zero exit is an answer. |
+| `GitError`                         | What a failed git command throws. Its message is git's own output, never the command line, which can hold a token.          |
+
+Options are `cwd`, `env` (added to the process environment), and `untrustedUrl`. Set `untrustedUrl: true`
+when a URL in the arguments came from someone else: git then connects over https and ssh only. Otherwise
+git's own protocol rules apply. Git never waits for a password, and a command that prints more than 100 MB
+is stopped. Types: `GitRunner`, `GitOptions`, `GitResult`.
+
+```ts
+import { defaultGitRunner, executeGit } from '@simplysf/simply-core';
+
+const branch = await defaultGitRunner(['branch', '--show-current']);
+const { exitCode } = await executeGit(['diff', '--quiet']); // 1 when there are changes
+```
+
 ### Resilience
 
 | Export                          | Description                                                                                                                                                                                                                                                                   |

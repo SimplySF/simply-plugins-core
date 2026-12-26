@@ -95,6 +95,10 @@ function recognizeSource(error: Error & ErrorDetails): string | undefined {
   if (typeof error.command === 'string' && typeof error.shortMessage === 'string') {
     return programLabel(error.command);
   }
+  // The error `@simplysf/simply-core`'s git runner throws. By name, as a second copy of that package may be installed.
+  if (error.name === 'GitError') {
+    return 'git';
+  }
   // How jsforce reports every error response: queries, DML, metadata, tooling and bulk calls alike.
   if (typeof error.errorCode === 'string') {
     return 'the Salesforce API';

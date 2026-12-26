@@ -15,8 +15,7 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { execa } from 'execa';
-import { SFDX_PROJECT_FILE_NAME, type SfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, SFDX_PROJECT_FILE_NAME, type SfdxProject } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 
 /** The merge request (GitLab) or pull request (GitHub) a pipeline is running for. */
@@ -67,8 +66,7 @@ export async function detectMergeRequest(
 }
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await execa('git', args, { cwd });
-  return stdout.trim();
+  return defaultGitRunner(args, { cwd });
 }
 
 async function hasCommit(cwd: string, sha: string): Promise<boolean> {

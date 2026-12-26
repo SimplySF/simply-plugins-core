@@ -14,14 +14,17 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultGitRunner } from '@simplysf/simply-core';
 import { createAlmProvider } from '../../src/alm/index.js';
 import { getCommitStories, getTagAtHead, NOT_AVAILABLE } from '../../src/notify/getCommitStories.js';
 
 const sfDevRc = vi.hoisted((): { config: Record<string, unknown> } => ({ config: { alm: { projectKeys: ['ABC'] } } }));
 
-vi.mock('execa');
+vi.mock('@simplysf/simply-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
+  return { ...actual, defaultGitRunner: vi.fn() };
+});
 vi.mock('../../src/sfConfig.js', () => ({
   loadCicdSfDevRc: (): { config: Record<string, unknown> } => ({ config: sfDevRc.config }),
 }));
@@ -33,26 +36,26 @@ type GitResponses = { tagAtHead?: string; describe?: string | Error; log?: strin
 
 /** Routes each mocked `git` call to a canned response, so tests read as "this is what git says". */
 function mockGit(responses: GitResponses): void {
-  vi.mocked(execa).mockImplementation((async (_file: string, args: string[]) => {
+  vi.mocked(defaultGitRunner).mockImplementation(async (args: string[]) => {
     const [command] = args;
     if (command === 'fetch') {
       if (responses.fetch) throw responses.fetch;
-      return { stdout: '' };
+      return '';
     }
-    if (command === 'tag') return { stdout: responses.tagAtHead ?? '' };
+    if (command === 'tag') return responses.tagAtHead ?? '';
     if (command === 'describe') {
       if (responses.describe instanceof Error) throw responses.describe;
-      return { stdout: responses.describe ?? '' };
+      return responses.describe ?? '';
     }
-    if (command === 'log') return { stdout: responses.log ?? '' };
+    if (command === 'log') return responses.log ?? '';
     throw new Error(`unexpected git ${command}`);
-  }) as never);
+  });
 }
 
 const gitCalls = (command: string): string[][] =>
   vi
-    .mocked(execa)
-    .mock.calls.map(([, args]) => args as string[])
+    .mocked(defaultGitRunner)
+    .mock.calls.map(([args]) => args)
     .filter((args) => args[0] === command);
 
 const LOG = 'aaa1111 ABC-1 first change\nbbb2222 ABC-2 second change\nccc3333 ABC-1 follow-up';

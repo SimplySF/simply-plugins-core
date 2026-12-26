@@ -14,25 +14,23 @@
  * limitations under the License.
  */
 
-import { execa } from 'execa';
+import { defaultGitRunner, executeGit } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 
 export const PROJECT_FILE = 'sfdx-project.json';
 
 /** Runs git without prompting, so a missing credential fails instead of waiting on a hidden prompt. */
 export async function runGit(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execa('git', args, { cwd, env: { GIT_TERMINAL_PROMPT: '0' } });
-  return stdout.trim();
+  return defaultGitRunner(args, { cwd });
 }
 
 export async function gitSucceeds(cwd: string, args: string[]): Promise<boolean> {
-  const { exitCode } = await execa('git', args, { cwd, reject: false, env: { GIT_TERMINAL_PROMPT: '0' } });
+  const { exitCode } = await executeGit(args, { cwd });
   return exitCode === 0;
 }
 
 export async function readProjectAt(cwd: string, ref: string): Promise<string> {
-  const { stdout } = await execa('git', ['show', `${ref}:${PROJECT_FILE}`], { cwd, stripFinalNewline: false });
-  return stdout;
+  return defaultGitRunner(['show', `${ref}:${PROJECT_FILE}`], { cwd, trim: false });
 }
 
 export const unfinishedMergeMessage = (branch: string): string =>
@@ -91,7 +89,7 @@ export async function restoreStart(cwd: string, startBranch: string, startCommit
   } else {
     return true;
   }
-  const { exitCode, stderr } = await execa('git', args, { cwd, reject: false });
+  const { exitCode, stderr } = await executeGit(args, { cwd });
   if (exitCode === 0) {
     return true;
   }
@@ -118,7 +116,7 @@ async function dirtyTrackedFiles(cwd: string): Promise<string[]> {
  * @throws If the hooks still change files after {@link MAX_HOOK_AMENDS} amends; nothing has been pushed.
  */
 export async function commitWithHooks(cwd: string, message: string): Promise<string | undefined> {
-  let commit = await execa('git', ['commit', '-m', message], { cwd, reject: false, all: true });
+  let commit = await executeGit(['commit', '-m', message], { cwd });
   for (let amends = 0; commit.exitCode === 0; amends++) {
     // eslint-disable-next-line no-await-in-loop -- each pass checks the commit the previous one made
     const dirty = await dirtyTrackedFiles(cwd);
@@ -135,7 +133,7 @@ export async function commitWithHooks(cwd: string, message: string): Promise<str
     await runGit(cwd, ['add', '-u']);
     // --allow-empty: a hook that undid the whole change should fail the caller's own checks, not this amend.
     // eslint-disable-next-line no-await-in-loop
-    commit = await execa('git', ['commit', '--amend', '--no-edit', '--allow-empty'], { cwd, reject: false, all: true });
+    commit = await executeGit(['commit', '--amend', '--no-edit', '--allow-empty'], { cwd });
   }
-  return commit.all ?? '';
+  return commit.all;
 }

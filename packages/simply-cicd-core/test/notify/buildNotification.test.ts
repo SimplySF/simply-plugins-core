@@ -15,9 +15,8 @@
  */
 
 import { promises as fsPromises } from 'node:fs';
-import { execa } from 'execa';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import {
   findPackageVersionTag,
   findPreviousVersionTag,
@@ -27,10 +26,9 @@ import {
   SUBSCRIBER_PACKAGE_VERSION_ID_FILE,
 } from '../../src/notify/buildNotification.js';
 
-vi.mock('execa');
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
-  return { ...actual, readSfdxProject: vi.fn() };
+  return { ...actual, readSfdxProject: vi.fn(), defaultGitRunner: vi.fn() };
 });
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -55,23 +53,23 @@ type GitHandler = (args: string[]) => string | Error;
 
 /** Routes each `git <subcommand>` call to a handler; anything unhandled fails the test. */
 function mockGit(handlers: Record<string, GitHandler>): void {
-  vi.mocked(execa).mockImplementation((async (command: string, args: string[] = []) => {
-    const handler = command === 'git' ? handlers[args[0]] : undefined;
+  vi.mocked(defaultGitRunner).mockImplementation(async (args: string[] = []) => {
+    const handler = handlers[args[0]];
     if (!handler) {
-      throw new Error(`Unexpected execa call: ${command} ${args.join(' ')}`);
+      throw new Error(`Unexpected git call: ${args.join(' ')}`);
     }
     const result = handler(args);
     if (result instanceof Error) {
       throw result;
     }
-    return { stdout: result };
-  }) as never);
+    return result;
+  });
 }
 
 function gitCalls(subcommand: string): string[][] {
   return vi
-    .mocked(execa)
-    .mock.calls.map(([, args]) => args as string[])
+    .mocked(defaultGitRunner)
+    .mock.calls.map(([args]) => args)
     .filter((args) => args[0] === subcommand);
 }
 
@@ -239,7 +237,7 @@ describe('buildNotification', () => {
 
       expect(result.sent).toBe(true);
       expect(fsPromises.readFile).not.toHaveBeenCalled();
-      expect(execa).not.toHaveBeenCalled();
+      expect(defaultGitRunner).not.toHaveBeenCalled();
       expect(bodyOf().content).toContain('My Project: Failed Build');
       expect(bodyOf().content).toContain('push-scratch');
       expect(bodyOf()).toMatchObject({ jobName: 'push-scratch', jobStatus: 'failed' });
@@ -281,7 +279,7 @@ describe('buildNotification', () => {
         const result = await sendBuildNotification({ ...base, ciJobStatus, subscriberPackageVersionId: VERSION_ID });
 
         expect(result.sent).toBe(true);
-        expect(execa).not.toHaveBeenCalled();
+        expect(defaultGitRunner).not.toHaveBeenCalled();
         expect(bodyOf().content).toContain('My Project: Canceled Build');
         expect(bodyOf().content).not.toContain('Package Version');
         expect(bodyOf()).toMatchObject({ jobStatus: ciJobStatus });

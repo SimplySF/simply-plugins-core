@@ -82,6 +82,14 @@ export {
 // docs/design/0061-project-release-create.md). Importing this registers the built-in providers.
 export * from './vcs/index.js';
 export { ensureDirectory, timestampForFileName } from './fs/paths.js';
+export {
+  defaultGitRunner,
+  executeGit,
+  GitError,
+  type GitOptions,
+  type GitResult,
+  type GitRunner,
+} from './git/gitRunner.js';
 export { chunkedInQuery, type ChunkedInQueryOptions } from './query/chunkedInQuery.js';
 export { escapeSoqlLiteral } from './query/escapeSoqlLiteral.js';
 export {

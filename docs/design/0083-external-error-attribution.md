@@ -160,10 +160,8 @@ instead, so the JSON stays valid and `message` stays the original text.
    there pointing here. Its current range, `^0.23.2`, doesn't include 1.x, so this bump also brings in
    the releases in between.
 
-This overlaps with open PRs #362 and #365, which move `git` calls from `execa` to a shared runner (design
-doc 0082 in those PRs; step 4 of [0079](0079-core-boundary-cleanup.md)). That runner throws a plain
-`Error`, which the `execa` rule won't recognize. Whichever lands second wraps the runner in
-`withErrorSource('git', …)`.
+`git` calls have since moved from `execa` to the shared runner in [0082](0082-shared-git-runner.md). It
+throws a `GitError`, which has its own rule here, so a git failure is still reported as `git`'s.
 
 ## Testing
 

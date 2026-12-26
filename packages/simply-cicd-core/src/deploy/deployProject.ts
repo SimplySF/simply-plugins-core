@@ -15,8 +15,7 @@
  */
 
 import { Duration } from '@salesforce/kit';
-import { execa } from 'execa';
-import { isSubscriberPackageVersionId } from '@simplysf/simply-core';
+import { defaultGitRunner, isSubscriberPackageVersionId } from '@simplysf/simply-core';
 import { installPackageVersion } from '@simplysf/simply-package-core';
 import type { VcsProviderKind } from '../vcs/index.js';
 import { logger } from '../logger.js';
@@ -69,7 +68,7 @@ class PackageStillInstallingError extends Error {}
 /** @returns The `04t` annotated on the git tag at HEAD, or `undefined` (after saying why) if there is none. */
 async function findPackageIdInGitTag(): Promise<string | undefined> {
   logger.info('Checking for package version in git tag...');
-  const { stdout: currentTagRaw } = await execa('git', ['tag', '--points-at', 'HEAD']);
+  const currentTagRaw = await defaultGitRunner(['tag', '--points-at', 'HEAD']);
   const currentTag = currentTagRaw.split('\n')[0].trim();
 
   if (!currentTag) {
@@ -78,7 +77,7 @@ async function findPackageIdInGitTag(): Promise<string | undefined> {
   }
 
   logger.info(`Found git tag ${currentTag}, checking for package ID...`);
-  const { stdout: tagAnnotation } = await execa('git', ['tag', '-l', '-n1', currentTag]);
+  const tagAnnotation = await defaultGitRunner(['tag', '-l', '-n1', currentTag]);
   const parts = tagAnnotation.trim().split(/\s+/);
 
   if (parts.length <= 1) {

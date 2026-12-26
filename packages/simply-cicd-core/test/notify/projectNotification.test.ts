@@ -15,9 +15,8 @@
  */
 
 import { promises as fsPromises } from 'node:fs';
-import { execa } from 'execa';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSfdxProject } from '@simplysf/simply-core';
+import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { appendToEnvFile } from '../../src/env.js';
 import { getPackageVersionReport, listInstalledPackages } from '../../src/sfPackages.js';
 import {
@@ -26,10 +25,9 @@ import {
   type NotifyProjectOptions,
 } from '../../src/notify/projectNotification.js';
 
-vi.mock('execa');
 vi.mock('@simplysf/simply-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@simplysf/simply-core')>();
-  return { ...actual, readSfdxProject: vi.fn() };
+  return { ...actual, readSfdxProject: vi.fn(), defaultGitRunner: vi.fn() };
 });
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -90,7 +88,7 @@ describe('projectNotification', () => {
     });
 
     it('records N/A versions when org credentials are missing', async () => {
-      vi.mocked(execa).mockResolvedValue({ stdout: '' } as never);
+      vi.mocked(defaultGitRunner).mockResolvedValue('');
 
       await projectNotifyBeforeScript(baseOptions({ ciJobStage: 'pre-destructive' }));
 
@@ -135,7 +133,7 @@ describe('projectNotification', () => {
 
       expect(listInstalledPackages).toHaveBeenCalledWith('my-org');
       expect(getPackageVersionReport).toHaveBeenCalledWith('04tSJ000000AKwjYAG', 'packaging-devhub');
-      expect(execa).not.toHaveBeenCalled();
+      expect(defaultGitRunner).not.toHaveBeenCalled();
       expect(appendToEnvFile).toHaveBeenCalledWith(
         'project-build.env',
         {
@@ -172,9 +170,7 @@ describe('projectNotification', () => {
         describe: 'v2.130.0.47\n',
         log: 'aaa1111 HRMHC-5217 fix thing\nbbb2222 HRMHC-5121 add thing',
       };
-      vi.mocked(execa).mockImplementation((async (_file: string, args: string[]) => ({
-        stdout: gitOutput[args[0]],
-      })) as never);
+      vi.mocked(defaultGitRunner).mockImplementation(async (args: string[]) => gitOutput[args[0]] ?? '');
 
       const result = await projectNotifyAfterScript(
         baseOptions({
@@ -216,7 +212,7 @@ describe('projectNotification', () => {
         );
 
         expect(result.sent).toBe(true);
-        expect(execa).not.toHaveBeenCalled();
+        expect(defaultGitRunner).not.toHaveBeenCalled();
         expect(sentBody()).toContain('My Project: Canceled');
         expect(sentBody()).toContain(ciJobStage);
         expect(sentBody()).not.toContain('Stories');

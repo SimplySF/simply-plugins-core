@@ -19,7 +19,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execa } from 'execa';
+import { executeGit } from '@simplysf/simply-core';
 import { logger } from '../logger.js';
 import {
   assertKnownRemote,
@@ -153,12 +153,20 @@ async function mergeText(ours: string, base: string, theirs: string): Promise<{ 
   try {
     const [oursFile, baseFile, theirsFile] = ['ours', 'base', 'theirs'].map((name) => path.join(directory, name));
     await Promise.all([fs.writeFile(oursFile, ours), fs.writeFile(baseFile, base), fs.writeFile(theirsFile, theirs)]);
-    const { stdout, exitCode } = await execa(
-      'git',
-      ['merge-file', '-p', '-L', 'target', '-L', 'base', '-L', 'source', oursFile, baseFile, theirsFile],
-      { reject: false, stripFinalNewline: false },
-    );
-    if (exitCode === undefined || exitCode < 0 || exitCode > 127) {
+    const { stdout, exitCode } = await executeGit([
+      'merge-file',
+      '-p',
+      '-L',
+      'target',
+      '-L',
+      'base',
+      '-L',
+      'source',
+      oursFile,
+      baseFile,
+      theirsFile,
+    ]);
+    if (exitCode > 127) {
       throw new Error(`git merge-file failed on ${PROJECT_FILE}.`);
     }
     return { text: stdout, conflicted: exitCode !== 0 };
@@ -191,11 +199,7 @@ async function resolveProjectFile(cwd: string, hop: Hop, conflicted: boolean): P
     return false;
   }
 
-  const { stdout: baseText, exitCode } = await execa('git', ['show', `:1:${PROJECT_FILE}`], {
-    cwd,
-    reject: false,
-    stripFinalNewline: false,
-  });
+  const { stdout: baseText, exitCode } = await executeGit(['show', `:1:${PROJECT_FILE}`], { cwd });
   if (exitCode !== 0) {
     return true;
   }
@@ -224,7 +228,7 @@ async function mergeHop(
   message: string,
 ): Promise<{ conflictedFiles?: string[]; commitError?: string }> {
   await runGit(cwd, ['switch', '--no-track', '-c', hop.rollBranch, hop.remoteTarget]);
-  const merge = await execa('git', ['merge', '--no-ff', '--no-commit', hop.remoteSource], { cwd, reject: false });
+  const merge = await executeGit(['merge', '--no-ff', '--no-commit', hop.remoteSource], { cwd });
 
   const unmerged = (await runGit(cwd, ['diff', '--name-only', '--diff-filter=U'])).split(/\r?\n/).filter(Boolean);
   if (merge.exitCode !== 0 && unmerged.length === 0) {
