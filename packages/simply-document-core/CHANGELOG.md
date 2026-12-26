@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-document-core@1.0.2...@simplysf/simply-document-core@1.1.0) (2026-12-26)
+
+### Features
+
+- **simply-document-core:** keep line breaks in descriptions, and ERD wording for an org ([#387](https://github.com/SimplySF/simply-plugins-core/issues/387)) ([bd6cf4a](https://github.com/SimplySF/simply-plugins-core/commit/bd6cf4ae5cf8a366117e93097282a14ab8184c49))
+
 ## [1.0.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-document-core@1.0.1...@simplysf/simply-document-core@1.0.2) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-document-core
