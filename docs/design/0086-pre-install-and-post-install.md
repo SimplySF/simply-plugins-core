@@ -1,6 +1,6 @@
 # 0086 — A `pre-install` deploy stage, and post-install scripts between package installs
 
-**Status:** Implemented (core); plugin pending
+**Status:** Implemented (`simply-cicd-core` 1.2.0 and `simply-package-core` 1.1.0; plugin: SimplySF/simply-plugins#215)
 **Package:** `packages/simply-package-core` (install hooks), `packages/simply-cicd-core` (stage and
 scripts); consumed by `simply-cicd` in `simply-plugins`, whose design doc 0081 covers the commands
 **Date:** 2026-12-26
