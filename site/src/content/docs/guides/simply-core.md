@@ -79,6 +79,8 @@ for await (const account of queryTyped<Account>(connection, soql)) {
 - **Datetimes are ISO text in UTC,** such as `'2024-01-31T09:30:00.000Z'`. Dates are `'2024-01-31'`. Every
   other type is text.
 - **Parents are nested.** `Owner` is `null` when every field you selected from it is null.
+- **History values are the exception.** `OldValue` and `NewValue` on a history object have no fixed type, so
+  they are REST's own value over REST, and text over Bulk API 2.0.
 - **The type parameter is your claim.** It isn't checked against the org.
 
 `api` picks the API: `auto` (the default), `rest`, or `bulk2`. `auto` counts the rows first, which is one

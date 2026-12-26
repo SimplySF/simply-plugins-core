@@ -39,15 +39,16 @@ clearing fields.
 
 An async generator of `T`.
 
-| Salesforce type                                 | JavaScript value                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Checkbox                                        | `boolean`                                                                                            |
-| Number, currency, percent                       | `number`                                                                                             |
-| Date                                            | `'2024-01-31'`                                                                                       |
-| Datetime                                        | ISO text in UTC, `'2024-01-31T09:30:00.000Z'`                                                        |
-| Text, ID, picklist, multi-select picklist, time | `string`                                                                                             |
-| Null                                            | `null`, never `''`                                                                                   |
-| Parent field, `Owner.Name`                      | Nested, `Owner: { Name }`. `Owner` is `null` when every selected parent field is null, on every API. |
+| Salesforce type                                  | JavaScript value                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Checkbox                                         | `boolean`                                                                                            |
+| Number, currency, percent                        | `number`                                                                                             |
+| Date                                             | `'2024-01-31'`                                                                                       |
+| Datetime                                         | ISO text in UTC, `'2024-01-31T09:30:00.000Z'`                                                        |
+| Text, ID, picklist, multi-select picklist, time  | `string`                                                                                             |
+| `anyType`, such as a history record's `NewValue` | Not the same on every API: REST's own value, or text from Bulk API 2.0                               |
+| Null                                             | `null`, never `''`                                                                                   |
+| Parent field, `Owner.Name`                       | Nested, `Owner: { Name }`. `Owner` is `null` when every selected parent field is null, on every API. |
 
 - REST results already carry JSON types, so only datetimes and parents are normalized, and `attributes` is
   removed. A value that looks like a datetime is checked against the field's type, so a text field holding
@@ -164,7 +165,8 @@ way: blank cells are sent, and can clear fields. The default, `--api bulk2`, and
 5. `simply-plugins`: move `simply data import` to 2.0.0 as described above. Separately, move `sobject
 deduplicate` to `queryTyped`. It compares keys from two queries that can run on different APIs, so number
    and datetime keys may not match today. Then `permissions analyze`, and `sobject history query` with
-   `simply-sobject-core`.
+   `simply-sobject-core`: `recordMatchesClientFilters` takes any value and compares it as text or as a number, since
+   `OldValue` and `NewValue` are `anyType`.
 
 ## Testing
 
