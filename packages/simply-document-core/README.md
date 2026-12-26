@@ -78,7 +78,8 @@ diagram's layout has no cycles. Relationships between the same two objects with 
 share one line labelled with all their fields. `CustomFieldItem.fieldType` preserves the raw metadata type when `type` is a display
 string such as `Lookup(Account)`. Raw `type: 'Lookup'` also works. `referenceTo` accepts a string or
 an array of target names. Hierarchy fields are self relationships. Standard relationships absent
-from DX metadata cannot be inferred.
+from DX metadata cannot be inferred. Pass `source: 'org'` when the objects came from an org rather than a
+project, so the Markdown's explanatory text says so.
 
 The default threshold is 40 connected in-project objects (`maxObjects` never counts external
 objects). Above it, splitting finds components with at least one non-hub edge, then reattaches hubs
