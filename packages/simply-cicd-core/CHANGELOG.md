@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.1.4...@simplysf/simply-cicd-core@1.2.0) (2026-12-26)
+
+### Features
+
+- add a pre-install deploy stage and post-install scripts ([#378](https://github.com/SimplySF/simply-plugins-core/issues/378)) ([fbc9631](https://github.com/SimplySF/simply-plugins-core/commit/fbc96314660b66be9daa875abf59d825522a99bd))
+
 ## [1.1.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.1.3...@simplysf/simply-cicd-core@1.1.4) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core

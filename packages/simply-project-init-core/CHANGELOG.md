@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.6](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-project-init-core@1.0.5...@simplysf/simply-project-init-core@1.0.6) (2026-12-26)
+
+**Note:** Version bump only for package @simplysf/simply-project-init-core
+
 ## [1.0.5](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-project-init-core@1.0.4...@simplysf/simply-project-init-core@1.0.5) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-project-init-core
