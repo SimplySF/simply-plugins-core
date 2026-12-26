@@ -460,20 +460,20 @@ describe('deployCommon', () => {
       );
     });
 
-    it('runs bin/prePackage.sh for the pre-package stage and records its progress', async () => {
-      mockDeployFiles({ deployConfig: { deployments: [{ name: 'core', slug: 'org/core', prePackage: true }] } });
+    it('runs bin/preInstall.sh for the pre-install stage and records its progress', async () => {
+      mockDeployFiles({ deployConfig: { deployments: [{ name: 'core', slug: 'org/core', preInstall: true }] } });
       vi.mocked(fsPromises.access).mockResolvedValue(undefined);
       vi.mocked(cloneRepo).mockResolvedValue('/path/to/core');
       vi.mocked(execa).mockResolvedValue({ stdout: 'done' } as never);
 
-      const { deployProgress } = await runDeploymentSteps({ ...baseRunConfig, stage: 'pre-package' });
+      const { deployProgress } = await runDeploymentSteps({ ...baseRunConfig, stage: 'pre-install' });
 
       expect(execa).toHaveBeenCalledWith(
-        expect.stringMatching(/prePackage\.sh$/),
+        expect.stringMatching(/preInstall\.sh$/),
         expect.arrayContaining(['--target-org', 'test-org']),
         expect.objectContaining({ cwd: '/path/to/core' }),
       );
-      expect(deployProgress.prePackage).toBe('COMPLETE');
+      expect(deployProgress.preInstall).toBe('COMPLETE');
     });
 
     it('fails when postInstall is set for something that is not a dependency', async () => {
@@ -490,7 +490,7 @@ describe('deployCommon', () => {
         },
       });
 
-      await expect(runDeploymentSteps({ ...baseRunConfig, stage: 'pre-package' })).rejects.toThrow(
+      await expect(runDeploymentSteps({ ...baseRunConfig, stage: 'pre-install' })).rejects.toThrow(
         "config/deploy.json sets 'postInstall' for 'typo', but no dependency",
       );
     });

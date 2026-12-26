@@ -20,7 +20,7 @@ export const deployStageSchema = z.enum([
   'unpackagedDeploy',
   'postDeploy',
   'preDestructive',
-  'prePackage',
+  'preInstall',
   'postInstall',
   'postDestructive',
 ]);

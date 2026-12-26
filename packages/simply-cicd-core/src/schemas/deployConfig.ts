@@ -25,7 +25,7 @@ const deploymentSchema = z
     ref: z.string().optional(),
     unpackagedDeploy: z.boolean().optional(),
     postDeploy: z.boolean().optional(),
-    prePackage: z.boolean().optional(),
+    preInstall: z.boolean().optional(),
     postInstall: z.boolean().optional(),
     preDestructive: z.boolean().optional(),
     postDestructive: z.boolean().optional(),
@@ -44,14 +44,14 @@ const deploymentSchema = z
       deployment.unpackagedDeploy !== undefined ||
       deployment.postDeploy !== undefined ||
       deployment.preDestructive !== undefined ||
-      deployment.prePackage !== undefined ||
+      deployment.preInstall !== undefined ||
       deployment.postInstall !== undefined ||
       deployment.postDestructive !== undefined;
 
     if (!hasStage) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `Deployment "${deployment.name}" must specify at least one of: unpackagedDeploy, postDeploy, preDestructive, prePackage, postInstall, postDestructive.`,
+        message: `Deployment "${deployment.name}" must specify at least one of: unpackagedDeploy, postDeploy, preDestructive, preInstall, postInstall, postDestructive.`,
         path: [],
       });
     }

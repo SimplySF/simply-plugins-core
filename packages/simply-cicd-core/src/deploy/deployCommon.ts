@@ -54,7 +54,7 @@ export type StageDeployment = {
   postDeploy?: boolean;
   postDestructive?: boolean;
   preDestructive?: boolean;
-  prePackage?: boolean;
+  preInstall?: boolean;
   /** Not a stage: `install-packaged` runs `bin/postInstall.sh` right after it installs this deployment's package. */
   postInstall?: boolean;
   unpackagedDeploy?: boolean;
@@ -62,7 +62,7 @@ export type StageDeployment = {
   tests?: string;
 };
 
-export type StageProperty = 'postDeploy' | 'postDestructive' | 'preDestructive' | 'prePackage' | 'unpackagedDeploy';
+export type StageProperty = 'postDeploy' | 'postDestructive' | 'preDestructive' | 'preInstall' | 'unpackagedDeploy';
 
 /** Validates `data` against a zod schema, throwing a formatted error (one bullet per issue) if it fails. */
 export function validateWithSchema<T>(schema: z.ZodType<T>, data: unknown, fileName: string): T {
@@ -239,7 +239,7 @@ export async function validateDeploymentRules(
 
 export const STAGE_TO_SCRIPT_NAME_MAP: Record<string, string> = {
   'pre-destructive': 'preDestructive.sh',
-  'pre-package': 'prePackage.sh',
+  'pre-install': 'preInstall.sh',
   // Runs inside the install-packaged stage, once per package.
   'post-install': 'postInstall.sh',
   'deploy-unpackaged': 'unpackagedDeploy.sh',
@@ -249,7 +249,7 @@ export const STAGE_TO_SCRIPT_NAME_MAP: Record<string, string> = {
 
 export const STAGE_TO_PROPERTY_MAP: Record<string, string> = {
   'pre-destructive': 'preDestructive',
-  'pre-package': 'prePackage',
+  'pre-install': 'preInstall',
   'install-packaged': 'installPackaged',
   'deploy-unpackaged': 'unpackagedDeploy',
   'post-deploy': 'postDeploy',
@@ -258,7 +258,7 @@ export const STAGE_TO_PROPERTY_MAP: Record<string, string> = {
 
 export const STAGE_CONFIG: Record<string, { property: StageProperty }> = {
   'pre-destructive': { property: 'preDestructive' },
-  'pre-package': { property: 'prePackage' },
+  'pre-install': { property: 'preInstall' },
   'deploy-unpackaged': { property: 'unpackagedDeploy' },
   'post-deploy': { property: 'postDeploy' },
   'post-destructive': { property: 'postDestructive' },

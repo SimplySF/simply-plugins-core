@@ -1,4 +1,4 @@
-# 0086 — A `pre-package` deploy stage, and post-install scripts between package installs
+# 0086 — A `pre-install` deploy stage, and post-install scripts between package installs
 
 **Status:** Implemented (core); plugin pending
 **Package:** `packages/simply-package-core` (install hooks), `packages/simply-cicd-core` (stage and
@@ -18,16 +18,16 @@ Two kinds of work have no place in a deployment pipeline:
 
 ## Decision
 
-Add a `pre-package` stage that works like `pre-destructive`, and let `install-packaged` run a package's
+Add a `pre-install` stage that works like `pre-destructive`, and let `install-packaged` run a package's
 own `bin/postInstall.sh` right after that package is installed or upgraded. Both work for
 `deployProject` and `deployHappySoup`. The install engine gains hooks, so that `simply-cicd-core` can run
 the scripts without `simply-package-core` knowing about them.
 
 ## Behavior
 
-### `pre-package`
+### `pre-install`
 
-Runs `bin/prePackage.sh` for each deployment that sets `prePackage`, and for a project's own repository.
+Runs `bin/preInstall.sh` for each deployment that sets `preInstall`, and for a project's own repository.
 The deployment rules and `DEPLOY_PROGRESS.json` use the same key. Resuming and `startFrom` work as they
 do for `pre-destructive`.
 

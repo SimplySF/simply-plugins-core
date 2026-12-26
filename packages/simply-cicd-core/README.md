@@ -150,7 +150,7 @@ await deployProject({
 });
 ```
 
-Deployment stages run scripts from each repository's `bin/` folder: `preDestructive.sh`, `prePackage.sh`, `unpackagedDeploy.sh`, `postDeploy.sh` and `postDestructive.sh`, one per stage. `postInstall.sh` runs inside `install-packaged` instead, right after its package is installed or upgraded and before the next one, for deployments that set `"postInstall": true`. Unfinished ones are recorded in `POST_INSTALL_PROGRESS.json`, and a retry that can read the file runs them again. See [design doc 0086](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0086-pre-package-and-post-install.md).
+Deployment stages run scripts from each repository's `bin/` folder: `preDestructive.sh`, `preInstall.sh`, `unpackagedDeploy.sh`, `postDeploy.sh` and `postDestructive.sh`, one per stage. `postInstall.sh` runs inside `install-packaged` instead, right after its package is installed or upgraded and before the next one, for deployments that set `"postInstall": true`. Unfinished ones are recorded in `POST_INSTALL_PROGRESS.json`, and a retry that can read the file runs them again. See [design doc 0086](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0086-pre-install-and-post-install.md).
 
 ### Happy-soup release branches
 

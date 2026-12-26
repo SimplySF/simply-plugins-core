@@ -115,7 +115,7 @@ project's own package needs no entry. Scripts that didn't finish are recorded in
 (`postInstallProgressFile`), so keep that file between attempts for a retry to run them again.
 `rerunPostInstall: ['core']` runs one by name, even if its package is already installed.
 
-The `pre-package` stage runs `bin/prePackage.sh`, for work that has to happen before packages install.
+The `pre-install` stage runs `bin/preInstall.sh`, for work that has to happen before packages install.
 
 ### Sending a build notification
 
