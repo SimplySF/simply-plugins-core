@@ -39,6 +39,8 @@ Most projects need only the [primary functions](#primary-functions). The rest ar
 
 Everything below is exported from the package root. Removing or renaming an export is a breaking change; see [`src/index.ts`](src/index.ts).
 
+The same names are also available on subpaths, so a caller can import one slice: `@simplysf/simply-cicd-core/alm`, `/vcs`, `/build`, `/deploy`, `/notify`, `/happySoup`, `/sfdxDependabot`, `/schemas`, and `/kernel`. The root stays the complete index. `logger`, `runSf`, and the git helpers live on `/kernel` and on the root. See [docs/design/0080](https://github.com/SimplySF/simply-plugins-core/blob/main/docs/design/0080-cicd-core-subpath-exports.md).
+
 | Export                             | Description                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `createAlmProvider(kind)`          | Builds an `AlmProvider` for a registered ALM tool (`'jira'`, `'gitlab-issues'`).                             |

@@ -1,7 +1,7 @@
 {
   "name": "@simplysf/simply-cicd-core",
   "description": "The library layer behind @simplysf/simply-cicd: build/deploy/notify pipeline stages, sfdx-dependabot, ALM issue linking (Jira, GitLab Issues) and VCS API clients (GitHub, GitLab) — published separately for direct consumption (e.g. a bot or script) without the CLI framework",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "@ClayChipps",
   "homepage": "https://github.com/SimplySF/simply-plugins-core",
   "bugs": "https://github.com/SimplySF/simply-plugins-core/issues",
@@ -33,6 +33,42 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
+    },
+    "./alm": {
+      "types": "./lib/alm/index.d.ts",
+      "default": "./lib/alm/index.js"
+    },
+    "./vcs": {
+      "types": "./lib/vcs/index.d.ts",
+      "default": "./lib/vcs/index.js"
+    },
+    "./build": {
+      "types": "./lib/build/index.d.ts",
+      "default": "./lib/build/index.js"
+    },
+    "./deploy": {
+      "types": "./lib/deploy/index.d.ts",
+      "default": "./lib/deploy/index.js"
+    },
+    "./notify": {
+      "types": "./lib/notify/index.d.ts",
+      "default": "./lib/notify/index.js"
+    },
+    "./happySoup": {
+      "types": "./lib/happySoup/index.d.ts",
+      "default": "./lib/happySoup/index.js"
+    },
+    "./sfdxDependabot": {
+      "types": "./lib/sfdxDependabot/index.d.ts",
+      "default": "./lib/sfdxDependabot/index.js"
+    },
+    "./schemas": {
+      "types": "./lib/schemas/index.d.ts",
+      "default": "./lib/schemas/index.js"
+    },
+    "./kernel": {
+      "types": "./lib/kernel.d.ts",
+      "default": "./lib/kernel.js"
     }
   },
   "type": "module",
