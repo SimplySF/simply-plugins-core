@@ -281,8 +281,8 @@ importers:
         specifier: ^5.12.1
         version: 5.12.1
       undici:
-        specifier: ^8.12.4
-        version: 8.12.4
+        specifier: ^8.14.1
+        version: 8.14.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -505,8 +505,8 @@ importers:
         specifier: ^5.12.1
         version: 5.12.1
       undici:
-        specifier: ^8.12.4
-        version: 8.12.4
+        specifier: ^8.14.1
+        version: 8.14.1
     devDependencies:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
@@ -7358,10 +7358,6 @@ packages:
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
-
-  undici@8.12.4:
-    resolution: {integrity: sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA==}
-    engines: {node: '>=22.19.0'}
 
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
@@ -15675,8 +15671,6 @@ snapshots:
   undici-types@8.9.0: {}
 
   undici@7.30.1: {}
-
-  undici@8.12.4: {}
 
   undici@8.14.1: {}
 
