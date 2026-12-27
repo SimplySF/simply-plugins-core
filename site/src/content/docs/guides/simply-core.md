@@ -696,6 +696,10 @@ const { username, orgId, instanceUrl } = await authenticateClientCredentials({
 - The Connected App's OAuth scopes must include `api` and `id` (or `openid`). Without them the username
   and org ID can't be looked up.
 - Every request runs as the Connected App's configured "Run As" user, whoever started the process.
+- The login isn't renewed when its access token expires, because the consumer secret isn't stored. Call the
+  function again to get a new token.
+- If that user was already logged in another way, such as with JWT, this login replaces those credentials
+  and keeps the user's aliases.
 - It throws `SfError` `InvalidClientCredentialsSecretError` unless exactly one of `consumerSecret` and
   `consumerSecretFile` is given, and `ClientCredentialsAuthError` if Salesforce rejects the credentials.
 

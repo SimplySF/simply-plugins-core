@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { OAuth2 } from '@jsforce/jsforce-node';
 import { AuthInfo, SfError } from '@salesforce/core';
-import { TestContext } from '@salesforce/core/testSetup';
+import { MockTestOrgData, TestContext } from '@salesforce/core/testSetup';
 import sinon from 'sinon';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authenticateClientCredentials } from '../../src/auth/clientCredentialsAuth.js';
@@ -180,5 +180,52 @@ describe('authenticateClientCredentials', () => {
     expect(handleAliasStub.calledOnceWith({ alias: 'my-org', setDefault: true, setDefaultDevHub: false })).to.equal(
       true,
     );
+  });
+
+  it('sets the default Dev Hub when setDefault is explicitly false', async () => {
+    const { handleAliasStub } = stubHappyPath();
+
+    await authenticateClientCredentials({
+      loginUrl: 'https://my-org.my.salesforce.com',
+      consumerKey: 'consumer-key',
+      consumerSecret: 'consumer-secret',
+      setDefault: false,
+      setDefaultDevHub: true,
+    });
+
+    expect(handleAliasStub.firstCall.args[0]).to.deep.equal({
+      alias: undefined,
+      setDefault: false,
+      setDefaultDevHub: true,
+    });
+  });
+
+  it('replaces the credentials of an earlier JWT login for the same user', async () => {
+    const jwtOrg = new MockTestOrgData();
+    const jwtConfig = { ...(await jwtOrg.getConfig()), privateKey: '/keys/server.key', clientId: 'jwt-app' };
+    delete jwtConfig.refreshToken;
+    $$.SANDBOX.stub(jwtOrg, 'getConfig').resolves(jwtConfig);
+    await $$.stubAuths(jwtOrg);
+    expect((await AuthInfo.create({ username: jwtOrg.username })).isJwt()).to.equal(true);
+
+    $$.SANDBOX.stub(OAuth2.prototype, 'requestToken').resolves({
+      access_token: 'token123',
+      instance_url: 'https://my-org.my.salesforce.com',
+    } as Awaited<ReturnType<OAuth2['requestToken']>>);
+    $$.SANDBOX.stub(AuthInfo.prototype, 'retrieveUserInfo' as keyof AuthInfo).resolves({
+      username: jwtOrg.username,
+      organizationId: jwtOrg.orgId,
+    });
+    $$.SANDBOX.stub(AuthInfo.prototype, 'determineIfDevHub' as keyof AuthInfo).resolves(false);
+
+    const { authInfo } = await authenticateClientCredentials({
+      loginUrl: 'https://my-org.my.salesforce.com',
+      consumerKey: 'consumer-key',
+      consumerSecret: 'consumer-secret',
+    });
+
+    expect(authInfo.isAccessTokenFlow()).to.equal(true);
+    expect(authInfo.getFields(true)).to.include({ accessToken: 'token123' });
+    expect(authInfo.getFields().clientId).to.equal(undefined);
   });
 });

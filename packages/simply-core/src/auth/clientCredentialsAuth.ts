@@ -76,6 +76,10 @@ async function resolveConsumerSecret(options: ClientCredentialsAuthOptions): Pro
  * them. Unlike JWT or web auth, a Client Credentials token runs as the single "run as" user
  * configured on the Connected App in Setup, not a per-request user.
  *
+ * The saved login isn't renewed when its access token expires, because the consumer secret isn't stored.
+ * Call this again to get a new token. If the user was already logged in another way, such as with JWT, this
+ * login replaces those credentials and keeps the user's aliases.
+ *
  * @param options - Login URL, Connected App credentials, and optional alias/default settings.
  * @returns The persisted `AuthInfo`, along with the resolved username/org ID/instance URL.
  * @throws {SfError} `InvalidClientCredentialsSecretError` if not exactly one of `consumerSecret`/
@@ -107,9 +111,16 @@ export async function authenticateClientCredentials(
   }
 
   const authInfo = await AuthInfo.create({ accessTokenOptions: { accessToken, instanceUrl, loginUrl } });
-  await authInfo.save();
+  // `AuthInfo.create` merges into any entry the user already has. Credentials left over from a JWT or web
+  // login would make the CLI treat this as that kind of login and renew its token through the old app.
+  await authInfo.save({
+    clientId: undefined,
+    clientSecret: undefined,
+    privateKey: undefined,
+    refreshToken: undefined,
+  });
 
-  if (alias ?? setDefault ?? setDefaultDevHub) {
+  if (alias || setDefault || setDefaultDevHub) {
     await authInfo.handleAliasAndDefaultSettings({
       alias,
       setDefault: Boolean(setDefault),
