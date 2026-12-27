@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.7](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-settings-core@1.0.6...@simplysf/simply-settings-core@1.0.7) (2026-12-27)
+
+### Bug Fixes
+
+- **deps:** bump undici from 8.12.4 to 8.14.1 ([#386](https://github.com/SimplySF/simply-plugins-core/issues/386)) ([1176be4](https://github.com/SimplySF/simply-plugins-core/commit/1176be49a96b042e62c9170fa41643ca6b3f7fc8))
+
 ## [1.0.6](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-settings-core@1.0.5...@simplysf/simply-settings-core@1.0.6) (2026-12-26)
 
 **Note:** Version bump only for package @simplysf/simply-settings-core
