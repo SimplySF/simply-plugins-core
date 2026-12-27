@@ -37,6 +37,8 @@ import { readProjectSource } from './projectSource.js';
  * - `In sync`: both projects already use the same version.
  * - `Not in source`: only this project depends on it, and it was left alone.
  * - `Not in this project`: only the source depends on it, and it wasn't added.
+ * - `Not an upgrade`: with `upgradeOnly`, the source's version isn't known to be newer, so this
+ * project's was kept.
  * - `Ignored`: listed in `plugins.simply.dependencies.ignore`.
  * - `Own package`: a package this project builds itself, whose version isn't the source's to set.
  */
@@ -50,6 +52,7 @@ export type DependencySyncStatus =
   | 'In sync'
   | 'Not in source'
   | 'Not in this project'
+  | 'Not an upgrade'
   | 'Ignored'
   | 'Own package';
 
@@ -91,6 +94,11 @@ export type SyncPackageDependenciesOptions = {
   sourcePackage?: string;
   /** Change only the package directories with these `package` names. Default: all of them. */
   packages?: string[];
+  /**
+   * Change a version only when the source's is newer. One that can't be compared, such as a bare ID
+   * no alias names, is left alone. Doesn't affect `addMissing` or `removeExtra`. Default: `false`.
+   */
+  upgradeOnly?: boolean;
   /** Also add packages that only the source depends on. Default: `false`. */
   addMissing?: boolean;
   /** Also remove packages that the source doesn't depend on. Default: `false`. */
@@ -177,13 +185,21 @@ function describeVersion(dependency: Dependency, aliases: Aliases): string {
 function isLowerVersion(from: string, to: string): boolean {
   const parse = (version: string): number[] | undefined => {
     const match = /^(\d+)\.(\d+)(?:\.(\d+)(?:[.-](\d+))?)?/.exec(version);
-    return match ? match.slice(1).map((part) => (part === undefined ? NaN : Number(part))) : undefined;
+    // `5.2` is the way a managed package writes 5.2.0. A missing build stays unknown.
+    return match ? [match[1], match[2], match[3] ?? '0', match[4] ?? NaN].map(Number) : undefined;
   };
   const [before, after] = [parse(from), parse(to)];
   if (!before || !after) return false;
   // A part that either version leaves open, such as the build in `1.8.0.LATEST`, can't settle it.
   const index = before.findIndex((part, i) => part !== after[i]);
   return index !== -1 && after[index] < before[index];
+}
+
+/** Whether version `to` is certain to be newer than `from`. */
+function isUpgrade(from: string, to: string): boolean {
+  // The latest build of a version is never older than a numbered build of it.
+  const numbered = /^(\d+\.\d+\.\d+)[.-]\d+$/.exec(from);
+  return isLowerVersion(to, from) || (numbered !== null && to === `${numbered[1]}.LATEST`);
 }
 
 const dependenciesOf = (directory: SfdxPackageDirectory): Dependency[] =>
@@ -254,7 +270,7 @@ function collectSourcePackages(directories: SfdxPackageDirectory[], aliases: Ali
 
 type PlanOptions = Pick<
   SyncPackageDependenciesOptions,
-  'sourcePackage' | 'packages' | 'addMissing' | 'removeExtra' | 'dryRun'
+  'sourcePackage' | 'packages' | 'upgradeOnly' | 'addMissing' | 'removeExtra' | 'dryRun'
 > & {
   /** What to call the source in error messages. */
   sourceLocation: string;
@@ -277,6 +293,10 @@ type Plan = {
   /** Aliases to copy from the source, with the entries that use them. */
   copiedAliases: Map<string, { id: string; users: Set<SfdxPackageDirectoryDependency> }>;
 };
+
+/** Every version the source lists a package at, as shown to the user. */
+const describeVersions = (plan: Plan, { entries }: SourcePackage): string =>
+  entries.map(({ dependency }) => describeVersion(dependency, plan.sourceAliases)).join(', ');
 
 /** The one version the source uses, or `undefined`, with a conflict recorded, when there are several. */
 function singleVersion(plan: Plan, sourcePackage: SourcePackage): Dependency | undefined {
@@ -349,6 +369,15 @@ function syncDirectory(plan: Plan, directory: SfdxPackageDirectory, options: Pla
       const same = match.entries.find(
         ({ dependency }) => versionKey(dependency, plan.sourceAliases) === current,
       )?.dependency;
+      const isKept =
+        !same &&
+        options.upgradeOnly &&
+        !match.entries.some(({ dependency }) => isUpgrade(row.from!, describeVersion(dependency, plan.sourceAliases)));
+      if (isKept) {
+        row.to = describeVersions(plan, match);
+        row.status = 'Not an upgrade';
+        continue;
+      }
       const wanted = same ?? singleVersion(plan, match);
       if (wanted) {
         row.to = describeVersion(wanted, plan.sourceAliases);
@@ -501,10 +530,11 @@ export function planDependencySync(
     }
   }
   if (!options.addMissing) {
-    for (const { identity, entries } of missingFrom(plan, originals)) {
+    for (const sourcePackage of missingFrom(plan, originals)) {
+      const { identity, entries } = sourcePackage;
       plan.rows.push({
         package: identity.name ?? entries[0].dependency.package,
-        to: entries.map(({ dependency }) => describeVersion(dependency, sourceAliases)).join(', '),
+        to: describeVersions(plan, sourcePackage),
         status: 'Not in this project',
       });
     }

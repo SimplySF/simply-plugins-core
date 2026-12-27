@@ -104,6 +104,31 @@ describe('planDependencySync', () => {
     expect(plan(at(from), at(to)).rows[0].lowerVersion).toBe(lower);
   });
 
+  it.each([
+    ['1.8.0.LATEST', '1.9.0.LATEST', 'Updated'],
+    ['1.8.0.4', '1.8.0.12', 'Updated'],
+    ['1.8.0.4', '1.8.0.LATEST', 'Updated'],
+    ['1.9.0.LATEST', '1.8.0.LATEST', 'Not an upgrade'],
+    // Either of these could be the older build.
+    ['1.8.0.LATEST', '1.8.0.4', 'Not an upgrade'],
+    ['1.8.0.4', '1.8.0.RELEASED', 'Not an upgrade'],
+  ])('with upgradeOnly, from %s to %s is %s', (from, to, status) => {
+    const at = (versionNumber: string): SfdxProject =>
+      project([{ package: 'core', versionNumber }], { core: id('0Ho', 'C') });
+    const result = plan(at(from), at(to), { upgradeOnly: true });
+    expect(result.rows[0]).toMatchObject({ from, to, status });
+    expect(result.project === undefined).toBe(status === 'Not an upgrade');
+  });
+
+  it('with upgradeOnly, compares managed package versions and leaves an unnamed ID alone', () => {
+    const at = (version: string, suffix: string): SfdxProject =>
+      project([{ package: `lib@${version}` }], { [`lib@${version}`]: id('04t', suffix) });
+    expect(plan(at('5.2', 'L1'), at('5.2.1', 'L2'), { upgradeOnly: true }).rows[0].status).toBe('Updated');
+
+    const bare = project([{ package: id('04t', 'L1') }], { lib: id('04t', 'L1') });
+    expect(plan(bare, at('5.2', 'L2'), { upgradeOnly: true }).rows[0].status).toBe('Not an upgrade');
+  });
+
   it('matches by package ID when the two projects use different names, keeping the local name', () => {
     const target = project([{ package: 'my-core', versionNumber: '1.0.0.LATEST' }], { 'my-core': id('0Ho', 'C') });
     const result = plan(target, source());
@@ -239,6 +264,12 @@ describe('planDependencySync', () => {
         to: '2.0.0-1, 3.0.0-1',
         status: 'Not in this project',
       });
+    });
+
+    it('with upgradeOnly, stops for two versions only when one of them is an upgrade', () => {
+      const newer = project([{ package: 'lib@4.0.0-1' }], { 'lib@4.0.0-1': id('04t', 'L4') });
+      expect(plan(newer, twoVersions(), { upgradeOnly: true }).rows[0].status).toBe('Not an upgrade');
+      expect(() => plan(target(), twoVersions(), { upgradeOnly: true })).toThrow(/more than one version/);
     });
 
     it('stops when an alias it needs already means something else', () => {

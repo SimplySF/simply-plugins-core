@@ -121,6 +121,7 @@ const { rows, commit } = await syncPackageDependencies({
   projectDir: process.cwd(),
   source: 'git@gitlab.acme.com:salesforce/release-project.git', // or '../release-project'
   sourceRef: 'v2.4.0', // the default is the remote's default branch
+  // upgradeOnly: true, // never move a version down
   // addMissing: true, // also add packages only the source has
   // removeExtra: true, // also remove packages the source doesn't have
   dryRun: true, // plan only
@@ -133,7 +134,8 @@ for (const row of rows) {
 
 By default only the versions of packages both projects depend on change. The other differences are
 still in `rows`, as `Not in source` and `Not in this project`. Packages the project builds itself, and
-those in `plugins.simply.dependencies.ignore`, are left alone. If the two projects conflict, for example
+those in `plugins.simply.dependencies.ignore`, are left alone. With `upgradeOnly`, so is any version the
+source doesn't have a newer one for, as `Not an upgrade`. If the two projects conflict, for example
 because the source uses one package at two versions, it throws `DependencySyncConflictError` and writes
 nothing.
 
