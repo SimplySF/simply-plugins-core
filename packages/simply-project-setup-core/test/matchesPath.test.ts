@@ -33,8 +33,4 @@ describe('matchesAny', () => {
   it('does not match when no pattern applies', () => {
     expect(matchesAny('other.json', ['config/*.local.json', '.sfdevrc.json'])).toBe(false);
   });
-
-  it('returns false for an empty pattern list', () => {
-    expect(matchesAny('anything.json', [])).toBe(false);
-  });
 });

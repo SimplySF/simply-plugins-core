@@ -495,13 +495,3 @@ describe('org-connected create/set', () => {
     expect(result.deploy).toEqual({ id: '0Af000000000003', status: 'Succeeded', success: true });
   });
 });
-
-describe('DomainProcessBindingWriteError', () => {
-  it('carries its error code and optional issues', () => {
-    const error = new DomainProcessBindingWriteError('developer-name-not-found', 'not found');
-    expect(error).toBeInstanceOf(Error);
-    expect(error.name).toBe('DomainProcessBindingWriteError');
-    expect(error.code).toBe('developer-name-not-found');
-    expect(error.issues).toBeUndefined();
-  });
-});

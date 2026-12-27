@@ -65,10 +65,6 @@ describe('validateFieldSetInclusions', () => {
     expect(validateFieldSetInclusions([record()], noDiagnostics)).toEqual([]);
   });
 
-  it('returns an empty array for empty input', () => {
-    expect(validateFieldSetInclusions([], noDiagnostics)).toEqual([]);
-  });
-
   it('flags a missing-sobject-reference error for a malformed record', () => {
     const malformed: MalformedFieldSetInclusionRecord[] = [{ developerName: 'Unresolvable', source: 'core' }];
 

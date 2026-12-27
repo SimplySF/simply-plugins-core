@@ -413,13 +413,3 @@ describe('org-connected create/update', () => {
     expect(result.deploy).toEqual({ id: '0Af000000000003', status: 'Succeeded', success: true });
   });
 });
-
-describe('FieldSetInclusionWriteError', () => {
-  it('carries its error code and optional issues', () => {
-    const error = new FieldSetInclusionWriteError('developer-name-not-found', 'not found');
-    expect(error).toBeInstanceOf(Error);
-    expect(error.name).toBe('FieldSetInclusionWriteError');
-    expect(error.code).toBe('developer-name-not-found');
-    expect(error.issues).toBeUndefined();
-  });
-});

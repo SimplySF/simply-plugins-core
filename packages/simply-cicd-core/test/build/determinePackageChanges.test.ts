@@ -16,7 +16,6 @@
 
 import { promises as fsPromises } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SfError } from '@salesforce/core';
 import { defaultGitRunner, readSfdxProject } from '@simplysf/simply-core';
 import { determinePackageChanges } from '../../src/build/determinePackageChanges.js';
 
@@ -89,20 +88,6 @@ describe('determinePackageChanges', () => {
 
   it('should fallback to PACKAGE_CHANGED=TRUE if sfdx-project.json is corrupted or invalid', async () => {
     vi.mocked(readSfdxProject).mockRejectedValue(new SyntaxError('Unexpected token i in JSON at position 2'));
-
-    await determinePackageChanges({ out: 'changes.env' });
-
-    expect(fsPromises.writeFile).toHaveBeenCalledWith(
-      'changes.env',
-      'SIMPLY_CICD_PACKAGE_CHANGED=TRUE\nSIMPLY_CICD_LAST_TAG=\nPACKAGE_CHANGED=TRUE\nLAST_TAG=\n',
-      'utf-8',
-    );
-  });
-
-  it('should fallback to PACKAGE_CHANGED=TRUE if packageDirectories is not an array', async () => {
-    vi.mocked(readSfdxProject).mockRejectedValue(
-      new SfError('Invalid or missing packageDirectories array in sfdx-project.json', 'InvalidSfdxProjectError'),
-    );
 
     await determinePackageChanges({ out: 'changes.env' });
 

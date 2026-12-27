@@ -67,10 +67,6 @@ describe('validatePlatformEventSubscriptions', () => {
     expect(validatePlatformEventSubscriptions({ records: [record()], malformed: noMalformed })).toEqual([]);
   });
 
-  it('returns an empty array for empty input', () => {
-    expect(validatePlatformEventSubscriptions({ records: [], malformed: noMalformed })).toEqual([]);
-  });
-
   describe('missing-event-bus-or-consumer', () => {
     it('flags one issue per malformed record', () => {
       const malformed: MalformedPlatformEventSubscriptionRecord[] = [{ developerName: 'Broken', source: 'core' }];

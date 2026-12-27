@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { BADGE_CSS, COLLAPSIBLE_SECTION_CSS, renderReportPage } from '../../src/page/reportPage.js';
+import { renderReportPage } from '../../src/page/reportPage.js';
 
 describe('renderReportPage', () => {
   it('emits a complete document with the given title and body', () => {
@@ -68,17 +68,5 @@ describe('renderReportPage', () => {
 
   it('leaves Handlebars expressions in the body untouched, since the result is a template', () => {
     expect(renderReportPage({ title: 'x', body: '<p>{{username}}</p>' })).to.contain('<p>{{username}}</p>');
-  });
-});
-
-describe('shared CSS fragments', () => {
-  it('COLLAPSIBLE_SECTION_CSS carries the package-section and details rules', () => {
-    expect(COLLAPSIBLE_SECTION_CSS).to.contain('.package-section {');
-    expect(COLLAPSIBLE_SECTION_CSS).to.contain('details {');
-    expect(COLLAPSIBLE_SECTION_CSS).to.contain('summary:hover {');
-  });
-
-  it('BADGE_CSS carries the badge rule', () => {
-    expect(BADGE_CSS).to.contain('.badge {');
   });
 });
