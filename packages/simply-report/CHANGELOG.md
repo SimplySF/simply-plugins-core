@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.12](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-report@1.0.11...@simplysf/simply-report@1.0.12) (2026-12-27)
+
+**Note:** Version bump only for package @simplysf/simply-report
+
 ## [1.0.11](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-report@1.0.10...@simplysf/simply-report@1.0.11) (2026-12-24)
 
 **Note:** Version bump only for package @simplysf/simply-report
