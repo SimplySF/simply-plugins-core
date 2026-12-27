@@ -76,7 +76,7 @@ const { username } = await authenticateClientCredentials({
 // -> persisted, usable as --target-org my-org anywhere in the sf/simply ecosystem
 ```
 
-The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes — `AuthInfo` resolves the username/org ID via `services/oauth2/userinfo`, which depends on them. Client Credentials tokens run as the single "run as" user configured on the Connected App in Setup, not a per-request user.
+The Connected App's OAuth policy must include the `api` and `id`/`openid` scopes — `AuthInfo` resolves the username/org ID via `services/oauth2/userinfo`, which depends on them. Client Credentials tokens run as the single "run as" user configured on the Connected App in Setup, not a per-request user. The login isn't renewed when its access token expires, because the consumer secret isn't stored; call the function again. If that user was already logged in another way, such as with JWT, this login replaces those credentials and keeps the user's aliases.
 
 ### Querying
 
