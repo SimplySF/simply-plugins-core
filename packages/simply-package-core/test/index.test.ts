@@ -63,6 +63,7 @@ it('exports the expected set of runtime values', () => {
     'resolveDependencyRepository',
     'resolveInstalledPackage',
     'splitPackageAlias',
+    'syncPackageDependencies',
     'updatePackageDependencies',
   ]);
 });

@@ -90,6 +90,13 @@ export {
   type UpdatePackageDependenciesOptions,
 } from './packageDependenciesUpdate.js';
 export {
+  syncPackageDependencies,
+  type DependencySyncResult,
+  type DependencySyncRow,
+  type DependencySyncStatus,
+  type SyncPackageDependenciesOptions,
+} from './packageDependenciesSync.js';
+export {
   registerUnlockedPackage,
   type RegisterUnlockedPackageOptions,
   type RegisterUnlockedPackageResult,

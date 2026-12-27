@@ -126,6 +126,7 @@ with no `simply-core`/`-core` library involvement, so they now live only in that
 | [0085](0085-typed-records.md)                                        | Typed records across REST and Bulk: `queryTyped` and `importRecords`                  | Implemented                                                           |
 | [0086](0086-pre-install-and-post-install.md)                         | A `pre-install` deploy stage, and post-install scripts between package installs       | Implemented                                                           |
 | [0087](0087-erd-org-source.md)                                       | ERD wording for objects read from an org                                              | Implemented (core); plugin pending                                    |
+| [0088](0088-package-dependencies-sync.md)                            | `syncPackageDependencies`: match another project's package dependencies               | Implemented (core); plugin pending                                    |
 
 ## Template
 

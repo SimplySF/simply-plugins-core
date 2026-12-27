@@ -23,6 +23,7 @@ Start with these. Each one links to a worked example below.
 | Install every package a project depends on                           | [`installPackageDependencies`](#installing-a-projects-package-dependencies)                   |
 | Install one package version                                          | [`installPackageVersion`](#installing-one-package-version)                                    |
 | Move a project's dependencies to newer versions                      | [`updatePackageDependencies`](#updating-dependencies-to-newer-versions)                       |
+| Match another project's dependencies                                 | [`syncPackageDependencies`](#matching-another-projects-dependencies)                          |
 | Look up which version of a package a project uses                    | [`findPackageVersions`](#finding-where-a-package-is-declared)                                 |
 | Clone the source of a project's dependencies                         | [`clonePackageDependencies`](#cloning-the-source-of-a-projects-package-dependencies)          |
 | Create an unlocked package in a Dev Hub                              | [`registerUnlockedPackage`](#registering-an-unlocked-package)                                 |
@@ -106,6 +107,35 @@ const results = await updatePackageDependencies({
   },
 });
 ```
+
+## Matching another project's dependencies
+
+The engine behind `sf simply package dependencies sync`. It reads another project's
+`sfdx-project.json`, from a local folder or any git URL, and gives this project the same versions. It
+needs no org, and uses the login your own `git` already has.
+
+```ts
+import { syncPackageDependencies } from '@simplysf/simply-package-core';
+
+const { rows, commit } = await syncPackageDependencies({
+  projectDir: process.cwd(),
+  source: 'git@gitlab.acme.com:salesforce/release-project.git', // or '../release-project'
+  sourceRef: 'v2.4.0', // the default is the remote's default branch
+  // addMissing: true, // also add packages only the source has
+  // removeExtra: true, // also remove packages the source doesn't have
+  dryRun: true, // plan only
+});
+
+for (const row of rows) {
+  console.log(`${row.package}: ${row.from ?? '-'} → ${row.to ?? '-'} (${row.status})`);
+}
+```
+
+By default only the versions of packages both projects depend on change. The other differences are
+still in `rows`, as `Not in source` and `Not in this project`. Packages the project builds itself, and
+those in `plugins.simply.dependencies.ignore`, are left alone. If the two projects conflict, for example
+because the source uses one package at two versions, it throws `DependencySyncConflictError` and writes
+nothing.
 
 ## Finding where a package is declared
 
