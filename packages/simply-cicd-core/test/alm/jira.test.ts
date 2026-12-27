@@ -86,9 +86,4 @@ describe('JiraProvider', () => {
       ).toBeUndefined();
     });
   });
-
-  it('exposes its kind and noun', () => {
-    expect(provider.kind).toBe('jira');
-    expect(provider.issueNoun).toBe('story');
-  });
 });

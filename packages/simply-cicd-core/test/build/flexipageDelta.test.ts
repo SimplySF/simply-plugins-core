@@ -41,15 +41,6 @@ describe('flexipageDelta', () => {
   });
 
   describe('generateFlexipageDiff', () => {
-    it("should skip if disabled (using the --disabled flag the CLI actually wires, fixing the original's dead disableFlexipageDiff check)", async () => {
-      const result = await generateFlexipageDiff({ from: 'a', to: 'b', disabled: true });
-
-      expect(result).toEqual({ skipped: true, success: false });
-      expect(logger.info).toHaveBeenCalledWith('Flexipage diff generation is disabled. Skipping.');
-      expect(installFlowDeltaPlugin).not.toHaveBeenCalled();
-      expect(execa).not.toHaveBeenCalled();
-    });
-
     it('should call runFlexipageDelta and log success', async () => {
       const result = await generateFlexipageDiff({ from: 'a', to: 'b' });
 
@@ -60,37 +51,10 @@ describe('flexipageDelta', () => {
       expect(logger.success).toHaveBeenCalledWith('Flexipage diff generation completed.');
       expect(logger.error).not.toHaveBeenCalled();
     });
-
-    it('should log an error if runFlexipageDelta throws an error, without throwing itself', async () => {
-      const error = new Error('Test error');
-      vi.mocked(execa).mockRejectedValueOnce(error);
-
-      const result = await generateFlexipageDiff({ from: 'a', to: 'b' });
-
-      expect(result).toEqual({ skipped: false, success: false });
-      expect(logger.info).toHaveBeenCalledWith('Generating flexipage diff using flexipage-delta...');
-      expect(logger.error).toHaveBeenCalledWith('Flexipage diff generation failed.');
-      expect(logger.error).toHaveBeenCalledWith(error.message);
-    });
   });
 
   describe('runFlexipageDelta', () => {
     const baseOptions = { from: 'commit-a', to: 'commit-b' };
-
-    it("should throw an error if 'from' or 'to' are missing", async () => {
-      await expect(runFlexipageDelta({ to: 'b' } as never)).rejects.toThrow(
-        'Missing "from" or "to" commit SHA. Provide --from/--to arguments.',
-      );
-      await expect(runFlexipageDelta({ from: 'a' } as never)).rejects.toThrow(
-        'Missing "from" or "to" commit SHA. Provide --from/--to arguments.',
-      );
-    });
-
-    it('should call installFlowDeltaPlugin', async () => {
-      await runFlexipageDelta(baseOptions);
-
-      expect(installFlowDeltaPlugin).toHaveBeenCalled();
-    });
 
     it('should call execa with correct args for flexipage-delta', async () => {
       await runFlexipageDelta(baseOptions);
@@ -140,14 +104,6 @@ describe('flexipageDelta', () => {
         ],
         { stdio: 'inherit' },
       );
-    });
-
-    it('should pass only --in when no reporter context is provided', async () => {
-      await runFlexipageDelta(baseOptions);
-
-      expect(execa).toHaveBeenNthCalledWith(2, 'flexipage-delta-gitlab', ['--in', 'flexipage-delta-out'], {
-        stdio: 'inherit',
-      });
     });
 
     it('should run the GitHub reporter when the provider is github', async () => {

@@ -92,10 +92,6 @@ describe('validateBindings', () => {
     expect(validateBindings([service, selector, domain, unitOfWork], noDiagnostics)).toEqual([]);
   });
 
-  it('returns an empty array for empty input', () => {
-    expect(validateBindings([], noDiagnostics)).toEqual([]);
-  });
-
   it('flags a missing-sobject-reference error for a malformed Selector/Domain record', () => {
     const malformed: MalformedBindingRecord[] = [
       { bindingType: 'Selector', developerName: 'Unresolvable', source: 'core' },

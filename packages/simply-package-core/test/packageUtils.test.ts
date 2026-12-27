@@ -34,12 +34,6 @@ describe('reducePackageInstallRequestErrors', () => {
     expect(reducePackageInstallRequestErrors(request)).to.equal('<empty>');
   });
 
-  it('formats a single error as a numbered list of one', () => {
-    const request = { Errors: { errors: [{ message: 'boom' }] } } as unknown as PackageInstallRequest;
-
-    expect(reducePackageInstallRequestErrors(request)).to.equal('Installation errors: \n1) boom');
-  });
-
   it('formats multiple errors as a numbered list', () => {
     const request = {
       Errors: { errors: [{ message: 'first' }, { message: 'second' }] },

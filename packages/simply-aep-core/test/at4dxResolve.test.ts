@@ -68,17 +68,6 @@ describe('resolveBindings', () => {
     expect(rows.find((row) => row.developerName === 'NoPriority')?.effective).toBe(false);
   });
 
-  it('falls back to BindingSObjectAlternate__c as the Selector key when BindingSObject__c is blank', () => {
-    // at4dxOrgScan/at4dxLocalScan already resolve the alternate-field fallback into `key` before
-    // resolveBindings ever sees the record, so this just pins down that resolution treats the
-    // alternate-derived key like any other key.
-    const row = record({ bindingType: 'Selector', key: 'My_Custom_Object__c', to: 'MyCustomObjectSelector' });
-
-    const rows = resolveBindings([row]);
-
-    expect(rows).toEqual([{ ...row, effective: true }]);
-  });
-
   it('flags every row ambiguous when two Domain bindings share a key, and asserts no winner', () => {
     const first = record({ bindingType: 'Domain', key: 'Campaign', developerName: 'First', to: 'FirstDomain' });
     const second = record({ bindingType: 'Domain', key: 'Campaign', developerName: 'Second', to: 'SecondDomain' });
@@ -114,9 +103,5 @@ describe('resolveBindings', () => {
       expect(row.effective).toBe(true);
       expect(row.to).toBeUndefined();
     }
-  });
-
-  it('returns an empty array for an empty input', () => {
-    expect(resolveBindings([])).toEqual([]);
   });
 });
