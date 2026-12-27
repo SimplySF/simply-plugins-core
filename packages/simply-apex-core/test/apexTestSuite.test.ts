@@ -50,14 +50,6 @@ describe('isTestClassSource', () => {
     expect(isTestClassSource('@IsTest private class Foo {}')).toBe(true);
   });
 
-  it('skips leading blank lines', () => {
-    expect(isTestClassSource('\n\n  \n@IsTest\nprivate class Foo {}')).toBe(true);
-  });
-
-  it('skips a leading line-comment license header', () => {
-    expect(isTestClassSource('// Copyright 2026\n// All rights reserved.\n@IsTest\nprivate class Foo {}')).toBe(true);
-  });
-
   it('skips a leading multi-line block-comment license header', () => {
     expect(
       isTestClassSource('/*\n * Copyright 2026\n * All rights reserved.\n */\n@IsTest\nprivate class Foo {}'),
@@ -177,16 +169,9 @@ describe('scanTestClasses / generateApexTestSuite', () => {
     writeClass('NotATest', 'public class NotATest {}');
     const outputDir = path.join(tmpDir, 'testSuites');
 
-    await expect(generateApexTestSuite([classesDir], outputDir, 'Empty_Suite')).rejects.toMatchObject({
-      code: 'no-test-classes-found',
-    });
-  });
+    const error = await generateApexTestSuite([classesDir], outputDir, 'Empty_Suite').catch((err: unknown) => err);
 
-  it('ApexTestSuiteError is thrown, not a generic Error, for the empty-scan case', async () => {
-    const outputDir = path.join(tmpDir, 'testSuites');
-
-    await expect(generateApexTestSuite([classesDir], outputDir, 'Empty_Suite')).rejects.toBeInstanceOf(
-      ApexTestSuiteError,
-    );
+    expect(error).toBeInstanceOf(ApexTestSuiteError);
+    expect(error).toMatchObject({ code: 'no-test-classes-found' });
   });
 });

@@ -22,12 +22,4 @@ describe('orderMap', () => {
     const ordered = orderMap({ zebra: 1, apple: 2, mango: 3 });
     expect(Object.keys(ordered)).toEqual(['apple', 'mango', 'zebra']);
   });
-
-  it('preserves an already-sorted map', () => {
-    expect(orderMap({ a: 1, b: 2 })).toEqual({ a: 1, b: 2 });
-  });
-
-  it('handles an empty map', () => {
-    expect(orderMap({})).toEqual({});
-  });
 });

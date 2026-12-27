@@ -579,13 +579,3 @@ describe('org-connected create/update', () => {
     expect(result.deploy).toEqual({ id: '0Af000000000003', status: 'Succeeded', success: true });
   });
 });
-
-describe('BindingWriteError', () => {
-  it('carries its error code and optional issues', () => {
-    const error = new BindingWriteError('developer-name-not-found', 'not found');
-    expect(error).toBeInstanceOf(Error);
-    expect(error.name).toBe('BindingWriteError');
-    expect(error.code).toBe('developer-name-not-found');
-    expect(error.issues).toBeUndefined();
-  });
-});

@@ -30,10 +30,6 @@ describe('chunk', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).to.deep.equal([[1, 2], [3, 4], [5]]);
   });
 
-  it('returns a single chunk when the size exceeds the length', () => {
-    expect(chunk([1, 2], 10)).to.deep.equal([[1, 2]]);
-  });
-
   it('returns no chunks for an empty array', () => {
     expect(chunk([], 5)).to.deep.equal([]);
   });

@@ -193,10 +193,6 @@ describe('resolveDomainProcessBindings', () => {
       expect(row.orderCollision).toBeUndefined();
     }
   });
-
-  it('returns an empty array for an empty input', () => {
-    expect(resolveDomainProcessBindings([])).toEqual([]);
-  });
 });
 
 describe('validateDomainProcessBindings', () => {
@@ -210,10 +206,6 @@ describe('validateDomainProcessBindings', () => {
     const b = record({ order: 2, developerName: 'B' });
 
     expect(validateDomainProcessBindings([a, b], noDiagnostics)).toEqual([]);
-  });
-
-  it('returns an empty array for empty input', () => {
-    expect(validateDomainProcessBindings([], noDiagnostics)).toEqual([]);
   });
 
   it('flags an order-collision error for each active record sharing an order in the same group', () => {

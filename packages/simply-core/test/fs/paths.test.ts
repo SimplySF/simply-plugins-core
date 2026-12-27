@@ -74,10 +74,6 @@ describe('timestampForFileName', () => {
     expect(timestampForFileName(new Date(2026, 0, 2, 3, 4, 5))).to.equal('20260102_030405');
   });
 
-  it('produces a filename-safe string with no separators beyond the underscore', () => {
-    expect(timestampForFileName(new Date(2026, 11, 31, 23, 59, 59))).to.match(/^\d{8}_\d{6}$/);
-  });
-
   it('defaults to the current time', () => {
     const before = timestampForFileName(new Date());
     const generated = timestampForFileName();

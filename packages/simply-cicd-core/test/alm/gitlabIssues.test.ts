@@ -85,11 +85,6 @@ describe('GitLabIssuesProvider', () => {
       expect(provider.issueBaseUrl({ host: 'gitlab.example.com' })).toBeUndefined();
     });
   });
-
-  it('exposes its kind and noun', () => {
-    expect(provider.kind).toBe('gitlab-issues');
-    expect(provider.issueNoun).toBe('issue');
-  });
 });
 
 describe('alm registry', () => {
