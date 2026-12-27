@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.17.3](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.17.2...@simplysf/simply-core@1.17.3) (2026-12-27)
+
+### Bug Fixes
+
+- **simply-core:** replace an earlier login in authenticateClientCredentials ([#389](https://github.com/SimplySF/simply-plugins-core/issues/389)) ([755fde1](https://github.com/SimplySF/simply-plugins-core/commit/755fde10f72d93927b57ba3dcfc0e2a6f0364454))
+
 ## [1.17.2](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-core@1.17.1...@simplysf/simply-core@1.17.2) (2026-12-27)
 
 **Note:** Version bump only for package @simplysf/simply-core
