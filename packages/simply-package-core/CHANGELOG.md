@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-package-core@1.1.4...@simplysf/simply-package-core@1.2.0) (2026-12-28)
+
+### Features
+
+- **simply-package-core:** add syncPackageDependencies ([#390](https://github.com/SimplySF/simply-plugins-core/issues/390)) ([ae68a75](https://github.com/SimplySF/simply-plugins-core/commit/ae68a75829e7439e23efae09f31fd0d10cb175fd))
+
 ## [1.1.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-package-core@1.1.3...@simplysf/simply-package-core@1.1.4) (2026-12-27)
 
 **Note:** Version bump only for package @simplysf/simply-package-core
