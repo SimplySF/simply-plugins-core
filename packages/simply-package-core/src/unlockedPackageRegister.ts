@@ -18,6 +18,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Connection, SfProject } from '@salesforce/core';
 import { Package } from '@salesforce/packaging';
+import { serializeLike } from './jsonFormat.js';
 
 export type RegisterUnlockedPackageOptions = {
   /** A Dev Hub connection. */
@@ -61,15 +62,6 @@ const normalizePath = (value: string): string => {
   while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
   return normalized;
 };
-
-/** The indentation of the first indented line, or two spaces when there is none. */
-function detectIndentation(text: string): string | number {
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^([ \t]+)\S/.exec(line);
-    if (match) return match[1];
-  }
-  return 2;
-}
 
 /**
  * Registers a 2GP unlocked package in the Dev Hub for one of the project's package directories,
@@ -144,9 +136,7 @@ export async function registerUnlockedPackage(
   }
   json.packageAliases = { ...(json.packageAliases ?? {}), [options.name]: packageId };
 
-  const eol = original.includes('\r\n') ? '\r\n' : '\n';
-  const serialized = JSON.stringify(json, null, detectIndentation(original)).replaceAll('\n', eol);
-  await fs.writeFile(projectFile, `${serialized}${original.endsWith('\n') ? eol : ''}`, 'utf8');
+  await fs.writeFile(projectFile, serializeLike(original, json), 'utf8');
   // The project's cached copy is the one Package.create wrote; read the file back so it matches.
   options.project.getSfProjectJson().refreshSync();
 
