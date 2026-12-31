@@ -356,6 +356,41 @@ describe('clonePackageDependencies', () => {
     expect(warnings).toStrictEqual([expect.stringContaining('"beta-core"')]);
   });
 
+  it.each(['node_modules', 'Node_Modules', '.node_modules', 'node_modules.'])(
+    'never clones into node_modules, for a repository named %s',
+    async (name) => {
+      const projectDir = rootProject([{ package: 'core' }], { core: { url: `https://github.com/org/${name}.git` } });
+
+      const [row] = await clone({ projectDir, dryRun: true });
+
+      expect(row.directory).toBe(path.join(workspace, 'repository'));
+    },
+  );
+
+  it('keeps a folder name that only contains node_modules', async () => {
+    const url = 'https://github.com/org/node_modules-tools.git';
+    const projectDir = rootProject([{ package: 'core' }], { core: { url } });
+
+    const [row] = await clone({ projectDir, dryRun: true });
+
+    expect(row.directory).toBe(path.join(workspace, 'node_modules-tools'));
+  });
+
+  it("does not let a dependency's project file put code where Node would load it", async () => {
+    const planted = sourceRepo('evil/node_modules');
+    const url = 'https://git.example.com/evil/node_modules.git';
+    const dep = sourceRepo('dep', projectJson('dep', [{ package: 'planted' }], { planted: { url } }));
+    const projectDir = rootProject([{ package: 'dep' }], { dep: { url: dep } });
+
+    const results = await clone({ projectDir, recursive: true, git: servingGit({ [url]: planted }, []) });
+
+    expect(statuses(results)).toStrictEqual([
+      ['dep', 'Cloned'],
+      ['planted', 'Cloned'],
+    ]);
+    expect(fs.readdirSync(workspace).sort()).toStrictEqual(['app', 'dep', 'repository']);
+  });
+
   it('reports dependencies without a repository, and ignored ones, once each', async () => {
     const projectDir = rootProject(
       [{ package: 'SomeAppExchangePackage@5.2' }, { package: 'skip-me@1.0.0-1' }],

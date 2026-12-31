@@ -119,7 +119,8 @@ Every git command runs the same guarded way:
 The config is checked before it's used. A `ref` must be a valid git ref name that doesn't start
 with `-`, so it can't be read as an option. A `path` must be relative and stay inside the
 repository. A `url` can't carry credentials (above). Folder names taken from URLs are reduced to
-safe characters.
+safe characters, and a repository named `node_modules` is cloned to `repository` instead, because
+Node would load modules from a `node_modules` folder beside the project.
 
 **Whose URLs are used.** A Salesforce package build needs the project to list its whole dependency
 hierarchy, so the root project's `dependencies` already name every transitive package, and the
