@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.4.5](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.4.4...@simplysf/simply-cicd-core@1.4.5) (2027-01-01)
+
+**Note:** Version bump only for package @simplysf/simply-cicd-core
+
 ## [1.4.4](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-cicd-core@1.4.3...@simplysf/simply-cicd-core@1.4.4) (2026-12-28)
 
 **Note:** Version bump only for package @simplysf/simply-cicd-core

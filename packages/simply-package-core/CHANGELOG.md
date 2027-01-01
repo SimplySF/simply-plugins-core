@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.1](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-package-core@1.2.0...@simplysf/simply-package-core@1.2.1) (2027-01-01)
+
+### Bug Fixes
+
+- **simply-package-core:** never clone a dependency into node_modules ([#393](https://github.com/SimplySF/simply-plugins-core/issues/393)) ([2764fd2](https://github.com/SimplySF/simply-plugins-core/commit/2764fd2f3f9513e30cf20b78e3161fef0e456550))
+
 ## [1.2.0](https://github.com/SimplySF/simply-plugins-core/compare/@simplysf/simply-package-core@1.1.4...@simplysf/simply-package-core@1.2.0) (2026-12-28)
 
 ### Features

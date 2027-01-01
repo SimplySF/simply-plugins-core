@@ -198,7 +198,7 @@ importers:
         specifier: workspace:^1.17.3
         version: link:../simply-core
       '@simplysf/simply-package-core':
-        specifier: workspace:^1.2.0
+        specifier: workspace:^1.2.1
         version: link:../simply-package-core
       '@simplysf/simply-permissions-core':
         specifier: workspace:^1.0.9
@@ -432,7 +432,7 @@ importers:
         specifier: ^0.14.0
         version: 0.14.0
       '@simplysf/simply-package-core':
-        specifier: workspace:^1.2.0
+        specifier: workspace:^1.2.1
         version: link:../simply-package-core
     devDependencies:
       '@vitest/coverage-v8':
