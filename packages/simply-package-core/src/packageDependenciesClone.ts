@@ -241,9 +241,17 @@ function isNetworkUrl(url: string): boolean {
   }
 }
 
-/** @returns `value` reduced to characters that are safe in a folder name, or `''` if nothing is left. */
+/**
+ * Reduce `value` to characters that are safe in a folder name. `node_modules` is refused too: clones
+ * go beside the project by default, and Node loads modules from a `node_modules` in any parent
+ * folder, so a repository with that name could run its code in every project there. Case and
+ * trailing dots are ignored because some file systems ignore them.
+ *
+ * @returns The safe name, or `''` if nothing usable is left.
+ */
 function safeSegment(value: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^[.-]+/, '');
+  if (/^node_modules\.*$/i.test(cleaned)) return '';
   return cleaned === '' || /^\.+$/.test(cleaned) ? '' : cleaned;
 }
 
