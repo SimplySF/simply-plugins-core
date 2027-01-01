@@ -39,7 +39,7 @@
   "dependencies": {
     "@salesforce/core": "^8.30.0",
     "@simplysf/simply-core": "workspace:^1.17.3",
-    "glob": "^14.0.7"
+    "glob": "^15.0.14"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
